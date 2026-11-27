@@ -12,11 +12,11 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 ## 2. Targeted runs: the suites for what you touched (run these right after the change, not at the end)
 | You touched | Run |
 |---|---|
-| the tall phone tank (play, portrait phones: the canvas at 2:3) | dev-tall, dev-phone, dev-devices, dev-hands |
+| the tall phone tank (play, portrait phones: the canvas at 2:3) | dev-phonefit, dev-tall, dev-phone, dev-devices, dev-hands |
 | the worm (and anything that places the page decorations) | dev-worm (always shown, never covered, rests and rises, wiggles: play 1280/1440/phone, studio) |
 | the page slimes' pictures or their hops (squish, cheer, beat bounce) | dev-squash (each picture's feet: on one line, never sunk, still on a squash; read from the PNGs' pixels), dev-decor, dev-crowding |
 | the triangle mixer | dev-trimix (the knob lands where you press, a tile not a sticker, by the sound column, off the buttons) |
-| the header / transport / any control's size | dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
+| the header / transport / any control's size | dev-phonefit (Safari's real phone heights, 320 wide, the iPhone's bars, open panels), dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
 | play mode, the tank gestures, auto-notes | dev-hands, dev-ux, dev-firsttouch, dev-firstfive, dev-controls, dev-guide |
 | tank physics, spin, shapes, spaces | dev-hands, dev-space, dev-solid, dev-orb, dev-portal (the holes hold a bar), dev-beatlock, dev-revive, dev-fluid |
 | the solid maths (any solid, orbs) | dev-solid, dev-orb, then `node _dev/solid-ref.js` and `cargo test` in `vst/` (the plugin checks against it) |

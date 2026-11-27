@@ -1600,6 +1600,32 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     down their boxes, so a tap's face swap moved the feet. slimeSVG nudges each picture onto one line (92%, MINI_FOOT:
     each PNG's lowest drawn row) and .slime .bob squashes round it. dev-squash (new; reads the PNGs' pixels).
 
+  - PHONE FIT PASS 2026-11-26 (Flah, on his phone: "looks like complete ass garbage, the buttons and interface all
+    clipping ... give it a real quality check pass"). Cause: every layout suite measured a 390x844 phone; Safari's bars
+    leave an iPhone ~664 px (SE ~553), Display Zoom makes it 320 wide, the home-screen app draws under the status bar.
+    Deployed files = local (not a stale upload). Fixed (index.html, the "PHONES AS THEY REALLY ARE" block at the end of
+    the main style, plus three small JS edits):
+      - play portrait: the stage keeps the notes toggle's + mixer's height under the tank (padding-bottom from --triW);
+        the canvas fills the width up to 2:3, squarer on short screens (390x844 unchanged: dev-tall green); the mixer
+        128 px under 760 px tall; the notes slot is clamped above a mixer under it.
+      - the side columns' sweep counts the cube at the foot (it fell back onto jazz when no corner was free).
+      - 320 wide: the transport keeps one row (#anHold gives way; studio's chip drops its "in G major" line).
+      - safe areas: --sat/--sab/--sal/--sar from env(); body padded; edge-pinned buttons moved in; placeFloater keeps
+        out of the bars (the studio chord button escaped up under the clock).
+      - keybed open (touch phones): the keyboard toggle and the menu button sit in the keybed's empty bottom corners,
+        the cube steps away, the columns end above the keybed (#kbMap in the sweep, re-swept 450 ms after a class flip);
+        studio's sheet open: the keyboard toggle and the cube give way.
+      - landscape phones: the play button's glyph showed twice ("▶ ▶ play"); <=820 wide the bar is one row; the
+        keyboard toggle sits beside the Sound column so all five show; iOS text-size-adjust 100%.
+    dev-phonefit (new): 10 sizes x play/studio (no control off screen, on another, on the mixer, or hidden by its own
+    column), the tank above the mixer, the bar's height, the home-screen app with insets put into the page (3 phones,
+    every room), keybed and sheet open. Sabotaged 6 ways (foot, cube, safe padding, #anHold, keybed dock, landscape
+    toggle): each red. Control on f1379b9: 28 FAIL. Targeted green: tall topbar devices a11y crowding decor trimix play
+    firsttouch worm phone hands surface solid ux. sw v177.
+    NOT FIXED: studio on a phone wider than 820 in landscape (844x390) is the desktop layout squeezed into 390 px tall
+    (the strip and the pattern panel bury the tank): needs its own design. NOT CHECKED BY A MACHINE: a real iPhone
+    (Chromium + Playwright WebKit on Windows only; env() insets substituted, not a real notch).
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

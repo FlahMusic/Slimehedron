@@ -2187,6 +2187,85 @@ select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 #smNote[hidden]{display:none}
 #freshBtn.armed{background:linear-gradient(180deg,#ffd9e4,#ff9fbd);color:#5a1a33}
 .mode-learn #spaceChip,body.lab-on #spaceChip{display:none}
+/* ===== PHONES AS THEY REALLY ARE (2026-11-26, Flah: "looks like complete ass garbage ... buttons and interface all clipping").
+   Every layout suite measured a 390x844 phone. Safari with its bars leaves an iPhone ~664 px (an SE ~550), and there the
+   play tank ran to the foot of the screen: the mixer sat on the tank and the notes toggle on the mixer. dev-phonefit. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* iOS blows text up on rotation without it */
+/* THE PLAY TANK LEAVES ITS FOOT FREE: the stage keeps the notes toggle's and the mixer's height under the tank, and the
+   canvas fills the stage's width up to 2:3, shorter (squarer) when the screen is short. At 390x844 nothing changes. */
+@media (max-width:820px) and (orientation:portrait){
+  body.mode-play{--triW:172px}
+  body.mode-play #cv{width:100%}
+  body.mode-play #triMix svg{width:var(--triW)!important}
+  body.mode-play #stage{padding-bottom:calc(var(--triW) * .96 + 32px)}
+  body.mode-play.kb-open #stage{padding-bottom:max(215px, calc(var(--triW) * .96 + 32px))}   /* (the keybed's own room still wins) */
+}
+/* OPEN PANELS ARE NOT FLOOR SPACE: with the keybed up, the menu button rides above it like the keyboard toggle and the
+   cube steps away (it sat on the keys beside oct+); with studio's sheet up, the keyboard toggle and the cube give way to
+   it (they sat on its drum grid). The side columns end above the keybed (the sweep measures it). */
+@media (max-width:820px){
+  body.kb-open #menuBtn{bottom:calc(195px + var(--sab))!important;margin-bottom:0}
+  /* touch phones: the keybed's bottom row has empty corners either side of the octave buttons, so the keyboard toggle
+     (it closes the keybed) and the menu button sit in them, and the side columns get the height back */
+  @media (pointer:coarse){
+    body.kb-open #kbBtn{bottom:calc(24px + var(--sab))!important;left:20px!important}
+    body.kb-open #menuBtn{bottom:calc(24px + var(--sab))!important;right:20px!important;z-index:262}
+  }
+  body.kb-open #spaceChip{display:none!important}
+  body:has(aside.open) #kbBtn,body:has(aside.open) #spaceChip{display:none!important}
+}
+@media (max-width:600px) and (orientation:portrait){body.mode-play{--triW:158px}}
+@media (max-width:400px) and (orientation:portrait){body.mode-play{--triW:146px}}
+@media (max-width:820px) and (orientation:portrait) and (max-height:760px){body.mode-play{--triW:128px}}
+/* 320 px (an SE, or any iPhone with Display Zoom): the transport keeps one row (the notes toggle's held spot gives way),
+   and the faders' row fits: a shorter fader, the knob without its words (they are steps; the knob still turns) */
+@media (max-width:340px){
+  #anHold{display:none!important}
+  #volTop input[type=range]{width:52px!important;min-width:0!important}
+  #tempoDial .td-ico{display:none!important}
+  .fadeRow{justify-content:safe center!important}
+  /* studio carries the notes toggle in the row too: the chip keeps the chord and drops its "in G major" line */
+  .mode-studio header{padding-right:50px!important;gap:2px!important}.mode-studio .btngroup{gap:2px!important}
+  .mode-studio #hdrChord{width:46px!important;min-width:46px!important}.mode-studio #hdrChord b{max-width:44px!important}
+  .mode-studio #hdrChord i{display:none!important}
+  .mode-studio #playBtn{min-width:44px!important}
+  #playBtn{width:46px!important;max-width:46px!important;padding:0!important}   /* (the short-screen rule's padding made it 94 px at 320x480) */
+  .mode-studio #playBtn{width:44px!important;max-width:44px!important}
+  .mode-studio #slimeBig{width:42px!important;min-width:42px!important}
+  .mode-studio #hdrChord{width:44px!important;min-width:44px!important}
+}
+/* LANDSCAPE PHONES: height is the scarce axis. The play button showed its glyph twice ("▶ ▶ play": the generic button
+   squeeze out-ranked its font-size:0), the faders' row was forced onto a second line meant for portrait, and the mixer sat
+   at the foot of the Sound column, which then fitted 2 of its 5 buttons. One row, the mixer beside the keyboard toggle. */
+@media (max-height:520px){
+  body header #playBtn.btn.primary{font-size:0!important}
+  /* the keyboard toggle beside the Sound column, not under it: the column runs to the floor and shows all five */
+  body:not(.kb-open) #kbBtn{left:calc(62px + var(--sal))!important}
+  .mode-play #triMixBar,.mode-studio #triMixBar{left:calc(132px + var(--sal))!important}
+}
+@media (max-width:820px) and (orientation:landscape){
+  .btngroup{flex-wrap:nowrap!important}
+  .fadeRow{flex-basis:auto!important;order:0!important;margin-top:0!important;gap:6px!important}
+  #tempoDial .td-ico{display:none!important}
+  #volTop input[type=range]{width:min(12vw,96px)!important}
+}
+/* THE IPHONE'S OWN BARS. From the home screen the page runs under the status bar (black-translucent, viewport-fit=cover),
+   so the whole top bar sat under the clock and the corner buttons on the home bar; in landscape the notch takes a side.
+   The page keeps out of all four, and everything pinned to an edge moves in by that edge's inset (0 in a browser tab). */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+body{box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+#exitMode,#clearBtn,#topRight,#toast{margin-top:var(--sat)}
+#menuBtn,#triMixBar{margin-bottom:var(--sab)}
+#spaceChip{margin-top:calc(-1 * var(--sab));margin-left:calc(-1 * var(--sar))}   /* (its place() measures the whole window) */
+#exitMode,.psCol.left{margin-left:var(--sal)}
+#clearBtn,#topRight,#menuBtn,.psCol.right{margin-right:var(--sar)}
+#splash{padding-top:var(--sat)}
+#splash::after{content:"";flex:none;height:var(--sab)}   /* the footer scrolls clear of the home bar */
+#learnOverlay{padding:var(--sat) var(--sar) var(--sab) var(--sal);box-sizing:border-box}
+#kbBtn,.mode-studio #studioBar{margin-left:var(--sal)}
+#chordBtn{margin-right:var(--sar)}
+.psCol{margin-bottom:var(--sab)}
+@media (max-width:820px){.mode-studio #chordBtn{top:calc(104px + var(--sat))!important}}
 </style>
 </head>
 <body>
@@ -3691,11 +3770,13 @@ function placeFloater(id){
     [(t.right+GAP)-w.left, 0],                      // right of the tank, where it already sits
     [0,belowBars]                                   // just under the bars
   ];
+  // the iPhone's own bars are off limits too (body's padding is the safe-area insets: 0 in a browser tab)
+  const bpS=getComputedStyle(document.body),sT=parseFloat(bpS.paddingTop)||0,sB=parseFloat(bpS.paddingBottom)||0;
   for(const [dx,dy] of cands){
     if(!isFinite(dx)||!isFinite(dy))continue;
     wheel.style.marginLeft=Math.round(dx)+'px';wheel.style.marginTop=Math.round(dy)+'px';
     const nb=wheel.getBoundingClientRect();
-    if(nb.top>=2&&nb.bottom<=innerHeight-2&&nb.left>=2&&nb.right<=innerWidth-2&&!hits(nb))return;
+    if(nb.top>=sT+2&&nb.bottom<=innerHeight-sB-2&&nb.left>=2&&nb.right<=innerWidth-2&&!hits(nb))return;
   }
   // Nothing was fully clean. Do NOT keep shoving it upward -- that walked it off the top of the screen in
   // studio, and a control you cannot see is strictly worse than one that slightly overlaps. Instead: drop
@@ -3704,7 +3785,7 @@ function placeFloater(id){
   const cur=wheel.getBoundingClientRect();
   let dy=0,dx=0;
   if(barBot&&cur.top<barBot+GAP)dy=(barBot+GAP)-cur.top;
-  if(cur.top+dy<2)dy=2-cur.top;
+  if(cur.top+dy<sT+2)dy=sT+2-cur.top;
   if(cur.bottom+dy>innerHeight-2)dy=(innerHeight-2)-cur.bottom;
   if(cur.left<2)dx=2-cur.left;
   if(cur.right+dx>innerWidth-2)dx=(innerWidth-2)-cur.right;
@@ -8611,7 +8692,9 @@ function spinKick(b,ts,sp0){const k=(_bsp(b)-sp0)/(ts||1);if(k>0)b.boost=Math.mi
     // below the tank, not on it: the tank's rim ends at 92% of the canvas, and a toggle there caught the strum along the rim.
     // Under the canvas when the stage has room, else as low as the stage allows.
     if(play){const c=cv.getBoundingClientRect(),s=st.getBoundingClientRect(),h=slot.offsetHeight||44;
-      slot.style.top=Math.round(Math.min(c.bottom-s.top+4,s.height-h-4,Math.max(c.top-s.top+c.height*0.94,0)))+'px';}};
+      // ...and never on the mixer: on a short phone (Safari's bars in) the toggle sat on its top drummer (dev-phonefit)
+      const tm=document.querySelector('#triMix svg'),tr=tm&&tm.checkVisibility()?tm.getBoundingClientRect():null,sr=slot.getBoundingClientRect(),mt=tr&&tr.left<sr.right&&tr.right>sr.left?tr.top-s.top-h-4:1e9;   /* (only a mixer under it: in landscape it sits off to the left) */
+      slot.style.top=Math.round(Math.min(c.bottom-s.top+4,s.height-h-4,mt,Math.max(c.top-s.top+c.height*0.94,0)))+'px';}};
   window._notesSlot={slot,place,show(){slot.classList.add('ready');place();}};
   place();setInterval(place,500);addEventListener('resize',place);})();
 (function(){
@@ -10711,7 +10794,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
       let low=0, high=vh, highL=vh, highR=vh;
       const cL=(document.getElementById('psWaves')||side).getBoundingClientRect(),cR=(document.getElementById('psDrums')||side).getBoundingClientRect();
       if(h&&h.offsetParent!==null){const r=h.getBoundingClientRect();if(r.height>0)low=r.bottom;}
-      for(const e of document.querySelectorAll('button,.btn,[role="button"],select,#topRight,#studioBar,#triMixBar,#autoRow')){
+      for(const e of document.querySelectorAll('button,.btn,[role="button"],select,#topRight,#studioBar,#triMixBar,#autoRow,#kbMap')){
         // NO offsetParent TEST. It reads like a cheap visibility check and it is - but it is also
         // null for every position:fixed element, and the floating furniture this sweep exists to
         // stay clear of (the keyboard toggle, the top-right cluster, the studio strip) is ALL
@@ -10724,7 +10807,8 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
         const edge=r.left<vw*0.28||r.right>vw*0.72;      // only where the columns actually sit
         if(!edge)continue;
         if(e.closest('.psCol'))continue;                 // the columns themselves do not count
-        if(e.closest('#spaceChip'))continue;             // nor the tank's corner menu: it finds its own free spot
+        if(e.closest('#spaceChip')&&r.top<=vh*0.3)continue;   // nor the tank's corner menu up top: it finds its own free spot.
+        // (At the foot it counts: on a short phone no corner was free, it fell back to bottom-right and sat on jazz.)
         const c=getComputedStyle(e);
         if(c.visibility==='hidden')continue;
         if(r.top<=vh*0.3){ if(r.bottom>low)low=r.bottom; }        // the top strip
@@ -10790,9 +10874,10 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
   addEventListener('resize',setTop);
   addEventListener('orientationchange',()=>setTimeout(setTop,120));
   try{ if(window.ResizeObserver){const ro=new ResizeObserver(setTop);
-         for(const sel of ['header','#topRight','#studioBar']){const e=document.querySelector(sel);if(e)ro.observe(e);} }
-       // the header shows and hides with the mode, so watch the body class too
-       new MutationObserver(setTop).observe(document.body,{attributes:true,attributeFilter:['class']});
+         for(const sel of ['header','#topRight','#studioBar','#kbMap']){const e=document.querySelector(sel);if(e)ro.observe(e);} }
+       // the header shows and hides with the mode, so watch the body class too; and once more when what the class moved
+       // has landed (the keybed and the lifted keyboard toggle settle after the class flips: the columns sat under them)
+       new MutationObserver(()=>{setTop();setTimeout(setTop,450);}).observe(document.body,{attributes:true,attributeFilter:['class']});
   }catch(e){}
   // The columns were landing on the top-right cluster for the first second or so after a mode
   // change: --psTop was correct by the time anything settled, but "eventually correct" is still
