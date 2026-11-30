@@ -13,10 +13,11 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | You touched | Run |
 |---|---|
 | the tall phone tank (play, portrait phones: the canvas at 2:3) | dev-phonefit, dev-tall, dev-phone, dev-devices, dev-hands |
+| what counts as a phone (`PHONE_Q`: under 820 wide, or landscape and at most 500 tall), landscape phones (`layLand`, body.lp: studio's tank left + panel, play's gutters, the keybed's floor) | dev-phonefit, dev-topbar, dev-devices, dev-trimix, dev-worm, dev-decor |
 | the worm (and anything that places the page decorations) | dev-worm (always shown, never covered, rests and rises, wiggles: play 1280/1440/phone, studio) |
 | the page slimes' pictures or their hops (squish, cheer, beat bounce) | dev-squash (each picture's feet: on one line, never sunk, still on a squash; read from the PNGs' pixels), dev-decor, dev-crowding |
 | the triangle mixer | dev-trimix (the knob lands where you press, a tile not a sticker, by the sound column, off the buttons) |
-| the header / transport / any control's size | dev-phonefit (Safari's real phone heights, 320 wide, the iPhone's bars, open panels), dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
+| the header / transport / any control's size | dev-phonefit (Safari's real phone heights, 320 wide, the iPhone's bars, open panels, landscape phones up to 932 wide: the tank tall and clear, the keybed up), dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
 | play mode, the tank gestures, auto-notes | dev-hands, dev-ux, dev-firsttouch, dev-firstfive, dev-controls, dev-guide |
 | tank physics, spin, shapes, spaces | dev-hands, dev-space, dev-solid, dev-orb, dev-portal (the holes hold a bar), dev-beatlock, dev-revive, dev-fluid |
 | the solid maths (any solid, orbs) | dev-solid, dev-orb, then `node _dev/solid-ref.js` and `cargo test` in `vst/` (the plugin checks against it) |
@@ -62,6 +63,9 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
   turns the switch back off; the suite gives it a stub port, as dev-midi does), `dev-learn3` 07 (a lesson's ring starts
   2 ms after its time since dev-handtime, not 8-25: the window is 1-26 ms).
 - `dev-potato`: the curved/portal frame-cost ratios swing between runs on the cloud box (timing noise).
+- `dev-hands` 3. "a quarter turn ... turns the shape a quarter turn": the shape is exactly 90.0 degrees while the finger
+  holds, then 95.8-97.0 after the 400 ms wait (the play spin carries on after the release), on the 2026-11-30 work and
+  on bcae78f alike (6 runs each, means 96.5 / 96.2); the window ends at 96.9, so it flips. Not chased.
 - `dev-bassmix` 4. [play jazz]: live mix level, bass sometimes lands just over the 5 dB window.
 - `dev-perfmode`, `dev-harmony`, dev-a11y "chord changed", dev-lessons HOME card: timing.
 - `dev-portal` [3d icosa] "comes out of the OTHER hole" (3 of 8 runs on 139ca19, same 11.6 / 40.9 px each time:

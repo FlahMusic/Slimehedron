@@ -15,6 +15,10 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   yellow, in learn and in studio's step grid.
 - **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine) that borrow studio's live controls.
 - **Splash / doors**: the first screen with learn / play / studio / tools.
+- **Phone** (`PHONE_Q`): narrower than 820 px, or landscape and at most 500 px tall. Every phone rule uses it.
+  A **landscape phone** (`body.lp`, `layLand`): studio's tank on the left with a **panel** on its right; play's floor
+  buttons in the **gutters** beside its tank. The **floor** (`--floor`): what the open keybed takes from the foot; the
+  tank and the floor buttons stand on it.
 
 ## The tank
 - **Tank**: the glass shape notes bounce in. Drawn by the canvas (`#cv`) or the GPU (`tank3d.js`, `#cvGL`).

@@ -11,6 +11,10 @@
 //    4. the home-screen app on a notched iPhone (safe-area insets put into the page): no control under the status bar,
 //       the home bar or the notch, in every room
 //    5. open panels: with the keybed up, and with studio's sheet up, nothing floats on them
+//    6. (2026-11-30, "redesign to make it fit on phone properly") landscape phones: the tank is the hero, as tall as
+//       the room under the header allows (85%), and nothing sits on it; studio's portrait mixer ends above the tank
+//    7. landscape phones with the keybed up: the tank keeps a real size (it measured 54 px in play, 0 in studio) and no
+//       control is on the keys
 //  Needs a local server: python -m http.server 8765. Run from the project root: node _dev/dev-phonefit.js
 // ============================================================================================
 const {launch}=require('./browser');
@@ -19,7 +23,8 @@ const init=()=>{try{for(const k of ['slimehedron-coach','slimehedron-coach-studi
 // [w,h,why]: portrait sizes are what Safari leaves with its bars in; 390x844 is the old test size, kept as the control
 const SIZES=[[320,568,'Display Zoom / SE'],[320,460,'Display Zoom in Safari'],[375,553,'SE in Safari'],[360,640,'small android'],
   [390,664,'iPhone 13/14 in Safari'],[393,660,'iPhone 15 in Safari'],[430,740,'Pro Max in Safari'],[390,844,'the old test phone'],
-  [667,375,'SE landscape'],[740,360,'android landscape']];
+  [667,375,'SE landscape'],[740,360,'android landscape'],[734,343,'iPhone 15 in Safari, landscape'],[844,390,'iPhone 13/14 landscape'],
+  [932,430,'Pro Max landscape']];
 // what a person sees of a control: its box clipped by every ancestor that clips (a scrolling column shows part of it)
 const AUDIT=(ins)=>{const W=innerWidth,H=innerHeight,out=[];
   const sT=ins.top,sB=ins.bottom,sL=ins.left,sR=ins.right;   // the bars as the phone has them (never read back from the page: a page that ignores them would pass)
@@ -43,6 +48,17 @@ const AUDIT=(ins)=>{const W=innerWidth,H=innerHeight,out=[];
     for(const {e,s} of ctl){if(e.closest('#triMix'))continue;const ix=Math.min(m.right,s.R)-Math.max(m.left,s.L),iy=Math.min(m.bottom,s.B)-Math.max(m.top,s.T);if(ix>3&&iy>3)out.push('ON MIXER '+name(e)+' ('+Math.round(ix)+'x'+Math.round(iy)+')');}}
   return out;};
 const NOBARS={top:0,bottom:0,left:0,right:0};
+// the tank's rect and every control (or the mixer) that covers more than a sliver of it
+const TANKFREE=()=>{const c=document.getElementById('cv').getBoundingClientRect(),h=document.querySelector('header'),on=[];
+  for(const e of document.querySelectorAll('button,select,input[type=range],.psBtn,#triMix svg,#kbMap')){if(!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue;
+    const r=e.getBoundingClientRect(),ix=Math.min(r.right,c.right)-Math.max(r.left,c.left),iy=Math.min(r.bottom,c.bottom)-Math.max(r.top,c.top);
+    if(ix>6&&iy>6)on.push((e.id||(typeof e.className==='string'?e.className:e.className.baseVal)||e.tagName).split(' ')[0]||e.tagName+' ('+Math.round(ix)+'x'+Math.round(iy)+')');}
+  return {cvH:c.height,hdrB:h&&h.checkVisibility()?h.getBoundingClientRect().bottom:0,on};};
+// with the keybed up: what is on the keys (anything but the keys themselves)
+const ONKEYS=()=>{const k=document.getElementById('kbMap').getBoundingClientRect(),o=[];
+  for(const e of document.querySelectorAll('button,select,input[type=range],.psBtn,#triMix svg')){if(e.closest('#kbMap')||!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue;
+    const r=e.getBoundingClientRect(),ix=Math.min(r.right,k.right)-Math.max(r.left,k.left),iy=Math.min(r.bottom,k.bottom)-Math.max(r.top,k.top);if(ix>3&&iy>3)o.push((e.id||(typeof e.className==='string'?e.className:e.className.baseVal)||e.tagName).split(' ')[0]||e.tagName);}
+  return o;};
 const geo=()=>{const h=document.querySelector('header'),c=document.getElementById('cv'),t=document.querySelector('#triMix svg');
   const hr=h&&h.checkVisibility()?h.getBoundingClientRect():null,cr=c.getBoundingClientRect(),tr=t&&t.checkVisibility()?t.getBoundingClientRect():null;
   return {hdr:hr?hr.height:0,cvTop:cr.top,cvH:cr.height,cvBot:cr.bottom,mixTop:tr?tr.top:null,mixL:tr?tr.left:0,mixR:tr?tr.right:0,cvL:cr.left,cvR:cr.right};};
@@ -59,6 +75,10 @@ async function page(b,w,h,mode,insets){const ctx=await b.newContext({viewport:{w
    ok(bad.length===0,'1. '+w+'x'+h+' ('+why+') '+mode+': every control whole and on its own'+(bad.length?' -- '+bad.slice(0,6).join(' | '):''));
    if(mode==='play'&&h>w&&g.mixTop!==null&&g.mixL<g.cvR&&g.mixR>g.cvL)
      ok(g.mixTop>=g.cvTop+g.cvH*0.92-1,'2. '+w+'x'+h+' play: the tank ends above the mixer (rim '+Math.round(g.cvTop+g.cvH*0.92)+', mixer from '+Math.round(g.mixTop)+')');
+   if(h<w&&h<=500){const t=await p.evaluate(TANKFREE);
+     ok(t.cvH>=0.85*(h-t.hdrB)-16,'6. '+w+'x'+h+' '+mode+': the tank as tall as the room allows ('+Math.round(t.cvH)+' px of '+Math.round(h-t.hdrB)+')');
+     ok(t.on.length===0,'6. '+w+'x'+h+' '+mode+': nothing on the tank'+(t.on.length?' -- '+t.on.slice(0,5).join(' | '):''));}
+   if(mode==='studio'&&h>w&&g.mixTop!==null)ok(g.mixTop>=g.cvBot-2,'6. '+w+'x'+h+' studio: the mixer ends above the tank (tank to '+Math.round(g.cvBot)+', mixer from '+Math.round(g.mixTop)+')');
    const cap=h>w?120:70;ok(g.hdr<=cap,'3. '+w+'x'+h+' '+mode+': the top bar is '+(h>w?'two lines at most':'one line')+' ('+Math.round(g.hdr)+' px, at most '+cap+')');
    await ctx.close();}
  for(const [w,h,ins,why] of [[393,852,{top:59,bottom:34,left:0,right:0},'portrait, Dynamic Island'],[375,812,{top:44,bottom:34,left:0,right:0},'portrait, notch'],[812,375,{top:0,bottom:21,left:44,right:44},'landscape, notch']])
@@ -68,6 +88,12 @@ async function page(b,w,h,mode,insets){const ctx=await b.newContext({viewport:{w
  for(const mode of ['play','studio']){const {p,ctx,errs}=await page(b,390,664,mode);errsAll=errsAll.concat(errs);
    await p.click('#kbBtn');await p.waitForTimeout(1200);const bad=await p.evaluate(AUDIT,NOBARS);
    ok(bad.length===0,'5. 390x664 '+mode+', keybed up: nothing on the keys, every control whole'+(bad.length?' -- '+bad.slice(0,6).join(' | '):''));await ctx.close();}
+ for(const [w,h] of [[734,343],[667,375],[932,430]])for(const mode of ['play','studio']){const {p,ctx,errs}=await page(b,w,h,mode);errsAll=errsAll.concat(errs);
+   await p.click('#kbBtn');await p.waitForTimeout(1300);await p.evaluate(()=>{const t=document.getElementById('toast');if(t)t.style.display='none';});   // (the word "tap the keys" is a toast: it goes by itself)
+   const bad=await p.evaluate(AUDIT,NOBARS),t=await p.evaluate(TANKFREE),ok2=await p.evaluate(ONKEYS);
+   ok(bad.length===0,'7. '+w+'x'+h+' '+mode+', keybed up: every control whole and on its own'+(bad.length?' -- '+bad.slice(0,6).join(' | '):''));
+   ok(t.cvH>=120,'7. '+w+'x'+h+' '+mode+', keybed up: the tank keeps a real size ('+Math.round(t.cvH)+' px)');
+   ok(t.on.length===0&&ok2.length===0,'7. '+w+'x'+h+' '+mode+', keybed up: nothing on the tank or the keys'+(t.on.length||ok2.length?' -- '+t.on.concat(ok2).slice(0,5).join(' | '):''));await ctx.close();}
  {const {p,ctx,errs}=await page(b,390,664,'studio');errsAll=errsAll.concat(errs);await p.click('#menuBtn');await p.waitForTimeout(1200);
    const bad=await p.evaluate(()=>{const a=document.querySelector('aside').getBoundingClientRect(),o=[];for(const id of ['kbBtn','spaceBtn']){const e=document.getElementById(id);if(!e||!e.checkVisibility())continue;const r=e.getBoundingClientRect();if(r.top<a.bottom&&r.bottom>a.top&&r.left<a.right&&r.right>a.left)o.push(id);}return o;});
    ok(bad.length===0,'5. 390x664 studio, the sheet up: nothing floats on it but its own menu button'+(bad.length?' -- '+bad.join(', '):''));await ctx.close();}

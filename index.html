@@ -116,7 +116,7 @@ body.mode-play{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255
 /* FULL-COLOUR CRAYON, 2026-10-26. Flah: "the top bar is just pure white ... burns my eyes. i want full color crayon art". The art files are
    cropped to the drawing (the blank paper above and below it is gone, so no white band behind the header), and the white veil
    over it is down from .4/.5 to .1/.16: the crayon shows in full colour; the controls carry their own backgrounds. */
-@media(max-width:820px){ /* phones get the portrait art so it fills tall screens without cropping the scene */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){ /* phones get the portrait art so it fills tall screens without cropping the scene */
   body{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-mobile.jpg) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),image-set(url(bg-mobile.webp) type('image/webp'), url(bg-mobile.jpg) type('image/jpeg')) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}
   body.mode-play{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)),url(bg-mobile.jpg) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)),image-set(url(bg-mobile.webp) type('image/webp'), url(bg-mobile.jpg) type('image/jpeg')) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}}
 /* (crayon edge-filter removed — it just smeared the edges, didn't read as crayon. real crayon UI will come from
@@ -259,7 +259,7 @@ header h1{flex-shrink:0}
 .mode-play aside{display:none} /* no takes yet = no sidebar at all — the stage gets the whole room */
 .mode-play.hasTakes aside{display:flex}
 .mode-play #menuBtn{display:none}
-@media (max-width:820px){.mode-play.hasTakes #menuBtn{display:flex}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.mode-play.hasTakes #menuBtn{display:flex}}
 #keyTop{width:auto;flex:none}
 #scaleTop{max-width:140px;flex:none}   /* 'Major (Ionian) · 7' needs ~126px: it was cut off at 118 */
 /* ============ PLAY = the kids' room ============
@@ -349,7 +349,7 @@ header h1{flex-shrink:0}
    landing on clear). The slot exists to stop the transport DRIFTING between modes, which only matters
    where there is room for it; narrow screens get the tighter packing instead. */
 @media (max-width:1250px){.fadeRow{min-width:210px}}
-@media (max-width:820px){.fadeRow{min-width:0}}  /* phone: its own line, so there is nothing to align to */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.fadeRow{min-width:0}}  /* phone: its own line, so there is nothing to align to */
 #volTop{display:flex;align-items:center;gap:7px;padding:0 10px 0 4px;flex:none}
 /* MUTE. A real 44px button, not a decorative glyph. Muted state is carried by a SHAPE (the slash) as
    well as by colour, because red-on-its-own fails WCAG 1.4.1 for ~1 in 12 boys. */
@@ -361,7 +361,7 @@ header h1{flex-shrink:0}
 #volMute[aria-pressed="true"] .vmWave{opacity:0}
 #volMute[aria-pressed="true"] .vmSlash{opacity:1}
 #volTop input[type=range]{width:70px;flex:none;height:6px}
-@media (max-width:820px){#volTop input[type=range]{width:52px}#volTop{gap:5px;padding:0 6px 0 2px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#volTop input[type=range]{width:52px}#volTop{gap:5px;padding:0 6px 0 2px}}
 @media (max-width:360px){ /* 320px phones: make the row FIT rather than let it hang off the left edge */
   #volTop input[type=range]{width:min(22vw,74px)!important}
   #volTop{gap:4px;padding:0}
@@ -374,7 +374,7 @@ header h1{flex-shrink:0}
   box-shadow:var(--shadow)}
 .numin:focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 3px rgba(179,136,240,.25)}
 .numin::-webkit-inner-spin-button,.numin::-webkit-outer-spin-button{opacity:.5;height:22px}
-@media (max-width:820px){.mode-play #tempoDial{padding:3px 7px;gap:4px}#tempoDial .td-ico{font-size:14px}#tempoDial svg{width:38px;height:38px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.mode-play #tempoDial{padding:3px 7px;gap:4px}#tempoDial .td-ico{font-size:14px}#tempoDial svg{width:38px;height:38px}}
 .mode-learn aside,.mode-learn #triMixBar,.mode-learn #autoRow{display:none} /* learn: clear the desk, the lesson is the interface */
 /* LEARN keeps the lesson in charge of the music — no stray instrument buttons during class — but the
    VOLUME does not belong to the lesson, it belongs to the room. Every product surveyed keeps its
@@ -525,7 +525,7 @@ body.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!importan
 /* SHORT screens: 5 big stacked buttons would overflow, so scale them down to fit vertically */
 /* removed: the fluid --fs/--tap scale covers this without a breakpoint step */
 /* phones scale down (screen's small), but still legible */
-@media (max-width:820px){.psBtn{border-radius:16px}.psCol{gap:8px}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.psBtn{border-radius:16px}.psCol{gap:8px}
   /* phone: hide the "Rhythm 1"/"Sound 1" number (font-size:0 kills the text node, not the child) and let the
      style name carry the label at a readable size. 9px/7px labels were the worst offender in the audit. */
   .psLbl{font-size:12.5px!important;line-height:1.15;font-weight:800;color:#5a4f78}
@@ -548,8 +548,8 @@ body.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!importan
 #grooveFolders .gBtn:hover{border-color:var(--accent)}
 #grooveFolders .gBtn.on{background:linear-gradient(135deg,var(--mint),var(--sky));color:#2f2a44;border-color:#fff}
 #grooveFolders .gBtn.on i{opacity:.85}
-@media (max-width:820px){#grooveFolders .gBtn{min-height:48px;padding:9px 11px}#grooveFolders .gBtn b{font-size:14px}}
-@media (max-width:820px){.psCol{gap:8px}.psCol.left{left:4px}.psCol.right{right:4px}.psBtn .psNum{font-size:11px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#grooveFolders .gBtn{min-height:48px;padding:9px 11px}#grooveFolders .gBtn b{font-size:14px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.psCol{gap:8px}.psCol.left{left:4px}.psCol.right{right:4px}.psBtn .psNum{font-size:11px}}
 #kbMapOld{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--card-brd);
   border-radius:14px;padding:9px 12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:5px;align-items:center}
 #kbMap[hidden]{display:none}
@@ -588,7 +588,7 @@ body:has(#splash:not(.gone)) #clearBtn,
 body:has(#splash:not(.gone)) #chordBtn,
 body:has(#splash:not(.gone)) #resetBtn{display:none!important}
 header h1{margin-left:84px} /* the title steps aside for the back button */
-@media (max-width:820px){#exitMode{top:6px;left:4px;padding:6px 9px;font-size:12px}header h1{margin-left:0}header{padding-left:34px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#exitMode{top:6px;left:4px;padding:6px 9px;font-size:12px}header h1{margin-left:0}header{padding-left:34px}}
 #learnOverlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:rgba(230,222,250,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #learnOverlay[hidden]{display:none}
 /* ===== LEARN HOME: picture-first unit cards =====
@@ -652,7 +652,7 @@ header h1{margin-left:84px} /* the title steps aside for the back button */
 .uCard.nextUp{box-shadow:0 0 0 2.5px var(--accent),0 5px 14px rgba(120,110,160,.22)}
 .uCard.got .uArt{background:rgba(255,255,255,.85)}
 .uFoot{font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:16px 0 0;text-align:center}
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   .uGrid{grid-template-columns:1fr 1fr;gap:8px}
   .uCard{min-height:64px;padding:10px;gap:8px}
   .uArt{width:38px;height:38px;border-radius:11px}.uArt img{width:31px;height:31px}
@@ -675,7 +675,7 @@ header h1{margin-left:84px} /* the title steps aside for the back button */
    stands on the next lesson. Side paths are smaller, wobblier playground stones. */
 #learnOverlay.lmOn{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-mobile.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);
   -webkit-backdrop-filter:none;backdrop-filter:none;align-items:stretch}
-@media (min-width:821px){#learnOverlay.lmOn{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-desktop.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}}
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (orientation:portrait){#learnOverlay.lmOn{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-desktop.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}}
 #learnOverlay.lmOn .lCard{background:transparent;border:0;box-shadow:none;border-radius:0;width:min(100vw,760px);max-height:none;height:100%;
   padding:0 14px 40px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 #learnOverlay.lmOn .uHead{position:sticky;top:0;z-index:6;margin:0 auto 6px;padding:10px 16px 10px 64px;width:fit-content;max-width:100%;
@@ -720,7 +720,7 @@ body.lm-map .slime.peeker,body.lm-map .mote{visibility:hidden}
 @keyframes lmBob{0%,100%{translate:0 0}50%{translate:0 -5px}}
 .lmSign{position:absolute;z-index:3;translate:-50% -50%;font:800 10.5px/1 system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:#6a4f2a;
   background:#fff7e2;border:2px solid #d9b98a;border-radius:7px;padding:5px 10px;transform:rotate(-3deg);white-space:nowrap;box-shadow:0 3px 0 #d9b98a;filter:url(#lmCrayon)}
-@media (min-width:821px){#learnOverlay.lmOn .lCard{width:min(100vw,900px)}
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (orientation:portrait){#learnOverlay.lmOn .lCard{width:min(100vw,900px)}
   .lmMap .uCard.lmStone{--dr:46px}.lmMap .uCard.lmStone.lmSide{--dr:34px}
   .lmDisc{width:92px;height:92px;border-width:4px}.lmNum{font-size:32px}.lmCap{font-size:15px;max-width:170px;margin-top:12px}
   .lmSide .lmDisc{width:68px;height:68px}.lmSide .lmCap{font-size:13.5px;max-width:140px}.lmMascot{width:62px;height:62px}
@@ -759,11 +759,11 @@ body.lab-nokeys #labKeys{display:none!important} /* the beat lesson is not about
 /* The DOCK lived here: a side card beside the tank that every lesson rendered into. Every lesson now
    owns its whole screen (see LESSON STAGE below), so the dock, its phone bottom-sheet and its
    landscape variant are gone, along with the keybed sizing that only ever applied underneath it. */
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   #labKeys{padding:5px 6px;gap:3px}
   .lk{width:clamp(40px,calc((100vw - 34px) / var(--lkN,7)),56px);height:clamp(50px,8dvh,64px);font-size:11.5px}
 }
-@media (max-width:820px) and (max-height:520px){
+@media (max-width:820px) and (max-height:520px),(orientation:landscape) and (max-height:500px){
   #labKeys{padding:4px 5px;gap:3px}
   .lk{width:clamp(30px,calc((52vw - 30px) / var(--lkN,7)),44px);height:clamp(40px,13dvh,52px);font-size:11px}
 }
@@ -788,10 +788,10 @@ body.mode-learn #menuBtn{display:none!important}
    keybed's clamp pushed it back up over the tank by a few pixels. */
 body.lab-on main{padding:64px 424px 126px 16px!important}
 .mode-studio main{padding-top:104px} /* the transport strip lives here; the tank starts below it */
-@media (max-width:820px){.mode-studio main{padding-top:92px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.mode-studio main{padding-top:92px}}
 @media (max-width:1180px){body.lab-on main{padding-right:400px!important}}
-@media (max-width:820px){body.lab-on main{padding:52px 10px calc(44dvh + 92px) 10px!important}} /* dock + keybed */
-@media (max-width:820px) and (max-height:520px){body.lab-on main{padding:46px calc(min(52vw,330px) + 8px) 8px 8px!important}} /* landscape: the dock takes WIDTH, so the tank keeps its height */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){body.lab-on main{padding:52px 10px calc(44dvh + 92px) 10px!important}} /* dock + keybed */
+@media (max-width:820px) and (max-height:520px),(orientation:landscape) and (max-height:500px){body.lab-on main{padding:46px calc(min(52vw,330px) + 8px) 8px 8px!important}} /* landscape: the dock takes WIDTH, so the tank keeps its height */
 .labChips{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 10px}
 .labChip{border:1.5px solid rgba(160,150,200,.45);background:#fff;border-radius:11px;padding:9px 13px;
   font:800 14px inherit;color:#5a4f78;cursor:pointer;min-height:44px;transition:.12s}
@@ -941,7 +941,7 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
 .mkBtns{display:flex;flex-wrap:wrap;gap:12px;justify-content:safe center;padding:8px 10px 14px;flex:none;align-items:center} /* wrap: there are three buttons once a loop is kept, and a 390px phone cannot hold them in one row */
 .mkBtns .btn{font-size:15px;padding:13px 22px;min-height:48px}
 .mkBtns .mkKeep{font-size:17px;padding:14px 30px;min-height:54px;font-weight:700}
-@media (max-width:820px){.mkSlot{width:26px;height:26px}.mkPad{min-height:72px}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.mkSlot{width:26px;height:26px}.mkPad{min-height:72px}}
 /* ---- the staff ---- */
 .stWrap{flex:1;display:flex;align-items:center;justify-content:safe center;padding:4px 10px;min-height:0}
 .stSvg{width:100%;max-width:600px;max-height:min(380px,50dvh)}
@@ -969,7 +969,7 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
 .stNote{transition:transform .12s cubic-bezier(.2,.9,.3,1)}
 .stNote.ok ellipse{fill:#3f9e78}
 .stNote.no ellipse{fill:#d4718f}
-@media (max-width:820px){.stSvg{max-height:min(330px,44dvh)}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.stSvg{max-height:min(330px,44dvh)}}
 .lgRung:active{transform:translateY(4px);box-shadow:0 0 0 rgba(110,92,160,.3), 0 1px 3px rgba(120,100,165,.3), inset 0 3px 8px rgba(105,88,150,.22)}
 .lgRung{position:relative;flex:1 1 0;min-height:max(44px,clamp(2.9rem,2.2rem + 2.2vmin,4.2rem));max-height:min(140px,14dvh);border-radius:18px;cursor:pointer;
   border:none;padding:0 18px;display:flex;align-items:center;gap:14px;font-family:inherit;
@@ -1244,7 +1244,7 @@ main{flex:1;display:flex;gap:18px;padding:6px 18px 18px;min-height:0}
 .mode-learn #triMixBar,.mode-learn #autoRow{display:none}
 /* phone: BOTH modes put the mixer bottom-center (clear of the bottom-left slimes AND the bottom-right menu button)
    and shrink it so it never crowds the tank. tank stays the hero. */
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   /* phone: mixer sits TOP-LEFT, tucked under the volume fader. it used to be bottom-centre at 178px, which
      put it straight on top of the tank — the geometry is the hero, nothing may cover it. */
   /* the tank starts right under the bar now, so top:52px means "on the tank". The empty ground band at
@@ -1479,7 +1479,7 @@ canvas{background:none;border:0;box-shadow:none;border-radius:0;max-width:100%;m
 #chordPill .cpNext{font-size:12px;font-weight:700;color:#a99fce;margin-top:2px;letter-spacing:.3px}
 #chordPill .cpArrow{color:#c9bfe6;margin-right:3px}
 /* phone: the wheel eats the top-left, so drop the chord readout BELOW it (stacked, not beside) — no overlap on narrow screens */
-@media (max-width:820px){#chordPill{padding:6px 10px 7px}#chordPill b{font-size:19px}} /* position handled by the mobile top-band block below */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#chordPill{padding:6px 10px 7px}#chordPill b{font-size:19px}} /* position handled by the mobile top-band block below */
 #chordNext{font-size:11px;color:var(--ink-soft);font-weight:700;margin-left:8px}
 /* circle of fifths — top-left, right under the "slimehedron" title. bigger + translucent so it blends with the bg
    but still clearly highlights the active key, with a big readable key letter in the middle. never over the play field. */
@@ -1526,7 +1526,7 @@ canvas{background:none;border:0;box-shadow:none;border-radius:0;max-width:100%;m
 #chordBtn,#clearBtn{display:inline-flex;align-items:center;gap:6px;justify-content:center}
 .bIco{flex:none}
 #chordBtn.on{background:#c9b3f0;color:#fff;border-color:#b79fe8}
-@media (max-width:820px){#chordBtn{font-size:var(--fs-s);padding:6px 14px}} /* position handled by the mobile top-band block below */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#chordBtn{font-size:var(--fs-s);padding:6px 14px}} /* position handled by the mobile top-band block below */
 /* lime→lilac candy panel — playful, matches the meadow palette instead of a plain white box */
 #chordPanel{position:fixed;left:clamp(80px,10vw,116px);top:56px;width:min(290px,80vw);z-index:40;background:linear-gradient(150deg,rgba(213,245,214,.92),rgba(233,226,255,.92) 60%,rgba(244,230,255,.92));border:1.5px solid rgba(200,225,190,.85);border-radius:16px;padding:11px 12px 12px;box-shadow:0 8px 30px rgba(120,150,110,.24)}
 /* mobile chord panel position handled by the top-band block below */
@@ -1732,7 +1732,7 @@ select{font-family:inherit;font-weight:600;font-size:13px;color:var(--ink);backg
    it fits and falls back to the start when it does not, so the overflow only ever goes one way,
    and the scroll makes that way reachable. The same keyword the lesson screens already use. */
 #splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;gap:16px;background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-desktop.jpg) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);cursor:pointer;transition:opacity .5s;text-align:center;background:image-set(url(bg-desktop.webp) type('image/webp'), url(bg-desktop.jpg) type('image/jpeg')) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)} /* splash uses the landscape art; matched aspect ratio so cover fills edge-to-edge with no crop */
-@media(max-width:820px){#splash{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-mobile.jpg) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),image-set(url(bg-mobile.webp) type('image/webp'), url(bg-mobile.jpg) type('image/jpeg')) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}} /* phones: portrait art */
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){#splash{background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),url(bg-mobile.jpg) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);background:linear-gradient(rgba(255,255,255,.1),rgba(255,255,255,.1)),image-set(url(bg-mobile.webp) type('image/webp'), url(bg-mobile.jpg) type('image/jpeg')) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}} /* phones: portrait art */
 #splash.gone{opacity:0;pointer-events:none}
 /* the colour-blind switch lives on the front door, bottom-left, where a parent or teacher sets it once
    for the whole app. 44px tall, and the tick is a SHAPE so the on-state never depends on colour. */
@@ -1748,7 +1748,7 @@ select{font-family:inherit;font-weight:600;font-size:13px;color:var(--ink);backg
    BELOW THE FOLD and the logo's top was off-screen at -70px. So: the column scrolls, starts at the top
    instead of centring, and reserves a band at the foot that only the switch may occupy. The logo and the
    cards give back the height that reserve costs. */
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   #splash{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;padding:18px 0 106px;gap:12px}
   #splash .bob{width:min(124px,30vw)!important;height:min(124px,30vw)!important}
   .splashWm{font-size:clamp(30px,9vw,40px)}
@@ -1768,7 +1768,7 @@ select{font-family:inherit;font-weight:600;font-size:13px;color:var(--ink);backg
 .chGrid{display:flex;gap:6px}
 .chCol{display:flex;flex-direction:column;align-items:center;gap:3px}
 .chCol span{font-size:14px;line-height:1}
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   body{height:100dvh}
   /* MOBILE TOP BAR — transport (vol · tempo · pause · record) is the VERY TOP centered row, tidy + tight. */
   /* The bar is a fixed WIDTH BUDGET on a phone: 390px, minus the back arrow (40) and the clear button
@@ -2014,7 +2014,7 @@ hr{border:none;border-top:1px solid rgba(180,170,210,.3);margin:12px 0}
 @media (prefers-reduced-motion:reduce){.psBtn.bandBtn.hop img{animation:none}}
 :root{--kitSz:100px}
 @media (max-height:760px){ :root{--kitSz:76px} }
-@media (max-width:820px){ :root{--kitSz:70px} }
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){ :root{--kitSz:70px} }
 @media (max-width:600px){ :root{--kitSz:64px} }
 @media (max-width:400px){ :root{--kitSz:60px} }
 @media (max-height:520px){ :root{--kitSz:56px} }
@@ -2125,7 +2125,7 @@ select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 #playShare{display:none}
 .mode-play #playShare{display:inline-flex;align-items:center;gap:6px;justify-content:center}
 @media (max-width:1250px){#playShare span{display:none}#playShare{padding-left:11px;padding-right:11px;gap:0}}
-@media (max-width:820px){body.mode-play #volTop input[type=range]{width:min(24vw,100px)}.fadeRow #playShare{min-width:44px;min-height:44px;padding:0 11px;border-radius:999px;flex:none}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){body.mode-play #volTop input[type=range]{width:min(24vw,100px)}.fadeRow #playShare{min-width:44px;min-height:44px;padding:0 11px;border-radius:999px;flex:none}}
 /* THE TAP BUBBLE (Flah 2026-11-03, critique ticket 01): words, not a wordless pulse. It sits on the middle of the tank,
    lets taps fall straight through, and after the first tap glides down to the notes toggle under the tank and is gone. */
 #tapInvite{position:fixed;left:-400px;top:-400px;transform:translate(-50%,-50%);pointer-events:none;z-index:25;opacity:0;
@@ -2146,7 +2146,7 @@ select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 #notesSlot .anWord{display:inline;font:700 14px system-ui,sans-serif;color:var(--ink)}
 .anWord{display:none}
 /* the volume and tempo faders sit on a cream pill on phones, so they read over any part of the art */
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   body.mode-play #volTop,body.mode-play #tempoDial,body.mode-studio #volTop{background:rgba(242,235,254,.82)!important;border-radius:999px!important;
     box-shadow:0 3px 0 rgba(98,72,156,.28),0 6px 14px rgba(54,36,104,.18),inset 0 1.5px 0 #fff!important;padding-right:10px!important}
 }
@@ -2203,7 +2203,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* iOS blows text up
 /* OPEN PANELS ARE NOT FLOOR SPACE: with the keybed up, the menu button rides above it like the keyboard toggle and the
    cube steps away (it sat on the keys beside oct+); with studio's sheet up, the keyboard toggle and the cube give way to
    it (they sat on its drum grid). The side columns end above the keybed (the sweep measures it). */
-@media (max-width:820px){
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
   body.kb-open #menuBtn{bottom:calc(195px + var(--sab))!important;margin-bottom:0}
   /* touch phones: the keybed's bottom row has empty corners either side of the octave buttons, so the keyboard toggle
      (it closes the keybed) and the menu button sit in them, and the side columns get the height back */
@@ -2243,7 +2243,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* iOS blows text up
   body:not(.kb-open) #kbBtn{left:calc(62px + var(--sal))!important}
   .mode-play #triMixBar,.mode-studio #triMixBar{left:calc(132px + var(--sal))!important}
 }
-@media (max-width:820px) and (orientation:landscape){
+@media (max-width:820px) and (orientation:landscape),(orientation:landscape) and (max-height:500px){
   .btngroup{flex-wrap:nowrap!important}
   .fadeRow{flex-basis:auto!important;order:0!important;margin-top:0!important;gap:6px!important}
   #tempoDial .td-ico{display:none!important}
@@ -2265,7 +2265,44 @@ body{box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 #kbBtn,.mode-studio #studioBar{margin-left:var(--sal)}
 #chordBtn{margin-right:var(--sar)}
 .psCol{margin-bottom:var(--sab)}
-@media (max-width:820px){.mode-studio #chordBtn{top:calc(104px + var(--sat))!important}}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){.mode-studio #chordBtn{top:calc(104px + var(--sat))!important}}
+/* ===== LANDSCAPE PHONES (2026-11-30, Flah: "redesign to make it fit on phone properly") =====
+   body.lp = landscape and at most 500 px tall (layLand() sets it). Height is what runs out, so nothing sits on the tank:
+   studio puts the tank on the left at full height and everything else in a panel on its right (the strip on top, the
+   floor buttons along the bottom); play keeps the tank in the middle and puts the floor buttons in the gutters beside it.
+   The keybed is two rows with the octave buttons beside them, and everything stands on it (--floor, measured): the tank
+   gets smaller above it instead of vanishing (it measured 54 px in play and 0 in studio with the keys up). dev-phonefit. */
+body.lp #kbMap:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:4px;padding:6px 8px;align-items:center}
+body.lp #kbMap .krow:nth-child(1){grid-area:1/2}
+body.lp #kbMap .krow:nth-child(2){grid-area:2/2}
+body.lp #kbMap .krow:nth-child(3){grid-area:1/1/3/2;flex-direction:column-reverse;align-items:stretch;gap:3px}   /* oct + on top */
+body.lp #kbMap b{width:min(42px,calc((100vw - 150px)/11));height:40px}
+body.lp.mode-play #kbMap b{width:min(42px,calc((100vw - 244px)/11))}   /* play: between the two columns (over them, the columns shrank and cut their buttons) */
+body.lp #kbMap b.blk,body.lp #kbMap b.gap{height:36px}
+body.lp #kbMap b.fn{width:auto;min-width:48px;height:36px}
+body.lp #kbMap #kbOctV{width:auto;height:auto;border:none;background:none;font-size:11px;padding:0}
+body.lp #stage,body.lp.kb-open #stage{padding-bottom:0!important}
+body.lp.mode-play main{padding-bottom:calc(6px + var(--floor,0px))!important}
+body.lp.kb-open #spaceChip{display:none!important}
+body.lp #notesSlot{transform:none}
+/* studio: the tank on the left, the panel on the right */
+body.lp.mode-studio main{padding:6px var(--lpPR,8px) calc(8px + var(--floor,0px)) 8px!important}
+body.lp.mode-studio #stage{justify-content:flex-start;align-items:flex-start}
+body.lp.mode-studio #kbBtn{left:var(--lpL)!important;bottom:calc(var(--floor,0px) + 4px + var(--sab))!important}
+body.lp.mode-studio #triMixBar{left:calc(var(--lpL) + var(--sal) + 68px)!important;bottom:calc(var(--floor,0px) + 2px)!important;transform:none!important}
+body.lp.mode-studio #triMix svg{width:88px!important}
+body.lp.mode-studio.kb-open #triMixBar{display:none!important}   /* the keys up: the mixer steps aside (studio's sheet has every part's fader) */
+body.lp.mode-studio #menuBtn{bottom:calc(var(--floor,0px) + 2px)!important;right:8px!important}
+body.lp.mode-studio #chordBtn{top:auto!important;bottom:calc(var(--floor,0px) + 6px + var(--sab))!important;right:70px!important}
+/* STUDIO ON A SHORT PORTRAIT PHONE: the mixer has its own strip at the foot; the tank ends above it (it sat on the tank's
+   lower corner), and the tank starts under the strip, however tall the strip wrapped. A tall phone keeps the old size. */
+@media (max-width:820px) and (orientation:portrait){
+  body.mode-studio{--triW:100px}
+  body.mode-studio #triMix svg{width:var(--triW)!important}
+  body.mode-studio #stage{padding-bottom:calc(var(--triW) * .96 + 12px);align-items:flex-start}
+  body.mode-studio.kb-open #stage{padding-bottom:max(215px, calc(var(--triW) * .96 + 12px))}
+}
+@media (max-width:820px) and (orientation:portrait) and (max-height:700px){body.mode-studio{--triW:84px}}   /* (a short phone: the tank wins the 16 px) */
 </style>
 </head>
 <body>
@@ -2690,6 +2727,10 @@ body{box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 
 <script>
 "use strict";
+// WHAT A PHONE IS: narrower than 820 px, or landscape and at most 500 px tall. A big phone on its side is 844..932 wide
+// and was handed the desktop layout (studio's side panel and no tank, 2026-11-30); every phone rule in the CSS and here
+// uses this one query.
+const PHONE_Q='(max-width:820px),(orientation:landscape) and (max-height:500px)';
 // a fold marked data-keep remembers whether you left it open (per fold, on this device)
 window._keepOpen=function(d){if(!d||!d.id)return;const k='slimehedron-open-'+d.id;
   try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}
@@ -3802,6 +3843,7 @@ function placeStudioBar(){
   const hb=hdr?hdr.getBoundingClientRect():{bottom:52};
   const ab=(aside&&getComputedStyle(aside).display!=='none')?aside.getBoundingClientRect():null;
   const GAP=8;
+  if(document.body.classList.contains('lp')){layLand();return;}   // a landscape phone: the strip heads the panel right of the tank
   const left=GAP;
   const right=(ab&&ab.left>innerWidth*0.5)?(innerWidth-ab.left+GAP):GAP; // only a real right-hand panel reserves room
   const w=Math.max(180,innerWidth-left-right);
@@ -3809,12 +3851,54 @@ function placeStudioBar(){
   bar.style.setProperty('--sbLeft',Math.round(left)+'px');
   bar.style.setProperty('--sbW',Math.round(w)+'px');
   // THE TANK STARTS UNDER THE STRIP, whatever height it wrapped to. A fixed 104px gap was right for a one-row
-  // strip; on a tablet it wraps to two rows and its bottom sat on the top of the tank. Not on a phone: there the
-  // tank is as wide as the screen, and pushing it down only shoves its bottom under the play button instead.
-  if(main){main.style.removeProperty('padding-top');if(matchMedia('(max-width:820px)').matches)return;const mb=main.getBoundingClientRect(),pt=parseFloat(getComputedStyle(main).paddingTop)||0,
+  // strip; on a tablet it wraps to two rows and its bottom sat on the top of the tank. A portrait phone too, since its
+  // mixer has its own strip at the foot (2026-11-30): the tank shrinks between the two instead of running under either.
+  if(main){main.style.removeProperty('padding-top');if(matchMedia('(max-width:820px) and (orientation:landscape)').matches)return;const mb=main.getBoundingClientRect(),pt=parseFloat(getComputedStyle(main).paddingTop)||0,
     need=Math.ceil(bar.getBoundingClientRect().bottom+GAP-mb.top);if(need>pt)main.style.paddingTop=need+'px';}
 }
 window._placeStudioBar=placeStudioBar;
+// ---------- LANDSCAPE PHONES (2026-11-30; the CSS block "LANDSCAPE PHONES" says what goes where) ----------
+// Measured, never guessed: the keybed's top is the floor; studio's tank is as tall as the room between the header and
+// the floor and the panel takes the rest of the width; play's keyboard toggle, mixer and notes toggle go in the gutters
+// beside its tank (the mixer beside the toggle when there is room, else on top of it).
+const LP_MQ=matchMedia('(orientation:landscape) and (max-height:500px)');
+function layLand(){
+  const B=document.body,cl=B.classList;
+  const on=LP_MQ.matches&&(cl.contains('mode-play')||cl.contains('mode-studio'))&&!cl.contains('lab-on')&&!cl.contains('tools-on');
+  const tb=document.getElementById('triMixBar'),ts=document.querySelector('#triMix svg'),kb=document.getElementById('kbBtn');
+  const unset=()=>{for(const e of [tb,kb])if(e){e.style.removeProperty('left');e.style.removeProperty('bottom');}if(ts)ts.style.removeProperty('width');};
+  if(cl.contains('lp')!==on)cl.toggle('lp',on);
+  if(!on){unset();return;}
+  const bs=getComputedStyle(B),sT=parseFloat(bs.paddingTop)||0,sB=parseFloat(bs.paddingBottom)||0,sL=parseFloat(bs.paddingLeft)||0,sR=parseFloat(bs.paddingRight)||0;
+  const km=document.getElementById('kbMap'),keys=cl.contains('kb-open')&&km&&!km.hidden;
+  const floor=keys?Math.max(0,Math.ceil(innerHeight-sB-km.getBoundingClientRect().top)+2):0;   // what the keybed takes from the foot
+  if(B.style.getPropertyValue('--floor')!==floor+'px')B.style.setProperty('--floor',floor+'px');
+  const hd=document.querySelector('header'),hb=hd&&hd.checkVisibility()?hd.getBoundingClientRect().bottom:sT;
+  if(cl.contains('mode-studio')){unset();
+    const S=Math.max(110,Math.floor(innerHeight-sB-floor-8-(hb+6)));   // the tank's side: the room between the header and the floor
+    const pl=Math.round(sL+8+S+14);                                    // the panel's left edge
+    B.style.setProperty('--lpL',(pl-sL)+'px');
+    B.style.setProperty('--lpPR',Math.max(8,Math.round(innerWidth-sR-pl+14))+'px');
+    const bar=document.getElementById('studioBar');
+    if(bar){bar.style.setProperty('--sbTop',Math.round(hb+6)+'px');bar.style.setProperty('--sbLeft',(pl-sL)+'px');bar.style.setProperty('--sbW',Math.round(innerWidth-sR-8-pl)+'px');}
+    return;}
+  // play: the left gutter holds the keyboard toggle and the mixer, the right gutter the notes toggle (its own place())
+  const cv=document.getElementById('cv'),c=cv&&cv.getBoundingClientRect(),col=document.querySelector('.psCol.left');
+  if(!c||c.width<2||!kb||!tb||!ts)return;
+  const cr=col&&col.checkVisibility()?col.getBoundingClientRect():null;
+  const L=(cr?cr.right:sL)+8,R=c.left-6,ground=innerHeight-sB-floor;   // the gutter, and the floor's y
+  kb.style.setProperty('left',Math.round(L-sL)+'px','important');kb.style.setProperty('bottom',Math.round(floor+10+sB)+'px','important');
+  const kw=kb.offsetWidth||58,side=R-(L+kw+10);
+  let w,left,bottom;
+  if(side>=74){w=Math.min(104,side);left=L+kw+10;bottom=floor+6;}                     // beside the toggle
+  else{w=Math.max(56,Math.min(104,R-L,(ground-10-48-8-(hb+8))/0.97));left=L;bottom=floor+10+48+8;}   // on top of it
+  ts.style.setProperty('width',Math.round(w)+'px','important');
+  tb.style.setProperty('left',Math.round(left)+'px','important');tb.style.setProperty('bottom',Math.round(bottom)+'px','important');
+}
+window._layLand=layLand;
+addEventListener('resize',()=>{clearTimeout(window._llT);window._llT=setTimeout(()=>{layLand();placeStudioBar();},100);});
+try{new MutationObserver(()=>{layLand();setTimeout(()=>{layLand();placeStudioBar();},60);}).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(e){}
+setInterval(()=>{if(LP_MQ.matches||document.body.classList.contains('lp'))layLand();},500);
 addEventListener('resize',()=>{clearTimeout(window._sbT);window._sbT=setTimeout(placeStudioBar,120);});
 addEventListener('resize',()=>{clearTimeout(window._ktcT);window._ktcT=setTimeout(keepTankClear,140);});
 // ONE source of truth for "what chord is playing right now". The wheel hub and the header chip both
@@ -7368,7 +7452,7 @@ function applyMode(m){S.mode=m;
   if(L){if(m==='learn')L.enter();else L.exit();}}
 // play's share button: beside clear on a wide screen; on a phone the top bar has no room left (it landed on the
 // chord name), so it ends the volume / tempo row instead
-const _narrowMQ=matchMedia('(max-width:820px)');
+const _narrowMQ=matchMedia(PHONE_Q);
 function placePlayShare(){const psh=$("playShare");if(!psh||S.mode!=='play')return;
   const tr=$("topRight"),fr=document.querySelector('.fadeRow');
   if(_narrowMQ.matches&&fr){if(psh.parentElement!==fr)fr.appendChild(psh);}
@@ -8298,7 +8382,9 @@ window.growBack=growBack;
     for(let k=1;k<6;k++)cands.push([W2-w-m,H2-h-m-k*52]);          // then up the right edge
     const ctrls=[...document.querySelectorAll('button,select,input,[role="button"],.psBtn,#triMix,.card,#studioBar,#cofWheel')].filter(e=>!chip.contains(e)&&e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect());
     const free=([x,y])=>x>=0&&y>=0&&x+w<=innerWidth&&y+h<=innerHeight&&!ctrls.some(r=>x<r.right+4&&x+w>r.left-4&&y<r.bottom+4&&y+h>r.top-4);
-    const at=cands.find(free)||cands[0];
+    // off the tank too when a spot allows (a landscape phone's studio has the tank at the left edge); else off the controls only
+    const t=cv.getBoundingClientRect(),offTank=([x,y])=>!(x<t.right&&x+w>t.left&&y<t.bottom&&y+h>t.top);
+    const at=cands.find(c=>free(c)&&offTank(c))||cands.find(free)||cands[0];
     chip.style.left=at[0]+'px';chip.style.top=at[1]+'px';
     // a background mote already sitting where the button lands steps aside (the motes avoid buttons when THEY
     // are placed, but this button can move after them)
@@ -8691,6 +8777,14 @@ function spinKick(b,ts,sp0){const k=(_bsp(b)-sp0)/(ts||1);if(k>0)b.boost=Math.mi
     if(!play&&hold.parentNode)hold.remove();   /* applyMode may have moved the button back already */   /* elsewhere it sits next to the slime switch, as applyMode puts it */
     // below the tank, not on it: the tank's rim ends at 92% of the canvas, and a toggle there caught the strum along the rim.
     // Under the canvas when the stage has room, else as low as the stage allows.
+    // A landscape phone: in the gutter right of the tank, at the floor; above the corner button's row when the gutter
+    // cannot hold both side by side (the toggle sat on the tank's foot, 2026-11-30)
+    if(play&&document.body.classList.contains('lp')){const c=cv.getBoundingClientRect(),s=st.getBoundingClientRect(),h=slot.offsetHeight||44,w=slot.offsetWidth||90;
+      const col=document.querySelector('.psCol.right'),cr=col&&col.checkVisibility()?col.getBoundingClientRect():null,edge=(cr?cr.left:innerWidth)-8;
+      const bs=getComputedStyle(document.body),fl=parseFloat(bs.getPropertyValue('--floor'))||0,ground=innerHeight-(parseFloat(bs.paddingBottom)||0)-fl-10;
+      const x=c.right+10,both=edge-(c.right+10)>=w+8+44+12||document.body.classList.contains('kb-open');
+      slot.style.left=Math.round(x-s.left)+'px';slot.style.top=Math.round((both?ground-h:ground-44-10-h)-s.top)+'px';return;}
+    if(play)slot.style.removeProperty('left');
     if(play){const c=cv.getBoundingClientRect(),s=st.getBoundingClientRect(),h=slot.offsetHeight||44;
       // ...and never on the mixer: on a short phone (Safari's bars in) the toggle sat on its top drummer (dev-phonefit)
       const tm=document.querySelector('#triMix svg'),tr=tm&&tm.checkVisibility()?tm.getBoundingClientRect():null,sr=slot.getBoundingClientRect(),mt=tr&&tr.left<sr.right&&tr.right>sr.left?tr.top-s.top-h-4:1e9;   /* (only a mixer under it: in landscape it sits off to the left) */
@@ -8872,7 +8966,7 @@ function randFace(){const r=Math.random();return r<0.7?'happy':(r<0.9?'blink':'w
 const chillers=[]; // full-view slimes with cursor physics
 (function(){try{
   const layer=document.createElement('div');layer.id="slimes";document.body.appendChild(layer);
-  const MOB=matchMedia('(max-width:820px)').matches; // phones: fewer, static slimes so the tiny screen stays clean
+  const MOB=matchMedia(PHONE_Q).matches; // phones: fewer, static slimes so the tiny screen stays clean
   function setFace(el,face){el.dataset.face=face;el.querySelector('.bob').innerHTML=slimeSVG(el.dataset.fill,face);}
   function rest(el){el.style.transform=el.dataset.rest;}
   function hide(el){el.style.transform=el.dataset.hidden;}
@@ -8940,7 +9034,7 @@ const chillers=[]; // full-view slimes with cursor physics
     return {l:r.left-gap*1.6,t:r.top-gap*1.6,r:r.right+gap*1.6,b:r.bottom+gap*2};}
   function boxFree(x,y,w,h,boxes){return !boxes.some(o=>x<o.r&&x+w>o.l&&y<o.b&&y+h>o.t);}
   // breathing room scales with the screen — a phone has less room, but a 22px gap there would eat it
-  function decorGap(){return matchMedia('(max-width:820px)').matches?13:22;}
+  function decorGap(){return matchMedia(PHONE_Q).matches?13:22;}
   function fillMargins(){
     layer.querySelectorAll('.mfill').forEach(e=>e.remove());_ci=0;
     const W=window.innerWidth,H=window.innerHeight;
@@ -8952,7 +9046,7 @@ const chillers=[]; // full-view slimes with cursor physics
     if(!(r.width>2&&r.height>2)){
       const cw=Math.min(W*0.60,H*0.60);
       r={left:(W-cw)/2,right:(W+cw)/2,top:(H-cw)/2,bottom:(H+cw)/2,width:cw,height:cw};}
-    const btn=matchMedia('(max-width:820px)').matches?58:104; // reserve the candy-button column so slimes never sit on it
+    const btn=matchMedia(PHONE_Q).matches?58:104; // reserve the candy-button column so slimes never sit on it
     const y0=Math.max(110,r.top-150),y1=Math.min(H-82,r.bottom+130); // fill the whole tall side margin, above & below the tank
     // ONE evenly-spaced column per margin — a few friendly buddies, not a cluttered crowd. (user: scatter, don't clutter)
     // what is already taken, measured live: the furniture, plus every decoration already standing,
@@ -9002,7 +9096,7 @@ const chillers=[]; // full-view slimes with cursor physics
       band(r.right+6,W-btn-8, wr?{top:wr.top-30,bottom:H+60,left:wr.left-30}:{top:H*0.42,bottom:H+60,left:r.right});} // worm owns the lower-right — avoid his WHOLE column incl. his head
     // PHONE: the space above the tank now holds the UI stack (toggle → wheel → chords), so NO sky-scatter there —
     // that was cluttering the controls. mobile decoration lives only in the bottom margin below the tank.
-    if(matchMedia('(max-width:820px)').matches){
+    if(matchMedia(PHONE_Q).matches){
       // MOBILE spread: small slimes scattered around the WHOLE page — beside the wheel (upper sides, in the button gutters),
       // down both side gutters, and along the bottom — but a KEEP-OUT radius around the mixer so they never crowd it.
       const mx=document.getElementById('triMix'),mR=mx?mx.getBoundingClientRect():null;
@@ -9061,7 +9155,7 @@ const chillers=[]; // full-view slimes with cursor physics
     return {left:r.left-24,right:r.right+24,top:r.top-24,bottom:r.bottom+40};} // padded — the worm's whole column + a margin, so nothing lands on him or his head
   function inBox(x,y,b){return b&&x>b.left&&x<b.right&&y>b.top&&y<b.bottom;}
   function slimeSpot(el){ // a fresh random resting position in a safe margin (never on the tank, a control, the worm, or the mixer)
-    const rc=cv.getBoundingClientRect(),W=innerWidth,H=innerHeight,btn=matchMedia('(max-width:820px)').matches?58:118;
+    const rc=cv.getBoundingClientRect(),W=innerWidth,H=innerHeight,btn=matchMedia(PHONE_Q).matches?58:118;
     const wb=wormBox();
     const mx=document.getElementById('triMix'),mR=mx?mx.getBoundingClientRect():null;
     const mcx=mR?mR.left+mR.width/2:-999,mcy=mR?mR.top+mR.height/2:-999,mkeep=(mR?mR.width:0)*0.95+40;
@@ -9139,7 +9233,7 @@ const chillers=[]; // full-view slimes with cursor physics
     layer.appendChild(el);motes.push(el);}
   function placeMotes(){
     motes.forEach(e=>e.remove());motes.length=0;
-    const W=innerWidth,H=innerHeight,mob=matchMedia('(max-width:820px)').matches;
+    const W=innerWidth,H=innerHeight,mob=matchMedia(PHONE_Q).matches;
     const MAX=mob?4:9, SPREAD=mob?66:100;   // min gap between motes, so they never bunch up
     // WHAT'S TAKEN, measured live — every control, the tank, the mixer, the worm. Guessing a fixed
     // margin put two motes behind the Rhythm cards, so nothing is assumed any more.
@@ -9382,7 +9476,7 @@ const chillers=[]; // full-view slimes with cursor physics
     '</g>'+
     '<g id="wFace"></g></svg>';
   layer.appendChild(el);
-  if(!matchMedia('(max-width:820px)').matches)el.querySelector('#wSkin').setAttribute('filter','url(#wcrayon)'); // crayon texture on desktop; phones stay flat + smooth
+  if(!matchMedia(PHONE_Q).matches)el.querySelector('#wSkin').setAttribute('filter','url(#wcrayon)'); // crayon texture on desktop; phones stay flat + smooth
   const body=el.querySelector('#wBody'),rings=el.querySelector('#wRings'),face=el.querySelector('#wFace');
   const asideEl=document.querySelector('aside');
   let dblUntil=0,curFace='',wBeat=0,lastT=performance.now(),rise=0,hueNow=150;
@@ -9395,7 +9489,7 @@ const chillers=[]; // full-view slimes with cursor physics
   function beats(){if((drumOn||bandOn)&&AC)return (drumStep-(drumTime-AC.currentTime)/drumStepDur())/drumSPB();return wBeat;}
   let hPx=180,_lf=0; // cached layout — recomputed only every ~20 frames / on resize, NOT every frame (was 3x getBoundingClientRect + getComputedStyle @60fps = layout thrash)
   function relayout(){
-    const mob=matchMedia('(max-width:820px)').matches, rc=cv.getBoundingClientRect();
+    const mob=matchMedia(PHONE_Q).matches, rc=cv.getBoundingClientRect();
     const drumsEl=document.getElementById('psDrums');
     let dr=null; if(drumsEl){const b=drumsEl.getBoundingClientRect(); if(b.width>0&&b.height>0&&getComputedStyle(drumsEl).display!=='none')dr=b;}
     const asideR=asideEl.getBoundingClientRect();
@@ -9628,7 +9722,7 @@ function slimePhysics(){
   for(const c of chillers){if(!c.init)continue;c.el.style.transform=`translate(${(c.x-c.hx).toFixed(1)}px,${(c.y-c.hy).toFixed(1)}px)`;}
   requestAnimationFrame(slimePhysics);
 }
-if(!matchMedia('(max-width:820px)').matches)requestAnimationFrame(slimePhysics); // cursor-follow train is desktop-only
+if(!matchMedia(PHONE_Q).matches)requestAnimationFrame(slimePhysics); // cursor-follow train is desktop-only
 
 // the magic button
 function setDivUI(d){S.div=d;[...$("divSeg").children].forEach(b=>b.classList.toggle('active',parseFloat(b.dataset.d)===d));}
@@ -9850,7 +9944,7 @@ async function saveTake(evOrBlob){
     for(const part in notes)if(notes[part].length>0)midi[part]=midiFile(notes[part],recBpm,chmap[part],part,recTempoMap);}
   const take={when:Date.now(),blob,midi,notes,bpm:recBpm,root:S.root,name:'slime jam · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
   db.transaction('takes','readwrite').objectStore('takes').add(take).onsuccess=()=>{renderTakes();
-    const mob=matchMedia('(max-width:820px)').matches;
+    const mob=matchMedia(PHONE_Q).matches;
     toast('saved → my recordings');
     if(mob)document.querySelector('aside').classList.add('open');};}
 const APPURL='https://flahmusic.github.io/Slimehedron/'; // rides along in the share text so a recording is not a dead end
