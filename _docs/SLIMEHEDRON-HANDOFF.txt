@@ -1657,6 +1657,64 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     their known timing checks (SUITES.md flaky list). sw v178.
     NOT CHECKED BY A MACHINE: a real phone (WebKit on Windows is not iOS Safari: no audio, no floating bar); how the
     smaller studio tank feels on an SE; the keys at 38-42 px wide x 40 tall in landscape (under the 44 px floor).
+  - TEST + IMPROVE PASS 2026-11-30, later (Flah: "keep testing and improving things on both FM1 ver and the site ver ...
+    take ur time. including sequencer and learn modes, but not top of the list. i want fm1 and the main studio mode
+    working noice"). Baseline first: FM-1 build byte-identical to the shipped one (01022287...), check-host, boot-check,
+    session, levels 11/11, project-check green; studio suites studiokeys daw declutter hostile tools chords studiopolish
+    seq takes midiexport green (dev-controls once called play's share DEAD: it toasts in ~20 ms alone; listed flaky).
+    FM-1:
+      - WALLS WORN DOWN VANISHED: session frames after a few notes showed the whole tank as hairlines (wall HP drew a
+        wall at 20% strength and a quarter of its colour on its last hit: the "too translucent" of 11-25 back again).
+        Now 70% strength and 65% colour on the last hit (drawtank.c: hpf strength, hpc colour; a healing wall still
+        comes back from nothing). drawtanktest "worn walls": the faintest rim keeps 59% of a whole wall's contrast (old
+        fade 18%, the first try at 55% strength 24%: the drained colour went white on the page); tank4.ppm is the worn
+        tank. Five variants were drawn side by side before picking.
+      - SONG x2 (harmony): the line across says "a new shape every 64 bars" ("shape 64" read as a shape).
+      - host/session.py was driving controls that had moved (swing on SONG, ENV's length/glide view, HOME's notes a
+        bar, the shape knob turned on the ARP page): the captions lied and those steps tested other knobs. Rewritten
+        to today's pages (rhythm, harmony knobs 1-3, ENV x2 bass decay, x3 chords attack, shape, REC = projects page,
+        DRUMS kit swing, HOME before the last shape). HOW-TO: "notes a bar" and "the loop" (both gone) removed.
+      - stress.sh + host/stress.py (new): tempo 200, the arp 1/16T over 3 octaves, the dodecagon with portals and spin,
+        every part's effect at full, a minute of 4-note chords every 120 ms. Measured: audio worst half 84-92% of its
+        deadline, 0 missed after the boot's 1, 0 late; frames 13.4 fps at the worst 5 s (47 without the mashing, 24
+        without the effects, 19.5 without the arp: STRESS_SKIP=keys|fx|arp). The balls cap at 12, so the frames go to
+        the audio's voices: audio first, by design. PASS = no miss, audio < 95%, frames >= 12 (a guard at today's
+        floor, not a target). Sabotaged: -DSL_SAB_BUSY=30000 (a heavier audio interrupt in slime_hook) -> 1492 missed,
+        red; =3500 -> 97% and 1 missed, red.
+      - After: check-host clean, boot-check, session (0 late, worst window 35.9 fps), stress PASS. Build 936df60b...
+    SITE (studio):
+      - THE PANEL ON A COMPUTER: studio's side panel was 340 px at every size; the drum grid showed 7 of its 64 steps
+        even at 1920x1080 with ~600 px of empty page. Now clamp(340, 100vw - 100vh - 24, 620) (the tank is a square
+        bound by the height), and the grid's steps narrow (28 -> 21 px at the least, a container query on #stepGrid)
+        where 16 fit: a whole bar at 1440x900 and 1920x1080 (16 in view at 1280 / 1366 too); the sequencer's knobs go
+        8 across (its own container query). The strip now spans the page (placeStudioBar: the panel starts under it
+        anyway); keeping room beside the panel wrapped it to two rows. The header up to 1365 px: the fader slot 210 and
+        clear's word off, so clear and start fresh no longer drop to a row of their own at 1280 (~60 px of tank).
+        dev-studiopolish 7 (new): grid steps in view, step width, strip and header one row, at 1280x720, 1366x768,
+        1440x900, 1920x1080; sabotaged 4 ways (panel 340, no container query, strip keeps room, header rule at 1000):
+        each red. Play's header at 1252-1280 wraps its transport under the title: the same on c0f6dc0 (control), left.
+      - A SONG CAME BACK DIFFERENT: the Groove switch (grooveT) and scale lock (scaleLockT) were in no save: not the
+        autosave, the song file, the link, nor undo. SAVE_CHECKS (index.html) puts them in all four (controls().c,
+        cleanControls, applyControls, applyControlsDiff); an old file without "c" changes nothing. dev-roundtrip (new):
+        every control a song keeps changed, then the song file in a fresh browser, the share link in a fresh browser
+        and a reload must bring every one back, opened with the slime on as a person opens them. It found three more:
+      - A SONG FILE opened with the slime on (studio's default) kept the OLD key, scale and shape: the link path pinned
+        the key and put the shape, the file path skipped both (the key counts as automation while the slime travels,
+        the shape while "random shape" is on, which is the default). One openSong() now serves both.
+      - STUDIO RESET THE KEY to G major on every visit while every other setting came back from the autosave: G major
+        on a first visit only now (window._freshStart); not pinned, so with the slime on the key still travels.
+      - THE STEP MENU LIED: the slime locks the bounce grid to 1/16 when it switches on (studio opens with it on), and
+        setDivUI never touched the menu, so it said 1/8. setDivUI shows the running grid now (1/16T with triplets);
+        the menu's handler sets the triplet first. While the slime plays the grid is its own, like the spin: a reload
+        comes back on 1/16 (dev-roundtrip counts spin, the grid, MODS and the delay fader as the slime's).
+        dev-roundtrip sabotaged 4 ways, each red: SAVE_CHECKS emptied (1, 2, 3), the file path back to applySong (1),
+        the key reset on every visit (3), setDivUI not touching the menu (4).
+        For Flah: a shared link (or a song file opened with the slime on) leaves out the sliders the slime moves itself
+        (spin, swing, attack, decay, sub, chaos ...): the CODING_STANDARDS rule. A song made with the slime off loses
+        them that way. Say if a song should switch the slime off when it was made with it off.
+    NOT CHECKED BY A MACHINE: the worn walls on the real 240x240 screen; the FM-1 under a real person's mashing (the
+    emulator's strict cycles are a model); how 21-22 px steps feel to click; studio in the 3D view on Flah's GPU (the
+    suites draw 2D).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

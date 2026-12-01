@@ -64,14 +64,18 @@ void st_view_prepare(st_view *v, const sh_tank *t, const float M[9], float hue0,
     float lit = (float)e->flash * 1.4f; v->lit[i] = lit > 1 ? 1 : lit;   /* a struck wall glows, then fades */
     v->open[i] = e->broken && !(e->reform > 0);                          /* an open gap is not drawn */
     {   /* wall HP (Flah 2026-11-25: "as it takes damage have it slowly fade in color and intensity until it breaks"): whole,
-         * full strength; each hit takes a step of its colour and its strength, down to 20% on its last; a healing wall
-         * comes back the same way */
-      float f = 1.0f;
-      if (t->s.wall_hp) { int full = sh_tank_wall_hp_full(t); f = e->broken ? (float)e->reform : 0.2f + 0.8f * (float)(e->hp - 1) / (float)(full > 1 ? full - 1 : 1); }
-      v->hpf[i] = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f; }
+         * full strength; each hit takes a step of its colour (to 65% on its last) and its strength (to 70%). At 20% and a quarter
+         * of its colour, a few notes left the whole tank as hairlines within seconds (fm1-emu 2026-11-30: the "too
+         * translucent" of 11-25 back again); drawtanktest's worn walls: the faintest rim keeps 59% of a whole wall's
+         * contrast (the old fade: 18%). A healing wall comes back from nothing */
+      float f = 1.0f, c = 1.0f;
+      if (t->s.wall_hp) { int full = sh_tank_wall_hp_full(t);
+        c = e->broken ? (float)e->reform : (float)(e->hp - 1) / (float)(full > 1 ? full - 1 : 1);
+        f = e->broken ? (float)e->reform : 0.7f + 0.3f * c; }
+      v->hpf[i] = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f; v->hpc[i] = c < 0.0f ? 0.0f : c > 1.0f ? 1.0f : c; }
     /* each wall a solid pastel of its own note (Flah 2026-11-25: "too translucent and hard to see ... against the background":
      * the colour was 0.38 saturated): 0.55, struck 0.8, and its colour drains with its HP */
-    v->wc[i] = pastel(hue0 + (td > 0 ? (float)e->deg / (float)td : 0), (0.55f + 0.25f * v->lit[i]) * (0.25f + 0.75f * v->hpf[i]), 0.97f);
+    v->wc[i] = pastel(hue0 + (td > 0 ? (float)e->deg / (float)td : 0), (0.55f + 0.25f * v->lit[i]) * (0.65f + 0.35f * v->hpc[i]), 0.97f);
   }
   for (int i = 0; i < t->n; i++) { int j = (i + 1) % t->n; float a = v->fy[i], b = v->fy[j], c = v->by[i], d = v->by[j];
     float lo = a < b ? a : b, hi = a < b ? b : a; lo = c < lo ? c : lo; lo = d < lo ? d : lo; hi = c > hi ? c : hi; hi = d > hi ? d : hi;

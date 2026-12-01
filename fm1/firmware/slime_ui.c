@@ -491,6 +491,11 @@ static void sl_panel_build(sl_panel *m)
         sl_col(&m->c[1], "key", sl_pinned ? "pinned" : "moves", -1, 0);
         b[0] = 0; if (SL_CYCLE[sl_cycle]) sl_cat(b, sl_num(n, SL_CYCLE[sl_cycle]), b + 11); else sl_cat(b, "stays", b + 11); sl_col(&m->c[2], "shape", b, -1, 0);
         sl_col(&m->c[3], "", "", -1, 2);
+        {   /* the line across says what "shape 64" means (2026-11-30: the bare number read as a shape) */
+            char *e = m->ex[0], *z = m->ex[0] + sizeof m->ex[0] - 1u;
+            if (SL_CYCLE[sl_cycle]) sl_cat(sl_cat(sl_cat(e, "a new shape every ", z), sl_num(n, SL_CYCLE[sl_cycle]), z), " bars", z);
+            else sl_cat(e, "the shape stays", z);
+        }
     } else if (sl_page == PG_MIX) {
         int any = sl_solo[0] | sl_solo[1] | sl_solo[2] | sl_solo[3];
         for (i = 0; i < 4u; i++) {

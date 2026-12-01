@@ -349,6 +349,9 @@ header h1{flex-shrink:0}
    landing on clear). The slot exists to stop the transport DRIFTING between modes, which only matters
    where there is room for it; narrow screens get the tighter packing instead. */
 @media (max-width:1250px){.fadeRow{min-width:210px}}
+/* ...and up to 1365 (the 1280 / 1366 laptops): there the slot plus clear's word put studio's clear and start-fresh on
+   a row of their own under the back button, ~60 px off the tank (measured 2026-11-30: the row needs 1361 px) */
+@media (max-width:1365px){.fadeRow{min-width:210px}#clearBtn span{display:none}#clearBtn{padding-left:11px;padding-right:11px;gap:0}}
 @media (max-width:820px),(orientation:landscape) and (max-height:500px){.fadeRow{min-width:0}}  /* phone: its own line, so there is nothing to align to */
 #volTop{display:flex;align-items:center;gap:7px;padding:0 10px 0 4px;flex:none}
 /* MUTE. A real 44px button, not a decorative glyph. Muted state is carried by a SHAPE (the slash) as
@@ -1343,7 +1346,7 @@ main{flex:1;display:flex;gap:18px;padding:6px 18px 18px;min-height:0}
 .deLen{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .deLen span{font:800 11px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-right:2px}
 .deLen button{min-height:44px;padding:0 14px;border-radius:12px;font:800 13px system-ui,sans-serif;color:var(--ink);cursor:pointer}
-#stepGrid{min-width:0}
+#stepGrid{min-width:0;container-type:inline-size}
 #stepGrid .sgScroll{overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;border-radius:14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 #stepGrid .sgRow,#stepGrid .sgRuler{display:flex;align-items:center;width:max-content}
 #stepGrid .sgRow{margin-top:3px}
@@ -1354,6 +1357,10 @@ main{flex:1;display:flex;gap:18px;padding:6px 18px 18px;min-height:0}
 #stepGrid .sgCell,#stepGrid .sgTick{flex:none;width:28px}
 #stepGrid .sgCell.beat,#stepGrid .sgTick.beat{margin-left:5px}
 #stepGrid .sgCell.bar,#stepGrid .sgTick.bar{margin-left:12px}
+/* a whole bar in view where the grid is at least 469 px wide: the steps narrow (28 -> 21 px at the least, a mouse's
+   target; the cells stay 28 tall) so 16 fit beside the drum names (84) with their gaps (30) and beat gaps (15) and the
+   scroller's padding (4); narrower grids (and the phone sheet) keep 28 and scroll as before */
+@container (min-width:469px){#stepGrid .sgCell,#stepGrid .sgTick{width:min(28px,calc((100cqw - 133px) / 16))}}
 #stepGrid .sgTick{height:30px;display:flex;flex-direction:column;justify-content:flex-end;font-style:normal;line-height:1.05;padding-left:2px;box-sizing:border-box}
 #stepGrid .sgTick span{font:800 13px system-ui,sans-serif;color:var(--ink)}
 #stepGrid .sgTick{position:relative}
@@ -1559,6 +1566,12 @@ canvas{background:none;border:0;box-shadow:none;border-radius:0;max-width:100%;m
 #cpDone{border:none;background:#b388f0;color:#fff;border-radius:8px;padding:5px 13px;font:800 12px system-ui;cursor:pointer}
 #cpDone:hover{background:#a074e8}
 aside{width:340px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;position:relative;z-index:70}
+/* Studio's panel takes the width the tank cannot use (2026-11-30: at 340 px the drum grid showed 7 of its 64 steps,
+   on a 1920 screen with ~600 px of empty page beside the tank). The tank is a square limited by the height, so the
+   panel can have everything past ~100vh of width; at 620 a whole bar of 16 steps fits at full size. */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (orientation:portrait){
+  .mode-studio aside{width:clamp(340px,calc(100vw - 100vh - 24px),620px)}
+}
 .slime.chill{pointer-events:none} /* the moving train is pure ambiance — never catches clicks. (The worm does now: children
    tap whatever looks alive and are let down when nothing happens, NN/g; his placer keeps him off every control, and
    where he can find no clear spot it turns his clicks off itself. His tap did nothing since this rule: 2026-11-23) */
@@ -3839,13 +3852,14 @@ function placeStudioBar(){
   const bar=document.getElementById('studioBar');if(!bar)return;
   const main=document.querySelector('main');
   if(getComputedStyle(bar).display==='none'){if(main)main.style.removeProperty('padding-top');return;}
-  const hdr=document.querySelector('header'),aside=document.querySelector('aside');
+  const hdr=document.querySelector('header');
   const hb=hdr?hdr.getBoundingClientRect():{bottom:52};
-  const ab=(aside&&getComputedStyle(aside).display!=='none')?aside.getBoundingClientRect():null;
   const GAP=8;
   if(document.body.classList.contains('lp')){layLand();return;}   // a landscape phone: the strip heads the panel right of the tank
   const left=GAP;
-  const right=(ab&&ab.left>innerWidth*0.5)?(innerWidth-ab.left+GAP):GAP; // only a real right-hand panel reserves room
+  // the strip spans the page: the panel starts under it (main's padding-top below pushes the panel down with the
+  // tank), so it needs no room kept beside it; kept, a panel widened for the drum grid wrapped the strip (2026-11-30)
+  const right=GAP;
   const w=Math.max(180,innerWidth-left-right);
   bar.style.setProperty('--sbTop',Math.round(hb.bottom+GAP)+'px');
   bar.style.setProperty('--sbLeft',Math.round(left)+'px');
@@ -7384,8 +7398,8 @@ $("drumSig").addEventListener('change',e=>{drumSig=e.target.value;});
 // ONE division menu (studio): 1/2…1/32, T = triplet. Drives the note grid AND the drum feel together.
 $("divSel").addEventListener('change',e=>{const v=e.target.value,trip=v.endsWith('T'),base=v.replace('T','');
   const map={'1/2':0.5,'1/4':0.25,'1/8':0.125,'1/16':0.0625,'1/32':0.03125};
+  S.triplet=trip;drumFeel=trip?'t':'1';   // (first: setDivUI shows the triplet in the menu)
   setDivUI(map[base]||0.125); // sets S.div + keeps divSeg in sync for save/load
-  S.triplet=trip;drumFeel=trip?'t':'1';
   const tt=$("tripT");if(tt)tt.classList.toggle('on',trip);});
 // (tempo sliders + typed box are all wired through setBpm above — one brain, no duplicate mirrors)
 // top delay fader: in manual mode it IS the delay knob; in slime auto mode your hand wins for 10s, then it drifts home to the liquid level
@@ -9725,7 +9739,11 @@ function slimePhysics(){
 if(!matchMedia(PHONE_Q).matches)requestAnimationFrame(slimePhysics); // cursor-follow train is desktop-only
 
 // the magic button
-function setDivUI(d){S.div=d;[...$("divSeg").children].forEach(b=>b.classList.toggle('active',parseFloat(b.dataset.d)===d));}
+function setDivUI(d){S.div=d;[...$("divSeg").children].forEach(b=>b.classList.toggle('active',parseFloat(b.dataset.d)===d));
+  // the strip's step menu shows the grid that is really running (2026-11-30: the slime locks the grid to 1/16 when it
+  // switches on, and studio opens with it on, so the menu said 1/8 while the bounces landed on 16ths)
+  const ds=$("divSel"),base={0.5:'1/2',0.25:'1/4',0.125:'1/8',0.0625:'1/16',0.03125:'1/32'}[d];
+  if(ds&&base){const want=S.triplet&&[...ds.options].some(o=>o.value===base+'T')?base+'T':base;if(ds.value!==want)ds.value=want;}}
 // AUTO-NOTES (2026-10-27): the slime switch used to mean "the slime does everything". Now it is two things: the
 // slime moves the key, the spin and the shapes (the switch), and the slime drops notes (this button). Play starts
 // with auto-notes OFF so the notes are yours; studio starts ON (a beat with a melody, one press of play away).
@@ -9999,10 +10017,14 @@ renderTakes();
 
 // ---------- remember settings between visits ----------
 const SAVE_TOGGLES=['dotT','quantT','randShapeT','velRandT','filtPwr','fxPwr'];
-function saveState(){const o={r:{},s:{},t:{},seg:{}};
+// checkboxes that change what a song sounds like (2026-11-30: Groove off and scale lock off were left out of the
+// autosave, the song files, the links and undo, so a tight unsnapped song came back loose and snapped)
+const SAVE_CHECKS=['grooveT','scaleLockT'];
+function saveState(){const o={r:{},s:{},t:{},seg:{},c:{}};
   document.querySelectorAll('input[type=range]').forEach(i=>{if(i.id)o.r[i.id]=i.value;});
   document.querySelectorAll('select').forEach(i=>{if(i.id)o.s[i.id]=i.value;});
   SAVE_TOGGLES.forEach(id=>{const e=$(id);if(e)o.t[id]=e.classList.contains('on');});
+  SAVE_CHECKS.forEach(id=>{const e=$(id);if(e)o.c[id]=!!e.checked;});
   ['divSeg','waveSeg','filtSeg'].forEach(id=>{const a=$(id).querySelector('.active');if(a)o.seg[id]=[...$(id).children].indexOf(a);});
   try{localStorage.setItem('slimehedron2',JSON.stringify(o));}catch(e){}
   try{if(window._songExtras)localStorage.setItem('slimehedron-song',JSON.stringify(window._songExtras()));}catch(e){}}
@@ -10021,6 +10043,7 @@ function applyControls(o){if(!o||typeof o!=='object')return;
   for(const id in o.s||{})safe(()=>{const e=$(id);if(e&&o.s[id]!==''&&o.s[id]!=null){e.value=o.s[id];if(e.tagName==='SELECT'&&e.value!==String(o.s[id]))return;e.dispatchEvent(new Event('change'));}});   // a saved choice the menu no longer offers is skipped, not sent through as '' // skip EMPTY selects (root/key) — an empty value re-triggered the crash
   for(const id in o.t||{})safe(()=>{const e=$(id);if(e&&e.classList.contains('on')!==o.t[id])e.click();});
   for(const id in o.seg||{})safe(()=>{const e=$(id),b=e&&e.children[o.seg[id]];if(b)b.click();});
+  for(const id in o.c||{})safe(()=>{const e=$(id);if(e&&SAVE_CHECKS.includes(id)&&typeof o.c[id]==='boolean'&&e.checked!==o.c[id]){e.checked=o.c[id];e.dispatchEvent(new Event('change'));}});
 }
 
 
@@ -10218,8 +10241,13 @@ window.slimeStar=function(){}; // intentionally a no-op — a "win" is its own r
       addEventListener('pointerdown',_firstTouch,true);
       addEventListener('keydown',_firstTouch,true);
     }else if(m==='studio'){ // studio: auto-slime jamming from the first second (a musical bed you can grab & shape)
-      const sc=$("scale");if(sc){sc.value='major';sc.dispatchEvent(new Event('change'));} // a real scale, not chromatic random — sounds musical out of the gate
-      const rt=$("root");if(rt){rt.value='55';rt.dispatchEvent(new Event('change'));} // G major
+      // G major on a first visit only: a key and scale the autosave kept come back like every other setting (2026-11-30:
+      // studio reset them on every visit while the kit, the tempo and the sounds all came back; dev-roundtrip 3). Not
+      // pinned: with the slime on, the key still travels as it would have.
+      if(window._freshStart){
+        const sc=$("scale");if(sc){sc.value='major';sc.dispatchEvent(new Event('change'));} // a real scale, not chromatic random — sounds musical out of the gate
+        const rt=$("root");if(rt){rt.value='55';rt.dispatchEvent(new Event('change'));} // G major
+      }
       _keyProgrammatic=false;_keyPinned=false;
       // THE TOOLS DOOR DOES NOT PLAY AT YOU.
       // Studio used to switch on drums, band, auto-slime AND the transport the instant you opened
@@ -10638,11 +10666,12 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
   const SEGS=['divSeg','waveSeg','filtSeg'];
   const num01=x=>typeof x==='number'&&isFinite(x)&&x>=0&&x<=1;
   // ---------- read the song out of the app ----------
-  function controls(){const o={r:{},s:{},t:{},seg:{}};
+  function controls(){const o={r:{},s:{},t:{},seg:{},c:{}};
     document.querySelectorAll('input[type=range]').forEach(i=>{if(i.id&&!SKIP.test(i.id))o.r[i.id]=i.value;});
     document.querySelectorAll('select').forEach(i=>{if(i.id&&!SKIP.test(i.id))o.s[i.id]=i.value;});
     SAVE_TOGGLES.forEach(id=>{const e=$(id);if(e)o.t[id]=e.classList.contains('on');});
     SEGS.forEach(id=>{const e=$(id),a=e&&e.querySelector('.active');if(a)o.seg[id]=[...e.children].indexOf(a);});
+    SAVE_CHECKS.forEach(id=>{const e=$(id);if(e)o.c[id]=!!e.checked;});
     return o;}
   function extras(withChords){const x={kitEdits:KIT_EDITS,kitBars:KIT_BARS,stepVel:STEP_VEL,stepProb:STEP_PROB,
       mix:MIX,pad:{x:PAD.x,y:PAD.y},human:{dyn:HUMAN.dyn,time:HUMAN.time,ghost:HUMAN.ghost},groove:curGroove,
@@ -10651,13 +10680,14 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
     return JSON.parse(JSON.stringify(x));}
   function snapshot(){return {app:'slimehedron',kind:'song',version:SONG_VER,controls:controls(),...extras(true)};}
   // ---------- check everything that comes in ----------
-  function cleanControls(c){const out={r:{},s:{},t:{},seg:{}};if(!isObj(c))return out;
+  function cleanControls(c){const out={r:{},s:{},t:{},seg:{},c:{}};if(!isObj(c))return out;
     if(isObj(c.r))for(const id in c.r){const e=own(c.r,id)&&$(id);const v=c.r[id];
       if(e&&e.type==='range'&&!SKIP.test(id)&&(typeof v==='string'||typeof v==='number')&&String(v).length<=12&&isFinite(+v))out.r[id]=String(v);}
     if(isObj(c.s))for(const id in c.s){const e=own(c.s,id)&&$(id);const v=c.s[id];
       if(e&&e.tagName==='SELECT'&&!SKIP.test(id)&&typeof v==='string'&&v.length<=40&&[...e.options].some(op=>op.value===v))out.s[id]=v;}
     if(isObj(c.t))for(const id of SAVE_TOGGLES)if(own(c.t,id)&&typeof c.t[id]==='boolean')out.t[id]=c.t[id];
     if(isObj(c.seg))for(const id of SEGS){const v=c.seg[id],e=$(id);if(e&&Number.isInteger(v)&&v>=0&&v<e.children.length)out.seg[id]=v;}
+    if(isObj(c.c))for(const id of SAVE_CHECKS)if(own(c.c,id)&&typeof c.c[id]==='boolean')out.c[id]=c.c[id];
     return out;}
   function cleanSteps(src){const out={};if(!isObj(src))return out;
     for(const k in src){if(!own(src,k)||!own(KITS,k)||!isObj(src[k]))continue;const kit={};
@@ -10723,12 +10753,22 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
     if(id==='dlyTop')return S.slimeMode&&(!dlyGrab||performance.now()-dlyGrab>=10000);   // in slime mode the liquid drives the delay fader
     if(!S.slimeMode||!MODS.some(m=>m.id===id))return false;const e=$(id),t=+((e&&e.dataset.touched)||0);
     return !(t&&(performance.now()-t<4500||t>_slimeOnAt));};
-  function applyControlsDiff(c){const cur=controls(),d={r:{},s:{},t:{},seg:{}};
-    for(const g of ['r','s','t','seg'])for(const id in c[g])if(cur[g][id]!==c[g][id]&&!((g==='r'||g==='s')&&auto(id)))d[g][id]=c[g][id];
+  function applyControlsDiff(c){const cur=controls(),d={r:{},s:{},t:{},seg:{},c:{}};
+    for(const g of ['r','s','t','seg','c'])for(const id in c[g])if(cur[g][id]!==c[g][id]&&!((g==='r'||g==='s')&&auto(id)))d[g][id]=c[g][id];
     applyControls(d);}
   let APPLYING=false;
   function applySong(o){APPLYING=true;try{applyControlsDiff(cleanControls(o.controls));applyExtras(cleanExtras(o));}
     finally{setTimeout(()=>{APPLYING=false;},0);}}
+  // OPENING a song (a file or a link) is a person's pick, not automation: the key is pinned so the slime does not walk
+  // straight off it, the switches go first ("random shape" on here would otherwise skip the song's shape), and the
+  // shape it was made on shows. Undo uses applySong alone. (2026-11-30: the file path skipped all three, so with the
+  // slime on a song file came back in the old key, scale and shape; dev-roundtrip 1.)
+  function openSong(o){if(S.slimeMode)_keyPinned=true;
+    flush();syncTop();
+    const c=cleanControls(o.controls);
+    applyControls({r:{},s:{},t:c.t,seg:{},c:{}});
+    applySong(o);
+    const sh=$("shape");if(sh&&c.s.shape&&sh.value!==c.s.shape){sh.value=c.s.shape;sh.dispatchEvent(new Event('change'));}}
   // ---------- the mixer card ----------
   const NAMES={mel:'melody',drums:'drums',bass:'bass',chords:'chords'};
   const rows=$("mixRows");
@@ -10796,7 +10836,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
       if(!isObj(o)||o.app!=='slimehedron'||o.kind!=='song'){say('that file is not a slimehedron song');return;}
       if(!(Number.isInteger(o.version)&&o.version>=1)){say('that file is not a slimehedron song');return;}
       if(o.version>SONG_VER){say('this song needs a newer slimehedron');return;}
-      flush();syncTop();applySong(o);setTimeout(()=>{record();say('opened '+String(f.name).slice(0,60));},60);});}
+      openSong(o);setTimeout(()=>{record();say('opened '+String(f.name).slice(0,60));},60);});}
   // ---------- SHARE A LINK TO WHAT YOU MADE (2026-10-27) ----------
   // The song rides INSIDE the link (after the #, which a browser never sends to any server), so there is still no
   // account, no upload and nothing stored anywhere but in the link. Opening it lands in the same room with the
@@ -10847,12 +10887,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
         if(typeof L.sp==='string'&&SPACES.includes(L.sp)&&window.setSpace)window.setSpace(L.sp);
         if(isObj(o.on)){if(typeof o.on.d==='boolean'&&o.on.d!==!!drumOn)$("drumBtn").click();
           if(typeof o.on.b==='boolean'&&o.on.b!==!!bandOn)$("bandBtn").click();}
-        if(S.slimeMode)_keyPinned=true;   // the slime would otherwise walk straight off into another key
-        flush();syncTop();
-        const c=cleanControls(o.controls);
-        applyControls({r:{},s:{},t:c.t,seg:{}});   // switches first: "random shape" on here would otherwise skip the shared shape
-        applySong(o);
-        const sh=$("shape");if(sh&&c.s.shape&&sh.value!==c.s.shape){sh.value=c.s.shape;sh.dispatchEvent(new Event('change'));}   // a link always shows the shape it was made on
+        openSong(o);   // the key pinned, the switches first, the shape it was made on
         setTimeout(()=>{record();},60);
         toast('opened a shared song');}catch(e){console.warn('shared song:',e);toast('that link did not open');}},350);};
     go2();}

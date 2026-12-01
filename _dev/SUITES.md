@@ -28,7 +28,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the frame loop, render cost, pixel ratio (the render governor) | dev-governor, dev-perfmode, dev-potato, dev-phone, dev-gl |
 | harmony, keys, scales, the chord chip | dev-chordtest, dev-harmony, dev-harmony2, dev-world, dev-tuning, dev-band, dev-melody |
 | drums, bass, mix, audio | dev-handtime (a hand's note rings in ~4.5 ms, steady to 0.5 ms, even in a busy tank; rendered offline), dev-slimesound (a filling tank: low-passed, not thinned, no louder, softer starts), dev-audiopro (the limiter, the room, the stage, brightness, attack, drum timing), dev-mix (slow, ~25 min for 11 kits; `node _dev/dev-mix.js pop,jazz` for some), dev-drums, dev-bassmix, dev-chordbed, dev-sound, dev-fidelity, dev-realaudio, dev-audible, dev-silence, dev-ceiling |
-| studio tools (mixer, undo, song files, step grid) | dev-studiokeys (Space, focus, keys named), dev-daw, dev-declutter, dev-hostile, dev-tools, dev-chords, dev-studiopolish (tabs, segmented rows, tempo drag, mixer colours, first screen), dev-seq |
+| studio tools (mixer, undo, song files, step grid) | dev-studiokeys (Space, focus, keys named), dev-daw, dev-declutter, dev-hostile, dev-tools, dev-chords, dev-studiopolish (tabs, segmented rows, tempo drag, mixer colours, first screen; 7. a computer's room: the panel's width, a whole bar of the grid, the strip and the header one row at 1280..1920), dev-seq, dev-roundtrip (every control a song keeps comes back: the song file and the share link in a fresh browser, and a reload) |
 | share links, recordings, MIDI | dev-midiprompt (no browser MIDI prompt on a first tap; asks only when switched on), dev-ux (section 7), dev-takes, dev-wavtap, dev-midi, dev-midiexport, dev-manualnotes |
 | lessons / the map | dev-learn3 (no voice, listen first; runs without the listen-pressing driver), dev-lessons (slow, ~7 min), dev-map, dev-learnmap, dev-curriculum, dev-playable, dev-cheat, dev-answerable, dev-oneanswer, dev-earwork, dev-explore, dev-jam, dev-rjam, dev-make, dev-compose, dev-newunits, dev-review, dev-rest, dev-staff, dev-nolab |
 | pages, copy, claims, offline | dev-claims, dev-naming, dev-links, dev-sw, dev-entry, dev-polish, dev-sweep, dev-monkey |
@@ -66,6 +66,10 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
 - `dev-hands` 3. "a quarter turn ... turns the shape a quarter turn": the shape is exactly 90.0 degrees while the finger
   holds, then 95.8-97.0 after the 400 ms wait (the play spin carries on after the release), on the 2026-11-30 work and
   on bcae78f alike (6 runs each, means 96.5 / 96.2); the window ends at 96.9, so it flips. Not chased.
+- `dev-controls` [play] "all controls do something measurable — DEAD: playShare" once (2026-11-30, with fm1-emu running on
+  the same box); the button shows its toast in ~20 ms in four runs alone. Its check waits 384 ms. Not chased yet.
+- `dev-crowding` [learn/landscape] "the worm has room of his own (4px to his nearest neighbour)" once (2026-11-30, fm1-emu
+  running beside it), green on the rerun; that pass changed nothing learn draws on a phone. Not chased yet.
 - `dev-bassmix` 4. [play jazz]: live mix level, bass sometimes lands just over the 5 dB window.
 - `dev-perfmode`, `dev-harmony`, dev-a11y "chord changed", dev-lessons HOME card: timing.
 - `dev-portal` [3d icosa] "comes out of the OTHER hole" (3 of 8 runs on 139ca19, same 11.6 / 40.9 px each time:

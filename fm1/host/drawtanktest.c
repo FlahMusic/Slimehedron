@@ -117,6 +117,31 @@ int main(int argc, char **argv) {
     if (fp) { fprintf(fp, "P6 %d %d 255\n", SH_SCREEN, SH_SCREEN);
       for (int p = 0; p < SH_SCREEN * SH_SCREEN; p++) { uint16_t q = WHOLE[p]; unsigned char c[3] = { (unsigned char)((q >> 11) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31) }; fwrite(c, 1, 3, fp); }
       fclose(fp); } }
+  /* WORN WALLS (wall HP): every wall on its last hit must still read against the page. At 20% strength a few notes left
+   * the whole tank as hairlines within seconds (fm1-emu, 2026-11-30): its rim's contrast with the background, on the
+   * worst wall, must stay at least half of a whole wall's */
+  { char m[200]; sh_tank_settings ws = sh_tank_defaults(); ws.wall_hp = 48;
+    sh_tank_init(&T, ws, 6); sh_tank_start(&T, 0.0);
+    for (long i = 0; i < 30; i++) sh_tank_tick(&T, i * SH_FIXED, 80.0, 1);
+    float M[9]; st_tumble(0.5f, 0.3f, M);
+    float con[2] = { 1e9f, 1e9f };
+    for (int pass = 0; pass < 2; pass++) {
+      for (int i = 0; i < T.n; i++) { T.walls[i].broken = 0; T.walls[i].hp = pass ? 1 : sh_tank_wall_hp_full(&T); T.walls[i].flash = 0; }
+      st_view_prepare(&V, &T, M, 0.0f, bh); st_draw_band(&V, 0, SH_SCREEN, WHOLE, bg, 0, SH_SCREEN - 1);
+      float br, bgc, bb; rgb(bg, &br, &bgc, &bb);
+      for (int i = 0; i < V.n; i++) { int j = (i + 1) % V.n;
+        if (hypotf(V.fx[j] - V.fx[i], V.fy[j] - V.fy[i]) < 10) continue;
+        int px = (int)((V.fx[i] + V.fx[j]) / 2), py = (int)((V.fy[i] + V.fy[j]) / 2); float best = 0;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int x = px + dx, y = py + dy;
+          if (x < 0 || y < 0 || x >= SH_SCREEN || y >= SH_SCREEN) continue;
+          float r, g, b; rgb(WHOLE[y * SH_SCREEN + x], &r, &g, &b); float d = fabsf(r - br) + fabsf(g - bgc) + fabsf(b - bb); if (d > best) best = d; }
+        if (best < con[pass]) con[pass] = best; }
+      if (pass) { FILE *fw = fopen("tank4.ppm", "wb");   /* the worn tank, to look at */
+        if (fw) { fprintf(fw, "P6 %d %d 255\n", SH_SCREEN, SH_SCREEN);
+          for (int p = 0; p < SH_SCREEN * SH_SCREEN; p++) { uint16_t q = WHOLE[p]; unsigned char c3[3] = { (unsigned char)((q >> 11) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31) }; fwrite(c3, 1, 3, fw); }
+          fclose(fw); } } }
+    snprintf(m, sizeof m, "worn walls: on its last hit the faintest rim keeps %.0f%% of a whole wall's contrast (%.3f vs %.3f)", 100 * con[1] / (con[0] + 1e-6f), con[1], con[0]);
+    ok(con[1] >= 0.5f * con[0], m); }
   printf("view %zu bytes, band %zu bytes\n", sizeof V, sizeof BAND);
   printf(fails ? "FAILED: %d\n" : "the tank draws right from every turn\n", fails);
   return fails ? 1 : 0;

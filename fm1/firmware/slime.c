@@ -1290,6 +1290,10 @@ static void sl_offs_block(void)
 static void slime_hook(uint32_t n)
 {
     uint32_t k, keys;
+#ifdef SL_SAB_BUSY
+    { volatile uint32_t w; for (w = 0; w < (uint32_t)SL_SAB_BUSY; w++) { } }   /* (the sabotage build, -DSL_SAB_BUSY=N: a heavier
+                                                            * audio interrupt, which stress.sh must catch) */
+#endif
     if (!sl_started) {                                     /* the sounds and the levels (the tank and the band: the conductor) */
         sl_started = 1;
         sl_part_sound(SL_P_MEL, 0);                        /* KALIMBA, MONO BASS, RHODES: the "slime" sound set */

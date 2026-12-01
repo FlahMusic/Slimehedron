@@ -79,7 +79,7 @@ midi: in, clock        SAVE x2   in (channel)  sync           notes (out)     cl
   sound (ENV): attack, decay, sustain, release for each part; on an FM sound (SMOOTH EP, DX BASS, SH ...) the same
         four reshape its own envelope, 50% = as it was made
   tank: HOME comes back here from any page. A shape or portals set here stay (the slime still bursts and refills the
-        tank, it just keeps your shape; untouched, it picks a new one each time). Notes a bar: the melody's density (4, 6, 8, 12, 16; the site aims at 8).
+        tank, it just keeps your shape; untouched, it picks a new one each time).
         Portals: two wormholes open at a time, bigger than the site's, each staying 2 bars on one wall, then closing and
         popping open on another; a note that goes in comes out of another hole, on the beat grid. The slime picks portal
         space on about 1 new shape in 6
@@ -128,7 +128,7 @@ THE OTHER BUTTONS
   SAVE        the MIDI page. Saving needs nothing: stopped for 3 s, everything you set saves itself to the FM-1 and
               comes back at power-on ("welcome back")
   ARP         the band's chords as an arpeggio, on / off, and its page (pattern, rate, octaves, gate)
-              LFO   the slime on / off (it moves the key, the swing breathes, the goo muffles, it bursts)
+  LFO         the slime on / off (it moves the key, the swing breathes, the goo muffles, it bursts)
   OCT- OCT+   the keyboard's octave (both together: the middle)        MASTER  volume
   knobs: a slow turn moves one step, a fast one sweeps (SLOOP's acceleration)
 
@@ -139,7 +139,7 @@ THE OTHER BUTTONS
   speakers: SLOOP's limiter holds every peak at -5.2 dBFS whatever the knobs do (tested with all of them maxed)
 
 MIDI (the jack in, USB in and out; the MIDI page is SAVE)
-  in:  every channel (or the one "in channel" picks) plays like the keys: in the scale, a ball, the loop, the chords.
+  in:  every channel (or the one "in channel" picks) plays like the keys: in the scale, a ball, the chords.
        The drums' channel (10 unless you change it) plays the drum kit. CC 1 / 74 the melody's filter, CC 7 its level,
        CC 73 / 75 / 72 its attack / decay / release, CC 120 / 123 stop everything. With "sync: follow", a MIDI
        clock sets the tempo and START plays from the top, STOP stops, CONTINUE plays ("own": it keeps its own)

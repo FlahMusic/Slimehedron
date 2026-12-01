@@ -10,6 +10,8 @@
 //    6. the first screen: Groove sits in the Pattern card, Timing is under "more settings"; the strip never leaves one
 //       group alone on a row (it breaks into two balanced rows when one will not do); no sideways page scroll
 //       at 360, 390, 1280 and 1440 px
+//    7. a computer's room (2026-11-30): the panel takes the width the tank cannot use, so the drum grid shows a whole bar
+//       at 1440 and 1920 (10+ steps at 1280 / 1366), a step at least 21 px; the strip and the header stay one row
 //  Sabotaged 6 ways (2026-11-07), each caught: the tap-mode handler matching every row (2), the drum grid not hidden (1),
 //  no segmented tracks (3), tempo drag twice as fast (4), mute back to pink (5), Timing back on the first screen (6).
 //  Needs a local server: python -m http.server 8765. Run from the project root: node _dev/dev-studiopolish.js
@@ -119,5 +121,25 @@ const hd=(a,b)=>{const d=Math.abs(a-b)%360;return Math.min(d,360-d);};
      const rows=[];for(const y of tops){if(rows.length&&y-rows[rows.length-1].y<25)rows[rows.length-1].n++;else rows.push({y,n:1});}return rows.map(r=>r.n);});   // a row: tops within 25 px
    if(rows&&w>820)ok(rows.every(n=>n>=2),'6. the strip at '+w+' px: no group left alone on a row (groups a row: '+rows.join(', ')+')');
    ok(sx<=0,'6. no sideways page scroll at '+w+' px ('+sx+' px over)');await c2.close();}
+
+ // ---- 7. the room on a computer (2026-11-30): the panel takes the width the tank cannot use ----
+ for(const [w,h] of [[1280,720],[1366,768],[1440,900],[1920,1080]]){const c3=await b.newContext({viewport:{width:w,height:h}});await c3.addInitScript(init);
+   const q=await c3.newPage();await q.goto(URL);await q.waitForTimeout(2200);
+   const r=await q.evaluate(()=>{const row=document.querySelector('#stepGrid .sgRow'),sc=document.querySelector('#stepGrid .sgScroll').getBoundingClientRect();
+     const cells=[...row.querySelectorAll('.sgCell')].filter(c=>{const k=c.getBoundingClientRect();return k.left>=sc.left-1&&k.right<=sc.right+1;}).length;
+     const cw=Math.round(row.querySelector('.sgCell').getBoundingClientRect().width);
+     const bar=document.getElementById('studioBar'),tops=[...bar.querySelectorAll(':scope>.sbGrp')].filter(g=>g.checkVisibility()).map(g=>Math.round(g.getBoundingClientRect().top));
+     const hdr=document.querySelector('header'),kids=[...hdr.children].filter(e=>e.checkVisibility()&&getComputedStyle(e).position!=='fixed'&&e.getBoundingClientRect().width>2);
+     const cy=kids.map(e=>{const k=e.getBoundingClientRect();return Math.round((k.top+k.bottom)/2);});
+     const cv=document.getElementById('cv').getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();
+     return {cells,cw,stripRows:tops.sort((a,b)=>a-b).filter((y,i,t)=>!i||y-t[i-1]>=25).length,hdrRows:Math.max(...cy)-Math.min(...cy)>12?2:1,tank:Math.round(Math.min(cv.width,cv.height)),
+       room:Math.round(Math.min(stage.width,innerHeight-stage.top)),aside:Math.round(document.querySelector('aside').getBoundingClientRect().width)};});
+   const T='7. '+w+'x'+h+': ';
+   if(w>=1440)ok(r.cells>=16,T+'the drum grid shows a whole bar (16 steps; '+r.cells+' in view, '+r.cw+' px wide, the panel '+r.aside+' px)');
+   else ok(r.cells>=10,T+'the drum grid shows at least 10 steps ('+r.cells+' in view, '+r.cw+' px wide, the panel '+r.aside+' px)');
+   ok(r.cw>=21,T+'a step is at least 21 px wide ('+r.cw+')');
+   ok(r.stripRows===1,T+'the strip is one row ('+r.stripRows+')');
+   ok(r.hdrRows===1,T+'the header is one row (clear and start fresh stay up top)');
+   await c3.close();}
  await b.close();
  console.log(FAIL.length?'\n'+FAIL.length+' FAILURE(S)':'\nstudio: tabs, rows, tempo, mixer and first screen all hold');process.exit(FAIL.length?1:0);})();
