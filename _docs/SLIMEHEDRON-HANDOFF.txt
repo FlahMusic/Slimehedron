@@ -1712,6 +1712,17 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
         For Flah: a shared link (or a song file opened with the slime on) leaves out the sliders the slime moves itself
         (spin, swing, attack, decay, sub, chaos ...): the CODING_STANDARDS rule. A song made with the slime off loses
         them that way. Say if a song should switch the slime off when it was made with it off.
+    Round 2 (same day):
+      - THE MIXER ON THE TANK: studio's triangle mixer (bottom left) sat 83..139 px inside the tank's circle (what a
+        spinning corner sweeps) at 1024..1440 wide, measured with the fix off. clearTriMix() (from placeStudioBar)
+        steps the tank right, giving up at most a tenth of its size (clearing it whole cost 1024x768 20%, 1280x720 8%);
+        kept: 1024 91%, 1280x720 92%, 1366 94%, 1440 98%, 1920 100%; at 1024 the circle still meets the mixer's corner.
+        dev-studiopolish 7 adds 1024x768 and both rules; sabotaged (no clearTriMix: 4 red; the cap at a half: red).
+      - FM-1 midi-check had been red since 2026-11-25 (2 of 16): runs two and four played no keys, and with no
+        auto-notes there was no melody to send. They play keys now: 16 of 16. (The play pass changed the behaviour
+        and nobody reran this check: a check per behaviour change, the CODING_STANDARDS rule.)
+      - Also green: auto-check (3 rhythms, the key journey), walltest, portaltest, stucktest, minitest. Learn (map,
+        Steady Beat, Copy the Beat, Tempo at 1440 and 390) and studio in 3D looked over: nothing found.
     NOT CHECKED BY A MACHINE: the worn walls on the real 240x240 screen; the FM-1 under a real person's mashing (the
     emulator's strict cycles are a model); how 21-22 px steps feel to click; studio in the 3D view on Flah's GPU (the
     suites draw 2D).

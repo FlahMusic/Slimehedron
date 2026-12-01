@@ -11,7 +11,9 @@
 //       group alone on a row (it breaks into two balanced rows when one will not do); no sideways page scroll
 //       at 360, 390, 1280 and 1440 px
 //    7. a computer's room (2026-11-30): the panel takes the width the tank cannot use, so the drum grid shows a whole bar
-//       at 1440 and 1920 (10+ steps at 1280 / 1366), a step at least 21 px; the strip and the header stay one row
+//       at 1440 and 1920 (10+ steps at 1280 / 1366), a step at least 21 px; the strip and the header stay one row; the
+//       triangle mixer sits on no part of the tank's circle (it covered its corner at 1024x768), the tank giving up at most
+//       a tenth of its size for that
 //  Sabotaged 6 ways (2026-11-07), each caught: the tap-mode handler matching every row (2), the drum grid not hidden (1),
 //  no segmented tracks (3), tempo drag twice as fast (4), mute back to pink (5), Timing back on the first screen (6).
 //  Needs a local server: python -m http.server 8765. Run from the project root: node _dev/dev-studiopolish.js
@@ -123,7 +125,7 @@ const hd=(a,b)=>{const d=Math.abs(a-b)%360;return Math.min(d,360-d);};
    ok(sx<=0,'6. no sideways page scroll at '+w+' px ('+sx+' px over)');await c2.close();}
 
  // ---- 7. the room on a computer (2026-11-30): the panel takes the width the tank cannot use ----
- for(const [w,h] of [[1280,720],[1366,768],[1440,900],[1920,1080]]){const c3=await b.newContext({viewport:{width:w,height:h}});await c3.addInitScript(init);
+ for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080]]){const c3=await b.newContext({viewport:{width:w,height:h}});await c3.addInitScript(init);
    const q=await c3.newPage();await q.goto(URL);await q.waitForTimeout(2200);
    const r=await q.evaluate(()=>{const row=document.querySelector('#stepGrid .sgRow'),sc=document.querySelector('#stepGrid .sgScroll').getBoundingClientRect();
      const cells=[...row.querySelectorAll('.sgCell')].filter(c=>{const k=c.getBoundingClientRect();return k.left>=sc.left-1&&k.right<=sc.right+1;}).length;
@@ -133,13 +135,19 @@ const hd=(a,b)=>{const d=Math.abs(a-b)%360;return Math.min(d,360-d);};
      const cy=kids.map(e=>{const k=e.getBoundingClientRect();return Math.round((k.top+k.bottom)/2);});
      const cv=document.getElementById('cv').getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();
      return {cells,cw,stripRows:tops.sort((a,b)=>a-b).filter((y,i,t)=>!i||y-t[i-1]>=25).length,hdrRows:Math.max(...cy)-Math.min(...cy)>12?2:1,tank:Math.round(Math.min(cv.width,cv.height)),
-       room:Math.round(Math.min(stage.width,innerHeight-stage.top)),aside:Math.round(document.querySelector('aside').getBoundingClientRect().width)};});
+       room:Math.round(Math.min(stage.width,innerHeight-stage.top)),aside:Math.round(document.querySelector('aside').getBoundingClientRect().width),
+       mix:(()=>{const k=document.getElementById('triMixBar').getBoundingClientRect(),sc=cv.width/W,tx=cv.left+CX*sc,ty=cv.top+CY*sc;   // the tank's circle (radius R)
+         const nx=Math.max(k.left,Math.min(tx,k.right)),ny=Math.max(k.top,Math.min(ty,k.bottom));return Math.round(Math.hypot(nx-tx,ny-ty)-R*sc);})(),
+       kept:(()=>{const st=document.getElementById('stage'),pl=st.style.paddingLeft,a=cv.width;st.style.removeProperty('padding-left');   // the tank without the step aside
+         const b=document.getElementById('cv').getBoundingClientRect().width;st.style.paddingLeft=pl;return +(a/b).toFixed(3);})()};});
    const T='7. '+w+'x'+h+': ';
-   if(w>=1440)ok(r.cells>=16,T+'the drum grid shows a whole bar (16 steps; '+r.cells+' in view, '+r.cw+' px wide, the panel '+r.aside+' px)');
+   if(w<1250){}else if(w>=1440)ok(r.cells>=16,T+'the drum grid shows a whole bar (16 steps; '+r.cells+' in view, '+r.cw+' px wide, the panel '+r.aside+' px)');
    else ok(r.cells>=10,T+'the drum grid shows at least 10 steps ('+r.cells+' in view, '+r.cw+' px wide, the panel '+r.aside+' px)');
    ok(r.cw>=21,T+'a step is at least 21 px wide ('+r.cw+')');
    ok(r.stripRows===1,T+'the strip is one row ('+r.stripRows+')');
-   ok(r.hdrRows===1,T+'the header is one row (clear and start fresh stay up top)');
+   if(w>=1250)ok(r.hdrRows===1,T+'the header is one row (clear and start fresh stay up top)');
+   ok(r.mix>=0||r.kept<=0.91,T+'the triangle mixer sits on no part of the tank, unless clearing it would cost the tank over a tenth (its corner '+r.mix+' px from the tank circle, the tank kept at '+Math.round(r.kept*100)+'%)');
+   ok(r.kept>=0.89,T+'and the tank gives up at most a tenth of its size for it ('+Math.round(r.kept*100)+'%)');
    await c3.close();}
  await b.close();
  console.log(FAIL.length?'\n'+FAIL.length+' FAILURE(S)':'\nstudio: tabs, rows, tempo, mixer and first screen all hold');process.exit(FAIL.length?1:0);})();

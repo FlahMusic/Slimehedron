@@ -3,10 +3,10 @@
 #   sh fm1/firmware/midi-check.sh
 # Run 1 (major): PLAY at 4.3 s, a note into the DIN jack (C2) at 6 s, a panel key (F3) at 7 s, a computer's MIDI clock at
 #   120 bpm over USB from 8 s to 12 s, its STOP at 12.5 s, START at 13.5 s, a panic (CC 123) at 15.9 s.
-# Run 2 (31-note scale: the SONG page's scale knob), PLAY; then notes go out with their bends, each on its part's channel.
+# Run 2 (31-note scale: the SONG page's scale knob), PLAY, keys played; then notes go out with their bends, each on its part's channel.
 # Run 3 (31-note scale, stopped, the melody dry: its chorus amount and its sends at 0, it smears the pitch): three keys
 #   up from the root, one at a time: the audio's pitch steps by 31-EDO's 38.7 cents.
-# Run 4 (the MIDI page, SAVE): the melody's channel turned from 1 to 5, the chords' off; PLAY: the melody goes out on 5.
+# Run 4 (the MIDI page, SAVE): the melody's channel turned from 1 to 5, the chords' off; PLAY and keys: the melody goes out on 5.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"
@@ -29,10 +29,13 @@ run() {   # NAME KEYS MS [USB]
 }
 run one "4300:PLAY,4390:PLAY^,6000:m902464,6300:m802400,7000:n0,7100:n0^" 16000 "$O/usb.txt"
 SCL="4400:SCL,4460:SCL^,5000:e5:-1,5600:SCL,5660:SCL^,"   # (the SONG page's scale knob, one click left of major: 31-edo; back to the tank)
-run two "${SCL}9000:PLAY,9090:PLAY^" 20000
+# (no auto-notes since 2026-11-25: the melody is the hand's, so runs two and four play keys over the band)
+HAND2="$(python3 -c "print(','.join(f'{9400+i*600}:n{(i*3)%14},{9400+i*600+300}:n{(i*3)%14}^' for i in range(17)))")"
+HAND4="$(python3 -c "print(','.join(f'{5800+i*500}:n{(i*2)%12},{5800+i*500+250}:n{(i*2)%12}^' for i in range(6)))")"
+run two "${SCL}9000:PLAY,9090:PLAY^,${HAND2}" 20000
 DRY="3600:FX,3660:FX^,3800:e5:-127,3900:GLO,3960:GLO^,4000:GLO,4060:GLO^,4100:GLO,4160:GLO^,4200:e2:-127,4250:GLO,4310:GLO^,4350:e2:-127,"
 run three "${DRY}4380:HOME,4430:HOME^,${SCL}9000:n7,9500:n7^,10000:n8,10500:n8^,11000:n9,11500:n9^" 12500
-run four "4400:SAVE,4460:SAVE^,4600:e2:4,4800:e4:-3,5000:HOME,5060:HOME^,5400:PLAY,5490:PLAY^" 9000
+run four "4400:SAVE,4460:SAVE^,4600:e2:4,4800:e4:-3,5000:HOME,5060:HOME^,5400:PLAY,5490:PLAY^,${HAND4}" 9000
 python3 - "$O" "$ELF" <<'EOF'
 import os, re, sys, struct, subprocess
 import numpy as np
