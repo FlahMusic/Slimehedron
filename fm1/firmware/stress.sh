@@ -4,9 +4,12 @@
 # every 120 ms), in fm1-emu STRICT. After build-device.sh.
 #   sh fm1/firmware/stress.sh      -> ~/fm1w/out/stress/: sheet.png (the screen over the run) and the numbers:
 #   PASS when no audio deadline is missed after the boot's one, no note is late, the audio's worst half stays under 95%
-#   of its deadline, and no 5 s window drops under 12 fps. Measured 2026-11-30 (the first run): audio 84..92%, 0 missed,
+#   of its deadline, and no 5 s window drops under 20 fps. Measured 2026-11-30 (the first run): audio 84..92%, 0 missed,
 #   0 late; the frames 13.4 fps at worst, 47 without the mashing, 24 without the effects, 19.5 without the arp (STRESS_SKIP=
-#   keys / fx / arp). The 12 is a guard against getting worse, not a target: audio comes first, the screen gets the rest.
+#   keys / fx / arp). 2026-12-01, the goo gone from the FM-1 (SH_GOO_NONE): 36.3 fps at worst, audio 82%; the next build
+#   (randomize added, off in this run) 26.3 twice, audio 89%, with no change on this run's path found: suspected the
+#   strict mode's flash-cache timing moving with the code's layout (not chased). The guard is 20, over the goo build's
+#   13.4 (it fails). Audio comes first, the screen gets the rest.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"
@@ -21,7 +24,7 @@ END=$(STRESS_SKIP="${STRESS_SKIP:-}" python3 "$HERE/host/stress.py" keys "$O/key
 cd "$EMU"
 FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMP="$A" FM1_BENCH_KEYS="@$O/keys.txt" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \
   --midi none --shot "$END" --lcd-only --record "$O/rec" > "$O/run.log" 2>&1 || { tail -20 "$O/run.log"; exit 1; }
-python3 - "$O" "${MINFPS:-12}" <<'EOF'
+python3 - "$O" "${MINFPS:-20}" <<'EOF'
 import os, re, sys
 import numpy as np
 from PIL import Image

@@ -462,41 +462,49 @@ static uint32_t sl_arp_i, sl_arp_seed = 0x2468ACE1u;
  * each rate lands within 0.3 of it */
 static const int8_t SL_ARP_TRIM[SL_ARP_NRATE] = {4, 2, 0, 0, -1};
 /* the tones it walks: the voicing, sorted, over the octaves */
-static int sl_arp_tones(double *t)
+static void sl_arp_step(uint32_t s, double step_ms);   /* (the arp on the melody: after the scales, below) */
+/* RANDOMIZE (LFO, Flah 2026-12-01: "rework LFO into a randomization inserter ... it should be musical and not drastic
+ * changes ... feel like it was played in by hand"). LFO turns it on and off; four amounts, 0..100 (0: nothing changes):
+ *   SHAPES  portals pop at uneven times, walls break sooner, now and then a wall vanishes for a bar, the shape changes
+ *   HANDS   the band's bass, chords and the arp played by a person: up to 12 ms early or late, velocity +-20
+ *   DRUMS   a drummer's touch on the hats, ride, percussion and ghost snares: ghost notes, off-beats lean late, a hit
+ *           dropped or played on its kin (hat / ride, side stick / ghost snare, the toms, the congas), velocity +-18;
+ *           every kick, every main snare and the crash stay where they are (velocity +-5); the swing wanders round the
+ *           knob's
+ *   CHORDS  the voicing: a note flipped an octave (an inversion), an added 9th on a chord where the scale has one
+ * Every draw comes from its own xorshift, so a knob at 0 draws nothing and changes nothing (host: rand-check). */
+static volatile uint8_t sl_rand_on;                    /* LFO: randomize on */
+static uint8_t sl_rnd[4];                              /* its amounts, 0..100: shapes, hands, drums, chords */
+static uint32_t sl_rand_stat[6];                       /* drums dropped, swapped, ghosts; chords inverted, 9ths; walls gone (checks) */
+enum { SL_R_SHAPES, SL_R_HANDS, SL_R_DRUMS, SL_R_CHORDS };
+static uint32_t sl_rnd_s = 0x9E3779B9u;
+static float sl_rnd01(void) { sl_rnd_s ^= sl_rnd_s << 13; sl_rnd_s ^= sl_rnd_s >> 17; sl_rnd_s ^= sl_rnd_s << 5; return (float)(sl_rnd_s >> 8) * (1.0f / 16777216.0f); }
+#ifdef SL_SAB_LEAK
+static float sl_ramt(int k) { (void)k; return 0.1f; }   /* (sabotage: randomness with every amount at 0) */
+#else
+static float sl_ramt(int k) { return sl_rand_on ? (float)sl_rnd[k] * 0.01f : 0.0f; }   /* 0..1 */
+#endif
+#ifndef SL_SAB_HANDMS
+#define SL_SAB_HANDMS 12.0f                            /* (the hands' spread, ms; a sabotage build widens it) */
+#endif
+static float sl_rsign(void) { return sl_rnd01() * 2.0f - 1.0f; }
+/* the backbone: never moved, dropped or swapped (Flah 2026-12-01: "make sure ... it isnt removing key components like bass
+ * drum and main snare placement, but some variation in the hi hats and ghost notes around kit are acceptable and
+ * encouraged"): EVERY kick, every snare played as a main hit (velocity 60+), and the crash. Its velocity moves +-5 at
+ * most. What is left to play with: the hats, the ride, the percussion, the ghost snares */
+static int sl_drum_strong(int note, int vel)
 {
-    int n = sl_band.npadv, i, j, k = 0;
-    double v[5];
-    if (n <= 0) return 0;
-    for (i = 0; i < n && i < 5; i++) v[i] = sl_band.padv[i];
-    for (i = 1; i < n; i++) for (j = i; j > 0 && v[j] < v[j - 1]; j--) { double x = v[j]; v[j] = v[j - 1]; v[j - 1] = x; }
-    for (j = 0; j < (int)sl_arp_oct; j++) for (i = 0; i < n; i++) t[k++] = v[i] + 1200.0 * j;
-    return k;
+#ifdef SL_SAB_BACKBONE
+    (void)note; (void)vel; return 0;                 /* (the sabotage build: rand-check.sh must go red) */
+#endif
+    if (note == 35 || note == 36) return 1;                           /* the bass drum, wherever it is */
+    if (note == 38 || note == 40) return vel >= 60;                   /* the main snare (a soft one is a ghost) */
+    return note == 49 || note == 57;                                  /* a crash marks something */
 }
-/* the arp's notes that fall in this 16th (step s of the bar): their place in the step as a nudge, so triplets land */
-static void sl_arp_step(uint32_t s, double step_ms)
+static int sl_drum_kin(int note)                     /* a weak hit's neighbour in the kit */
 {
-    double t[15];
-    int n = sl_arp_tones(t);
-    uint32_t per = SL_ARP_RATE[sl_arp_rate % SL_ARP_NRATE].per_beat, q;
-    if (n <= 0) return;
-    /* the slots in this step: slot q of the bar starts at q * 4 / per steps */
-    for (q = (s * per + 3u) / 4u; q * 4u < (s + 1u) * per; q++) {
-        double at = (double)q * 4.0 / (double)per - (double)s;   /* 0..1 of this step */
-        double slot = 4.0 / (double)per * step_ms;
-        uint32_t len = 2u * (uint32_t)(n > 1 ? n - 1 : 1), i = sl_arp_i++, k;
-        int vel;
-        switch (sl_arp_pat % SL_ARP_NPAT) {
-        case SL_ARP_UP: k = i % (uint32_t)n; break;
-        case SL_ARP_DOWN: k = (uint32_t)n - 1u - i % (uint32_t)n; break;
-        case SL_ARP_UPDOWN: k = i % len; if (k >= (uint32_t)n) k = len - k; break;
-        default: sl_arp_seed = sl_arp_seed * 1664525u + 1013904223u; k = (sl_arp_seed >> 16) % (uint32_t)n; break;
-        }
-        vel = q % per == 0u ? 84 : 70;                     /* (the slot on a beat a little stronger) */
-        vel += (int)((sl_arp_seed >> 24) & 7u) - 3; sl_arp_seed = sl_arp_seed * 1664525u + 1013904223u;
-        sl_play_at(SL_TRK_COMP, sl_root, t[k], vel, sl_at(at * step_ms),
-                   sl_ms_to_block(slot * (double)sl_arp_gate / 100.0));
-        sl_stat.comp_notes++;
-    }
+    switch (note) { case 42: return 51; case 51: return 42; case 37: return 38; case 38: return 37;
+                    case 45: return 50; case 50: return 45; case 63: return 64; case 64: return 63; default: return note; }
 }
 static void sl_band_step(double step_ms)
 {
@@ -525,26 +533,75 @@ static void sl_band_step(double step_ms)
         sl_loop_downbeat();
     }
     sl_loop_step(s);
-    if (sl_drums_on)
+    if (sl_drums_on) {
+        float dr = sl_ramt(SL_R_DRUMS);
+        int snare_here = 0;
         for (i = 0; i < sl_bar.nd; i++)
             if (sl_bar.drum[i].step == s) {
                 sl_ev e = {0};
-                e.trk = SL_TRK_DRUM; e.note = sl_bar.drum[i].note; e.vel = sl_bar.drum[i].vel; e.at = sl_at(sl_bar.drum[i].nudge);
+                int note = sl_bar.drum[i].note, vel = sl_bar.drum[i].vel;
+                double nudge = sl_bar.drum[i].nudge;
+                if (note == 38 || note == 37) snare_here = 1;
+                if (dr > 0.0f && !sl_drum_strong(note, vel)) {            /* a drummer's touch on the weak hits */
+                    if (sl_rnd01() < 0.12f * dr && (s & 1u)) { sl_rand_stat[0]++; SL_LOG("QX %u %u %u\n", sl_band.bar, s, note); continue; }   /* an off-16th left out */
+                    if (sl_rnd01() < 0.12f * dr) { note = sl_drum_kin(note); sl_rand_stat[1]++; }
+                    vel += (int)(sl_rsign() * 18.0f * dr);
+                    nudge += (s & 1u) ? (double)(sl_rnd01() * 9.0f * dr) : (double)(sl_rsign() * 3.0f * dr);   /* off-beats lean late */
+                } else if (dr > 0.0f) vel += (int)(sl_rsign() * 5.0f * dr);
+                e.trk = SL_TRK_DRUM; e.note = (uint8_t)note; e.vel = (uint8_t)clamp(vel, 1, 127); e.at = sl_at(nudge);
+                SL_LOG("QD %u %u %u %d %u %d %.2f %.2f\n", sl_band.bar, s, sl_bar.drum[i].note, note, sl_bar.drum[i].vel, (int)e.vel, sl_bar.drum[i].nudge, nudge);
                 sl_queue(e);
                 sl_stat.drum_hits++;
             }
+        if (dr > 0.0f && (s & 1u) && !snare_here && sl_rnd01() < 0.07f * dr) {   /* a ghost on the snare, soft */
+            sl_ev e = {0};
+            e.trk = SL_TRK_DRUM; e.note = 38; e.vel = (uint8_t)(18 + (int)(sl_rnd01() * 16.0f)); e.at = sl_at((double)(sl_rnd01() * 6.0f));
+            SL_LOG("QG %u %u %u\n", sl_band.bar, s, e.vel);
+            sl_queue(e); sl_rand_stat[2]++;
+        }
+    }
     if (sl_band_on) {
+        float hr = sl_ramt(SL_R_HANDS), cr = sl_ramt(SL_R_CHORDS);
         for (i = 0; i < sl_bar.nb; i++)
             if (sl_bar.bass[i].step == s) {
-                sl_play_at(SL_TRK_BASS, sl_bass_root(), sl_bar.bass[i].cents, sl_bar.bass[i].vel, sl_at(sl_bar.bass[i].nudge), sl_ms_to_block(step_ms * sl_bar.bass[i].len * 0.95 * sl_bar.bass[i].gate));   /* (gate: the bounce, band.c) */
+                double nudge = sl_bar.bass[i].nudge; int vel = sl_bar.bass[i].vel;
+                if (hr > 0.0f) { nudge += (double)(sl_rsign() * SL_SAB_HANDMS * hr); vel += (int)(sl_rsign() * 20.0f * hr); }
+                SL_LOG("QB %u %u %u %d %.2f %.2f\n", sl_band.bar, s, sl_bar.bass[i].vel, vel, sl_bar.bass[i].nudge, nudge);
+                sl_play_at(SL_TRK_BASS, sl_bass_root(), sl_bar.bass[i].cents, vel, sl_at(nudge), sl_ms_to_block(step_ms * sl_bar.bass[i].len * 0.95 * sl_bar.bass[i].gate));   /* (gate: the bounce, band.c) */
                 sl_stat.bass_notes++;
             }
-        if (sl_arp_on) sl_arp_step(s, step_ms);            /* (the arp: the chords one note at a time, instead of the stabs) */
-        else for (i = 0; i < sl_bar.nc; i++)
-            if (sl_bar.comp[i].step == s) {
-                sl_play_at(SL_TRK_COMP, sl_root, sl_bar.comp[i].cents, sl_bar.comp[i].vel, sl_at(sl_bar.comp[i].nudge), sl_ms_to_block(step_ms * sl_bar.comp[i].len));
-                sl_stat.comp_notes++;
+        if (sl_arp_on) sl_arp_step(s, step_ms);            /* (the arp: the melody's, 2026-12-01; the chords play as written) */
+        {   /* the chords: as written, or a player's voicing (CHORDS) */
+            int lo = -1, hi = -1, flip = -1, add9 = 0;
+            for (i = 0; i < sl_bar.nc; i++) if (sl_bar.comp[i].step == s) {
+                if (lo < 0 || sl_bar.comp[i].cents < sl_bar.comp[lo].cents) lo = i;
+                if (hi < 0 || sl_bar.comp[i].cents > sl_bar.comp[hi].cents) hi = i;
             }
+            if (cr > 0.0f && lo >= 0 && lo != hi) {
+                if (sl_rnd01() < 0.3f * cr) { flip = sl_rnd01() < 0.5f ? lo : hi; sl_rand_stat[3]++; }   /* an inversion: one voice an octave over */
+                if (sl_rnd01() < 0.25f * cr) add9 = 1;
+            }
+            for (i = 0; i < sl_bar.nc; i++)
+                if (sl_bar.comp[i].step == s) {
+                    double cents = sl_bar.comp[i].cents, nudge = sl_bar.comp[i].nudge; int vel = sl_bar.comp[i].vel;
+                    if (i == flip) cents += i == lo ? 1200.0 : -1200.0;
+                    if (hr > 0.0f) { nudge += (double)(sl_rsign() * 10.0f * hr); vel += (int)(sl_rsign() * 16.0f * hr); }
+                    SL_LOG("QC %u %u %.0f %.0f %u %d %.2f %.2f\n", sl_band.bar, s, sl_bar.comp[i].cents, cents, sl_bar.comp[i].vel, vel, sl_bar.comp[i].nudge, nudge);
+                    sl_play_at(SL_TRK_COMP, sl_root, cents, vel, sl_at(nudge), sl_ms_to_block(step_ms * sl_bar.comp[i].len));
+                    sl_stat.comp_notes++;
+                }
+            if (add9) {   /* the 9th over the chord's root, where the scale has a whole step there */
+                const sh_scale *sc = sl_tank.s.scale;
+                if (sc && sc->n == 7) {
+                    int d = ((sl_bar.chord % 7) + 7) % 7;
+                    double r = sc->cents[d], nine = sc->cents[(d + 1) % 7] + (d + 1 >= 7 ? 1200.0 : 0.0);
+                    if (nine - r > 150.0 && nine - r < 250.0) {
+                        sl_play_at(SL_TRK_COMP, sl_root, nine + 1200.0, sl_bar.comp[lo].vel * 3 / 4, sl_at(sl_bar.comp[lo].nudge), sl_ms_to_block(step_ms * sl_bar.comp[lo].len));
+                        sl_rand_stat[4]++; SL_LOG("Q9 %u %u %.0f %.0f\n", sl_band.bar, s, r, nine);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -611,7 +668,15 @@ static void slime_block(void)
             sl_stat.hits++;
             if (sl_mel_on) sl_queue(e);
         }
-        if (tick_ms >= sl_next_bar_ms) { sh_tank_on_bar(&sl_tank); sl_next_bar_ms += 240000.0 / bpm; }
+        if (tick_ms >= sl_next_bar_ms) {
+            float sh = sl_ramt(SL_R_SHAPES);
+            sh_tank_on_bar(&sl_tank); sl_next_bar_ms += 240000.0 / bpm;
+            if (sh > 0.0f) {                               /* RANDOMIZE, SHAPES: the portals' stays uneven, now and then a wall gone a bar */
+                int hold = 16 + (int)(sl_rsign() * 10.0f * sh);
+                sl_tank.s.worm_hold = hold < 4 ? 4 : hold;
+                if (sl_tank.n > 3 && sl_rnd01() < 0.15f * sh && sh_tank_open_wall(&sl_tank, (int)(sl_rnd01() * (float)sl_tank.n) % sl_tank.n, tick_ms, 4.0)) { sl_rand_stat[5]++; SL_LOG("QW %u\n", sl_band.bar); }
+            }
+        }
         sl_pose_push(sl_sim + SL_LAT_BLOCKS - (uint32_t)((now_ms - tick_ms) / block_ms));   /* (when this tick's notes sound) */
         sl_ticks++;
     }
@@ -947,12 +1012,12 @@ static void sl_morph_put(uint32_t part)
  * BREATHES 13..31% over ~62 s, the site's MODS swing (index.html MODS swingSl: c 22, d 9, rate 0.016). It moves the band's
  * 16ths and the tank's grid together (slime_block, tank.c tick_interval), so the balls and the drums agree. */
 static double sl_swing = 0.22;              /* the person's swing (the knob) */
-static uint8_t sl_swing_hand;               /* the knob turned: the slime's breathing stops for this slime session */
-static void sl_swing_tick(int slime_on, uint32_t ms)
+/* randomize DRUMS (amt 0..1) lets it wander round the knob's, up to +-6%, over ~62 s (it used to breathe 13..31% with the
+ * slime on: the site's MODS swing) */
+static void sl_swing_tick(float amt, uint32_t ms)
 {
-    double s = sl_swing;
-    if (slime_on && !sl_swing_hand) s = 0.22 + 0.09 * sin((double)(ms % 62500u) * 0.001 * 0.016 * 6.283185307);
-    sl_swing_want = s;
+    double s = sl_swing + (double)amt * 0.06 * sin((double)(ms % 62500u) * 0.001 * 0.016 * 6.283185307);
+    sl_swing_want = s < 0.0 ? 0.0 : s > 0.5 ? 0.5 : s;
 }
 /* once a conductor pass (or a host block): on = the slime on and playing, fill the goo's coverage, dt the ms since */
 static void sl_slime_morph(int on, double fill, uint32_t dt)
@@ -1088,6 +1153,144 @@ static void sl_env_put(uint32_t part)
     if (sl_env_is_fm(part)) { sl_fm_env_gen[part % 3u] = 0xFF; trk[part % 3u].p[P_GLIDE] = sl_env_v[part % 3u][4]; return; }   /* (the main loop puts it on) */
     for (i = 0; i < 5u; i++) trk[part % 3u].p[P[i]] = sl_env_v[part % 3u][i];
 }
+/* THE ARP ON THE MELODY (Flah 2026-12-01: "change ARP mode to no longer affect the chords, but to affect the melody
+ * itself ... press and hold notes u want to arp, and then hit the far-right F# note on the keybed to allow u to do a
+ * HOLD ... if u havent input notes after 4 bars ... allow the ARP to keep rolling but to intelligently select notes that
+ * work harmonically in tune with the current chord and bassline ... adding a 2nd or 9th of the chord ... to help lead
+ * into the next chord"). ARP on: the keys you hold are arpeggiated on the melody's sound (pattern, rate, octaves, gate as
+ * the page sets); the top F# toggles HOLD (the notes keep going after you let go; a new chord, pressed after letting go,
+ * replaces them; its own note never plays). No key for 4 bars and nothing held: the arp plays on by itself from the
+ * band's chord: chord tones on the beats, now and then the chord's 9th (a whole step over its root, where the scale has
+ * it) or a passing note on the steps between, and the last note before the chord changes a step or less from one of the
+ * next chord's notes. The band's chords play as written. */
+#define SL_ARP_HOLDKEY 25u
+#ifdef SL_DEVICE
+static volatile int8_t sl_octave;           /* (declared again below with the device's panel state: a C tentative definition) */
+#define SL_ARP_OCT sl_octave                        /* (the keyboard's octave; the host bench: 0) */
+#else
+#define SL_ARP_OCT 0
+#endif                          /* the top F# (key 25: F3 + 25 = F#5) */
+static uint8_t sl_arp_latch;                        /* HOLD on */
+static uint32_t sl_arp_latched, sl_arp_held, sl_arp_was_held;   /* key masks: latched, held now, held at the last look */
+static uint32_t sl_arp_hand_bar = 0xFFFFFFFFu;      /* the bar the hand last held a note for the arp */
+static double sl_arp_last = -1.0e9;                 /* the arp's last note (cents), for the leading note */
+static void sl_arp_hold_key(void)                  /* the top F#: HOLD on (what is held now is kept) or off */
+{
+    sl_arp_latch = (uint8_t)!sl_arp_latch;
+    sl_arp_latched = sl_arp_latch ? (sl_arp_held & ~(1u << SL_ARP_HOLDKEY)) : 0u;
+}
+static uint32_t sl_arp_keys_now(void)               /* the keys the arp plays now (HOLD's or held) */
+{
+    return sl_arp_latch ? sl_arp_latched : sl_arp_held;
+}
+static void sl_arp_keys_tick(uint32_t held)         /* the conductor: the keys held now (the HOLD key never counts) */
+{
+    held &= ~(1u << SL_ARP_HOLDKEY);
+    if (held) {
+        sl_arp_hand_bar = sl_stat.bars;
+        if (sl_arp_latch) sl_arp_latched = sl_arp_was_held ? (sl_arp_latched | held) : held;   /* a new chord replaces the old */
+    }
+    sl_arp_held = held; sl_arp_was_held = held;
+}
+static uint32_t sl_scale_mask(void)                 /* the scale's pitch classes over the key (rounded to the semitone) */
+{
+    const sh_scale *sc = sl_tank.s.scale;
+    uint32_t m = 0; int i;
+    for (i = 0; sc && i < sc->n; i++) { int r = (int)(sc->cents[i] / 100.0f + (sc->cents[i] < 0 ? -0.5f : 0.5f)); m |= 1u << (uint32_t)(((r % 12) + 12) % 12); }
+    return m ? m : 0xFFFu;
+}
+static uint32_t sl_chord_mask(int next, int *root)  /* the band's chord (this one, or the next) as pitch classes over the key */
+{
+    const sh_scale *sc = sl_tank.s.scale;
+    uint32_t m = 0; int k, r;
+    int ci = next ? sl_band.cm_next : sl_band.cm_cur;
+    if (sl_band.cm_n > 0 && ci >= 0) {
+        r = ((sl_band.cm_root[ci] % 12) + 12) % 12;
+        for (k = 0; k < 5 && SH_CQ_IV[sl_band.cm_qual[ci] % SH_NCQ][k] != 255; k++) m |= 1u << (uint32_t)((r + SH_CQ_IV[sl_band.cm_qual[ci] % SH_NCQ][k]) % 12);
+    } else {
+        int d = next ? sl_bar.next : sl_bar.chord;
+        r = (int)(sh_cents_for_degree(sc, d) / 100.0f + 0.5f);
+        r = ((r % 12) + 12) % 12;
+        for (k = 0; k < 7; k += 2) {                    /* root, third, fifth, seventh, from the scale */
+            int c = (int)(sh_cents_for_degree(sc, d + k) / 100.0f + 0.5f);
+            if (k < 6 || sl_band.npadv > 3) m |= 1u << (uint32_t)(((c % 12) + 12) % 12);
+        }
+    }
+    if (root) *root = r;
+    return m;
+}
+static int sl_arp_list(double *t, uint32_t keys)    /* the held keys as cents over the key, low to high, over the octaves */
+{
+    const sh_scale *sc = sl_tank.s.scale;
+    double v[27]; int n = 0, i, j, k = 0;
+    for (i = 0; i < 27; i++) if ((keys >> i) & 1u) v[n++] = sl_snap_cents(sc, 53 + i + 12 * SL_ARP_OCT, sl_root);
+    for (i = 1; i < n; i++) for (j = i; j > 0 && v[j] < v[j - 1]; j--) { double x = v[j]; v[j] = v[j - 1]; v[j - 1] = x; }
+    for (j = 0; j < (int)sl_arp_oct; j++) for (i = 0; i < n && k < 40; i++) t[k++] = v[i] + 1200.0 * j;
+    return k;
+}
+static int sl_arp_auto_list(double *t)              /* by itself: the chord's notes from the root up, over the octaves */
+{
+    int root, k = 0, j, pc; uint32_t m = sl_chord_mask(0, &root);
+    for (j = 0; j < (int)sl_arp_oct; j++)
+        for (pc = 0; pc < 12; pc++) { int p = (root + pc) % 12; if ((m >> p) & 1u) t[k++] = (double)(((p - root + 12) % 12) + root) * 100.0 + 1200.0 * j; }
+    return k;
+}
+static void sl_arp_step(uint32_t s, double step_ms)
+{
+    double t[40];
+    uint32_t keys = sl_arp_keys_now(), per = SL_ARP_RATE[sl_arp_rate % SL_ARP_NRATE].per_beat, q;
+    int idle = !keys && (sl_arp_hand_bar == 0xFFFFFFFFu || sl_stat.bars - sl_arp_hand_bar >= 4u);
+#ifdef SL_SAB_ARPCHORD
+    int n = sl_arp_auto_list(t);                     /* (sabotage: the old arp, the chord's notes whatever is held) */
+#else
+    int n = keys ? sl_arp_list(t, keys) : idle ? sl_arp_auto_list(t) : 0;
+#endif
+    if (n <= 0) return;
+    for (q = (s * per + 3u) / 4u; q * 4u < (s + 1u) * per; q++) {
+        double at = (double)q * 4.0 / (double)per - (double)s, slot = 4.0 / (double)per * step_ms, c;
+        uint32_t len = 2u * (uint32_t)(n > 1 ? n - 1 : 1), i = sl_arp_i++, k;
+        int vel, strong = q % per == 0u, kind = 0;   /* kind (the log): 0 a chord / held note, 1 a 9th, 2 a passing note, 3 leading */
+        switch (sl_arp_pat % SL_ARP_NPAT) {
+        case SL_ARP_UP: k = i % (uint32_t)n; break;
+        case SL_ARP_DOWN: k = (uint32_t)n - 1u - i % (uint32_t)n; break;
+        case SL_ARP_UPDOWN: k = i % len; if (k >= (uint32_t)n) k = len - k; break;
+        default: sl_arp_seed = sl_arp_seed * 1664525u + 1013904223u; k = (sl_arp_seed >> 16) % (uint32_t)n; break;
+        }
+        c = t[k];
+#ifdef SL_SAB_ARPDUMB
+        if (0) {                                     /* (sabotage: no thought behind the notes) */
+#else
+        if (idle) {   /* the thought behind each note */
+#endif
+            int root; uint32_t sm = sl_scale_mask(), cm = sl_chord_mask(0, &root);
+            int last_slot = q == 4u * per - 1u;          /* the bar's last arp note */
+            int change = sl_band.cm_n > 0 ? (sl_band.cm_left <= 1 && sl_band.cm_next != sl_band.cm_cur) : (sl_bar.next != sl_bar.chord);
+            uint32_t r8 = (sl_arp_seed >> 8) & 255u;
+            sl_arp_seed = sl_arp_seed * 1664525u + 1013904223u;
+            if (last_slot && change) {                     /* lead into the next chord: its note nearest the last one, a step away */
+                uint32_t nm = sl_chord_mask(1, 0); double best = c, bd = 1e9; int st;
+                for (st = -14; st <= 14; st++) { double cand = sl_arp_last + st * 100.0; int pc = (((int)(cand / 100.0 + (cand < 0 ? -0.5 : 0.5))) % 12 + 12) % 12;
+                    if (!((sm >> pc) & 1u)) continue;
+                    {   int d, near = 99;   /* how close it is to a next-chord note */
+                        for (d = -2; d <= 2; d++) if ((nm >> (uint32_t)(((pc + d) % 12 + 12) % 12)) & 1u) { int a = d < 0 ? -d : d; if (a < near) near = a; }
+                        if (near <= 2 && (st < 0 ? -st : st) + near * 2 < bd) { bd = (st < 0 ? -st : st) + near * 2; best = cand; } } }
+                c = best; kind = 3;
+            } else if (!strong && r8 < 90u) {              /* a weak step: the 9th, or a passing note toward the next chord note */
+                int nine = (root + 2) % 12;
+                if (r8 < 45u && ((sm >> (uint32_t)nine) & 1u)) { double base = c - (double)((((int)(c / 100.0 + 0.5)) % 12 - root + 12) % 12) * 100.0; c = base + 1400.0; kind = 1; }
+                else if (sl_arp_last > -1.0e8) {
+                    double mid = (sl_arp_last + c) * 0.5; int pc = (((int)(mid / 100.0 + 0.5)) % 12 + 12) % 12;
+                    if ((sm >> pc) & 1u && !((cm >> pc) & 1u)) { c = (double)((int)(mid / 100.0 + 0.5)) * 100.0; kind = 2; }
+                }
+            }
+        }
+        vel = strong ? 84 : 70;                            /* (the slot on a beat a little stronger) */
+        vel += (int)((sl_arp_seed >> 24) & 7u) - 3; sl_arp_seed = sl_arp_seed * 1664525u + 1013904223u;
+        SL_LOG("AR %u %u %u %d %d %.0f\n", sl_band.bar, s, q, strong, kind, c);
+        sl_play_at(SL_TRK_MEL, sl_root, c, vel, sl_at(at * step_ms), sl_ms_to_block(slot * (double)sl_arp_gate / 100.0));
+        sl_arp_last = c;
+    }
+}
 #ifndef SL_DEVICE
 static void slime_hook(uint32_t n) { (void)n; }   /* the host bench schedules and plays its own blocks (slimehost.c) */
 #endif
@@ -1104,7 +1307,7 @@ static volatile uint8_t sl_snd_req[3] = {0xFF, 0xFF, 0xFF};   /* a part's new so
 static volatile uint8_t sl_kit_req = 0xFF, sl_scale_req = 0xFF;
 static volatile int8_t sl_root_req;         /* the key moved by hand: semitones */
 static volatile int8_t sl_octave;           /* OCT- / OCT+: the keyboard's octave, -2..2 */
-static volatile uint8_t sl_walls = 6, sl_space, sl_kit, sl_scale, sl_slime = 1;
+static volatile uint8_t sl_walls = 6, sl_space, sl_kit, sl_scale;   /* (sl_slime went 2026-12-01: LFO is randomize now) */
 /* THE SHAPES, by name (Flah 2026-11-25: "change that to the actual shape names instead of walls ... tirangle square
  * octahedron etc"): the regular polygons and the SHARDS (tank.c s.shard: a polygon with every side its own length). The
  * solids (cube, octahedron ...) and the curved shapes come next; see _docs/specs/2026-11-25-fm1-play-pass */
@@ -1117,9 +1320,19 @@ static const sl_shape_t SL_SHAPE[SL_NSHAPE] = {
 };
 static volatile uint8_t sl_shape = 3u;      /* an index into SL_SHAPE (hexagon); sl_walls follows it */
 static void sl_shape_set(uint32_t i) { sl_shape = (uint8_t)(i % SL_NSHAPE); sl_walls = SL_SHAPE[sl_shape].walls; }
-#define sl_auto 0u                          /* no auto-notes on the FM-1 (Flah 2026-11-25: "you don't need auto note on fm one
-                                             * version. People can just play in their notes"): the tank's notes are the hand's */
-static volatile uint8_t sl_pinned;          /* the key held where it is (the site's key pin): the slime stays, the journey stops */
+/* AUTO NOTES (HOME knob 4; Flah 2026-12-01, taking back 11-25's "you don't need auto note": "make knob 4 turn on and off
+ * auto note drops, if u start playing disengage it for 4 bars, if no activity allow the auto slime player to take over").
+ * On, the tank's auto player (the site's melody, melody.c, in the key) drops notes; a key or a MIDI note takes over at
+ * once (its auto balls melt) and the auto player waits until 4 whole bars have gone by with no hand */
+static uint8_t sl_auto_on;
+static volatile uint32_t sl_hand_bar = 0xFFFFFFFFu;   /* the bar of the last note a hand played (none yet) */
+static volatile uint8_t sl_melt_req;                  /* the auto balls to melt (the conductor does it: the tank is its) */
+static uint32_t sl_auto_melted;                       /* (checks: auto balls melted by a hand) */
+static volatile uint32_t sl_adbg[4];                  /* (auto-emu.sh: auto balls now, the most seen, melted by a hand, live) */
+static uint32_t sl_auto_live(void);
+#define sl_auto sl_auto_live()
+static volatile uint8_t sl_pinned = 1;      /* the key held where SONG sets it (2026-12-01: the default; SONG x2 "key: moves" lets
+                                             * the key journey walk it a fifth at a time) */
 static volatile int8_t sl_spin;
 /* the TANK page: the melody's notes a bar (the site's auto adjuster aims at 8: SL_BUSY / 8 scales the aim) and how many
  * bars a shape lives before the slime bursts it into a new one (0: it stays) */
@@ -1151,7 +1364,8 @@ static void sl_start_shape(void)
     s.worm_hold = 16;                                      /* (pop: each hole lives half of it, 8 beats: 2 bars; 2026-11-20 it was 4 beats, "they
                                                             * dont stay long enough before moving": Flah; 2026-11-25 "way too often") */
     s.worm_max = 2;                                        /* two open at once, not four (2026-11-25) */
-    s.wall_hp = 48;                                        /* WALL HP: a wall breaks on its own notes, opens 2 bars (tank.c; walltest.c) */
+    s.wall_hp = (int)(48.0f * (1.0f - 0.5f * sl_ramt(SL_R_SHAPES)));   /* (randomize SHAPES: to half, walls break sooner) */
+                                         /* WALL HP: a wall breaks on its own notes, opens 2 bars (tank.c; walltest.c) */
     sl_on_reform();
     slime_start(s, sl_seed++, sl_root);
     sl_bars_shape = 0;
@@ -1173,8 +1387,22 @@ static void sl_note_in(int midi, int vel)
     if (sl_run) sl_ball_req++;                             /* (stopped, the tank stands still: a key only plays its note; a ball
                                                             * there sat frozen until PLAY) */
     if (midi >= 53 && midi < 80) sl_lit_until[midi - 53] = fm1_ms + 140u;
+    if (sl_auto_live()) sl_melt_req = 1;                   /* the hand takes over from the auto player: its notes melt away */
+    sl_hand_bar = sl_stat.bars;
 }
-static void sl_key(uint32_t k) { sl_note_in(53 + (int)k + 12 * sl_octave, 100); }
+static void sl_key(uint32_t k)
+{
+    if (sl_arp_on) {                                       /* ARP: the keys feed the arp (the conductor reads them held); the top
+                                                            * F# is HOLD */
+        if (k == 25u) sl_arp_hold_key();
+        return;
+    }
+    sl_note_in(53 + (int)k + 12 * sl_octave, 100);
+}
+#ifndef SL_SAB_NOWAIT
+#define SL_SAB_NOWAIT 0                              /* (a sabotage build, 1: no 4-bar wait; autonotes-check.sh 2 must fail) */
+#endif
+static uint32_t sl_auto_live(void) { return sl_auto_on && (SL_SAB_NOWAIT || sl_hand_bar == 0xFFFFFFFFu || sl_stat.bars - sl_hand_bar >= 4u) ? 1u : 0u; }
 
 /* MIDI IN (the jack and USB, every channel): before SLOOP's own reading of it (fx.c calls slime_hook first), so a note
  * is a hand's as the site's midiMsg makes it: in the scale, a ball into the tank, into the loop while it records, and
@@ -1356,12 +1584,19 @@ static void slime_conduct(void)
         sl_sim = sl_clock;
     }
     if (sl_kit_req != 0xFFu) { sl_kit = (uint8_t)(sl_kit_req % (uint32_t)sh_band_nkits()); slime_set_kit(sl_kit); sl_kit_req = 0xFF; }
-    if (sl_scale_req != 0xFFu) { sl_scale = sl_scale_req % SL_NSCALE; sl_scale_req = 0xFF; sl_reform_at_bar = 1; }
+    if (sl_scale_req != 0xFFu) {                           /* a new scale reaches everything at once: the tank's walls (the reform), the
+                                                            * progression (its degrees, made again from the new scale) */
+        sl_scale = sl_scale_req % SL_NSCALE; sl_scale_req = 0xFF; sl_reform_at_bar = 1;
+        sh_band_cm_derive(&sl_band, sh_scale_by_id(SL_SCALES[sl_scale]));
+    }
     if (sl_root_req) {
         int nr = sl_root + sl_root_req; sl_root_req = 0;
         sl_root = nr < 48 ? 48 : nr > 71 ? 71 : nr;
     }
     if (sl_reform_req) { sl_reform_req = 0; sl_reform_at_bar = 1; }
+    if (sl_melt_req) { sl_melt_req = 0; sl_auto_melted += (uint32_t)sh_tank_melt_autos(&sl_tank); }
+    {   uint32_t i, a = 0; for (i = 0; i < (uint32_t)sl_tank.nb; i++) a += sl_tank.balls[i].autob ? 1u : 0u;
+        sl_adbg[0] = a; if (a > sl_adbg[1]) sl_adbg[1] = a; sl_adbg[2] = sl_auto_melted; sl_adbg[3] = sl_auto_live(); }
     while (sl_ball_req) { sl_ball_req--; sh_tank_add_ball(&sl_tank); }
     if (sl_ext_top) { sl_ext_top = 0; sl_step = 0; sl_loop_at = (uint8_t)(sl_loop_bars ? sl_loop_bars - 1u : 0u); }   /* MIDI START */
     if (sl_panic_req) { sl_panic_req = 0; sl_tank.nb = 0; }   /* MIDI panic: the notes in the air go too */
@@ -1371,7 +1606,7 @@ static void slime_conduct(void)
         for (i = 0; sc && i < sc->n; i++) { float c = sc->cents[i] / 100.0f; if (c - (float)(int)(c + 0.5f) > 0.01f || c - (float)(int)(c + 0.5f) < -0.01f) m = 1; }
         sl_micro = (uint8_t)m;
     }
-    sl_band.journey = sl_slime && !sl_pinned ? sl_journey_bars((double)song.g[G_BPM]) : 0;
+    sl_band.journey = !sl_pinned ? sl_journey_bars((double)song.g[G_BPM]) : 0;
     sl_tank.s.spin = (double)sl_spin;
     sl_tank.s.auto_notes = sl_auto;
     sl_tank.s.busy = SL_BUSY[sl_dens % 5u] / 8.0;
@@ -1380,20 +1615,23 @@ static void slime_conduct(void)
         return;
     }
     sl_fm_env_poll();                                      /* (an FM sound's own envelope, as the ENV page set it) */
-    {   /* the slime muffles the sound as the goo rises (sl_slime_morph) */
+    {   /* the swing wanders round the knob's with randomize DRUMS (the muffle went with the goo, 2026-12-01) */
         static uint32_t last;
-        if (fm1_ms - last >= 20u) {                        /* (50 a second: the lag is 600 ms) */
-            sl_slime_morph(sl_slime, sh_goo_fill(&sl_tank.goo), last ? fm1_ms - last : 0u);
-            sl_swing_tick(sl_slime, fm1_ms);               /* (and the swing breathes with the slime) */
+        if (fm1_ms - last >= 20u) {
+            sl_swing_tick(sl_ramt(SL_R_DRUMS), fm1_ms);
             last = fm1_ms;
         }
     }
     bars0 = sl_stat.bars;
     slime_schedule(SL_AHEAD_BLOCKS);
     if (sl_stat.bars != bars0) { sl_bars_shape += sl_stat.bars - bars0; sl_beat_ms = fm1_ms; }
-    /* the slime's own cycle (the web: the tank fills, bursts and reforms as a new shape): after 64 bars or a full tank,
-     * at the next downbeat. Slime off: the shape stays (a shape picked by hand stays, as on the site). */
-    if (sl_slime && !sl_reform_at_bar && SL_CYCLE[sl_cycle % 4u] && (sl_bars_shape >= SL_CYCLE[sl_cycle % 4u] || sh_goo_fill(&sl_tank.goo) > 0.97)) {
+    /* the shape's life (SONG x2, "a new shape every N bars"; the web: the tank fills, bursts and reforms): at the next
+     * downbeat. Randomize SHAPES: now and then sooner (5% a bar at full). A shape picked by hand stays. */
+    {
+        static uint32_t seen;
+        int early = 0;
+        if (seen != sl_stat.bars) { seen = sl_stat.bars; early = sl_ramt(SL_R_SHAPES) > 0.0f && sl_rnd01() < 0.05f * sl_ramt(SL_R_SHAPES); }
+    if (!sl_reform_at_bar && (early || (SL_CYCLE[sl_cycle % 4u] && sl_bars_shape >= SL_CYCLE[sl_cycle % 4u]))) {
         static const uint8_t SHAPES[10] = {3, 2, 5, 11, 0, 4, 9, 1, 8, 12};   /* (SL_SHAPE: hexagon, pentagon, octagon, shard 6,
                                                             * triangle, heptagon, shard 4, square, dodecagon, shard 7) */
         if (!sl_hand_shape) {                              /* (one picked by hand stays: the slime only bursts and refills it) */
@@ -1403,6 +1641,7 @@ static void slime_conduct(void)
         }
         sl_reform_at_bar = 1;
         sl_bars_shape = 0;
+    }
     }
 }
 #endif

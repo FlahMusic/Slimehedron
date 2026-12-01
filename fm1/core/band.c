@@ -1,5 +1,6 @@
 /* Slimehedron for the FM-1: the band (GPL-3.0-or-later). See band.h. Each function names the web function it ports. */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "band.h"
 #include "band_tables.h"
@@ -159,6 +160,162 @@ void sh_band_cm_famous(sh_band *b, int which, int minor_key, int bars) {
   }
 }
 /* pcToNearestDeg: the scale degree nearest a pitch class (semitones over the key) */
+/* ---- CHORDS THAT FOLLOW THE SCALE (band.h says what) ---- */
+const char *const SH_COL_NAME[SH_NCOL] = {"triad", "7th", "9th", "sus2", "sus4", "add9", "6th", "7sus4", "dom 7"};
+/* the scale as 7 semitones over the key: its own when it is 7 notes on the semitones (returns -1), else the closest mode
+ * of major (returns it, 0..6) */
+static int seven_of(const sh_scale *sc, int st[7]) {
+  int pcs[12] = {0}, n = sc ? sc->n : 0, own = n == 7;
+  for (int i = 0; i < n; i++) {
+    double c = sc->cents[i]; int r = (int)lround(c / 100.0);
+    if (fabs(c - r * 100.0) > 15.0) own = 0;
+    pcs[((r % 12) + 12) % 12] = 1;
+  }
+  if (own) {
+    for (int i = 0; i < 7; i++) st[i] = ((int)lround(sc->cents[i] / 100.0) % 12 + 12) % 12;
+    for (int i = 1; i < 7; i++) if (st[i] <= st[i - 1]) own = 0;     /* (two notes on one semitone: not a 12-note scale) */
+    if (own) return -1;
+  }
+  int best = 0; double bs = -1e9;
+  for (int m = 0; m < 7; m++) {
+    double sc2 = 0;
+    for (int i = 0; i < 7; i++) { int pc = (MAJSTEP[(m + i) % 7] - MAJSTEP[m] + 12) % 12; sc2 += pcs[pc] ? 1.0 : -0.6; }
+    if (pcs[3] && !pcs[4] && (m == 0 || m == 3 || m == 4)) sc2 -= 2.0;   /* a minor third says minor */
+    if (pcs[4] && !pcs[3] && (m == 1 || m == 2 || m == 5 || m == 6)) sc2 -= 2.0;
+    if (sc2 > bs) { bs = sc2; best = m; }
+  }
+  for (int i = 0; i < 7; i++) st[i] = (MAJSTEP[(best + i) % 7] - MAJSTEP[best] + 12) % 12;
+  return best;
+}
+int sh_band_mode(const sh_scale *sc) {
+  int st[7], m = seven_of(sc, st);
+  if (m >= 0) return m;
+  for (int k = 0; k < 7; k++) {                       /* its own 7: which mode of major, if it is one */
+    int same = 1;
+    for (int i = 0; i < 7; i++) if (st[i] != (MAJSTEP[(k + i) % 7] - MAJSTEP[k] + 12) % 12) same = 0;
+    if (same) return k;
+  }
+  return st[2] == 3 ? 5 : 0;                          /* (harmonic minor and the like: minor or major by the third) */
+}
+int sh_band_deg_of(const sh_scale *sc, int semis) {
+  int st[7], best = 0, bd = 99; seven_of(sc, st);
+  semis = ((semis % 12) + 12) % 12;
+  for (int i = 0; i < 7; i++) { int d = abs(st[i] - semis); if (d > 6) d = 12 - d; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+int sh_band_chord_of(const sh_scale *sc, int deg, int col, int *semis) {
+  int st[7]; seven_of(sc, st);
+  deg = ((deg % 7) + 7) % 7;
+  int r = st[deg];
+#define IV_(k) ((st[(deg + (k)) % 7] - r + 12) % 12)
+  int t = IV_(2), f = IV_(4), sv = IV_(6), nn = IV_(1), fo = IV_(3), sx = IV_(5);
+#undef IV_
+  int has[12] = {0}; for (int k = 0; k < 7; k++) has[(st[k] - r + 12) % 12] = 1;
+#define IV7_(x) (has[7])
+  /* the triad the scale stacks, exactly; a degree whose third and fifth make no plain chord (bhairav's major third over a
+   * flat fifth) takes the sus that fits, else the major triad (its fifth off the scale: the one case left) */
+  int tri = t == 4 && f == 7 ? CQ_MAJ : t == 3 && f == 7 ? CQ_MIN : t == 3 && f == 6 ? CQ_DIM : t == 4 && f == 8 ? CQ_AUG :
+            fo == 5 && IV7_(4) ? CQ_SUS4 : nn == 2 && IV7_(4) ? CQ_SUS2 : CQ_MAJ;
+  int sev = tri == CQ_MAJ ? (sv == 11 ? CQ_MAJ7 : sv == 10 ? CQ_7 : tri) : tri == CQ_MIN ? (sv == 10 ? CQ_M7 : tri) : tri == CQ_DIM ? (sv == 10 ? CQ_M7B5 : sv == 9 ? CQ_DIM7 : tri) : tri;   /* (the 7th the scale has; none: the triad) */
+  int q = tri;
+  switch (col) {
+    case SH_COL_7: q = sev; break;
+    case SH_COL_9: q = nn == 2 ? (sev == CQ_MAJ7 ? CQ_MAJ9 : sev == CQ_7 ? CQ_9 : sev == CQ_M7 ? CQ_M9 : sev) : sev; break;
+    case SH_COL_SUS2: q = nn == 2 && f == 7 ? CQ_SUS2 : tri; break;
+    case SH_COL_SUS4: q = fo == 5 && f == 7 ? CQ_SUS4 : tri; break;
+    case SH_COL_ADD9: q = tri == CQ_MAJ && nn == 2 ? CQ_ADD9 : tri; break;
+    case SH_COL_6: q = sx == 9 ? (tri == CQ_MAJ ? CQ_6 : tri == CQ_MIN ? CQ_M6 : tri) : tri; break;
+    case SH_COL_7SUS4: q = fo == 5 && f == 7 && sv == 10 ? CQ_7SUS4 : sev; break;
+    case SH_COL_DOM7: q = CQ_7; break;
+    default: break;
+  }
+  if (semis) *semis = r;
+  return q;
+#undef IV7_
+}
+void sh_band_cm_derive(sh_band *b, const sh_scale *sc) {
+  for (int i = 0; i < SH_CM_MAX; i++) {
+    int r = 0;
+    b->cm_qual[i] = (uint8_t)sh_band_chord_of(sc, b->cm_deg[i], b->cm_col[i] % SH_NCOL, &r);
+    b->cm_root[i] = (int8_t)r;
+  }
+}
+/* the charts (research: Open Music Theory's four-chord and modal schemas, Berklee, Hooktheory, the 12-bar blues).
+ * suits: a bit per mode (1 ionian, 2 dorian, 4 phrygian, 8 lydian, 16 mixolydian, 32 aeolian, 64 locrian) */
+#define M_ION 1
+#define M_DOR 2
+#define M_PHR 4
+#define M_LYD 8
+#define M_MIX 16
+#define M_AEO 32
+const sh_chart SH_CHART[SH_NCHART] = {
+  {"pop I V vi IV", 4, M_ION | M_LYD | M_MIX, {0, 4, 5, 3}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"ballad vi IV I V", 4, M_ION | M_MIX, {5, 3, 0, 4}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"doo-wop I vi IV V", 4, M_ION, {0, 5, 3, 4}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"rock I IV V", 4, M_ION | M_MIX, {0, 3, 4, 3}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"jazz ii V I", 4, M_ION, {1, 4, 0, 0}, SH_COL_7, {1, 1, 1, 1}},
+  {"turnaround I vi ii V", 4, M_ION, {0, 5, 1, 4}, SH_COL_7, {1, 1, 1, 1}},
+  {"circle vi ii V I", 4, M_ION | M_AEO, {5, 1, 4, 0}, SH_COL_7, {1, 1, 1, 1}},
+  {"soul IV iii ii I", 4, M_ION | M_LYD, {3, 2, 1, 0}, SH_COL_9, {1, 1, 1, 1}},
+  {"baroque 8", 8, M_ION, {0, 4, 5, 2, 3, 0, 3, 4}, SH_COL_TRIAD, {1, 1, 1, 1, 1, 1, 1, 1}},
+  {"blues 12 bars", 7, M_ION | M_MIX | M_DOR, {0, 3, 0, 4, 3, 0, 4}, SH_COL_DOM7, {4, 2, 2, 1, 1, 1, 1}},
+  {"minor pop i VI III VII", 4, M_AEO | M_DOR, {0, 5, 2, 6}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"epic i VI VII i", 4, M_AEO, {0, 5, 6, 0}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"aeolian cadence", 4, M_AEO, {5, 6, 0, 0}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"lament i VII VI v", 4, M_AEO | M_PHR, {0, 6, 5, 4}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"aeolian shuttle", 4, M_AEO, {0, 6, 5, 6}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"minor ii v i", 4, M_AEO, {1, 4, 0, 0}, SH_COL_7, {1, 1, 1, 1}},
+  {"dorian shuttle i IV", 4, M_DOR, {0, 3, 0, 3}, SH_COL_7, {1, 1, 1, 1}},
+  {"dorian groove", 4, M_DOR, {0, 3, 4, 3}, SH_COL_7, {1, 1, 1, 1}},
+  {"phrygian i II", 4, M_PHR, {0, 1, 0, 1}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"phrygian walk", 4, M_PHR, {0, 1, 2, 1}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"lydian shuttle I II", 4, M_LYD, {0, 1, 0, 1}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"lydian dream", 4, M_LYD, {0, 1, 2, 1}, SH_COL_7, {1, 1, 1, 1}},
+  {"mixolydian VII IV I", 4, M_MIX, {6, 3, 0, 0}, SH_COL_TRIAD, {1, 1, 1, 1}},
+  {"subtonic shuttle", 4, M_MIX | M_AEO, {0, 6, 0, 6}, SH_COL_TRIAD, {1, 1, 1, 1}},
+};
+int sh_band_chart_for(const sh_scale *sc, int k) {
+  int m = sh_band_mode(sc), bit = 1 << m, order[SH_NCHART], n = 0;
+  if (m != 0)                                          /* a mode's own charts first, the most its own first (major: the list's order) */
+    for (int bits = 1; bits <= 7; bits++)
+      for (int i = 0; i < SH_NCHART; i++) if ((SH_CHART[i].suits & bit) && __builtin_popcount(SH_CHART[i].suits) == bits) order[n++] = i;
+  if (m == 0)
+    for (int i = 0; i < SH_NCHART; i++) if (SH_CHART[i].suits & bit) order[n++] = i;
+  for (int i = 0; i < SH_NCHART; i++) if (!(SH_CHART[i].suits & bit)) order[n++] = i;
+  k = ((k % SH_NCHART) + SH_NCHART) % SH_NCHART;
+  return order[k];
+}
+void sh_band_cm_chart(sh_band *b, int which, const sh_scale *sc, int bars) {
+  const sh_chart *c = &SH_CHART[((which % SH_NCHART) + SH_NCHART) % SH_NCHART];
+  int n = c->n > SH_CM_MAX ? SH_CM_MAX : c->n;
+  b->cm_n = n; b->cm_i = 0; b->cm_left = 0; b->cm_cur = b->cm_next = -1;
+  for (int i = 0; i < SH_CM_MAX; i++) {
+    int l = (i < n ? c->bars[i] : 1) * (bars < 1 ? 1 : bars);
+    b->cm_deg[i] = (int8_t)(i < n ? c->deg[i] : 0); b->cm_col[i] = c->col;
+    b->cm_bars[i] = (uint8_t)(l >= 4 ? 4 : l >= 2 ? 2 : 1);
+  }
+  sh_band_cm_derive(b, sc);
+}
+static const int8_t NEXT_DEG[7][4] = { {3, 4, 5, 1}, {4, 6, 3, -1}, {5, 3, -1, -1}, {4, 0, 1, -1}, {0, 5, -1, -1}, {3, 1, 4, -1}, {0, 2, -1, -1} };
+static const int8_t MODE_MARK[7] = {4, 3, 1, 1, 6, 6, 1};   /* the mode's own chord: V, IV, bII, II, bVII, bVII, bII */
+void sh_band_cm_grow(sh_band *b, int n, const sh_scale *sc) {
+  if (n > SH_CM_MAX) n = SH_CM_MAX;
+  if (b->cm_n <= 0) { b->cm_n = 0; b->cm_i = 0; b->cm_left = 0; }
+  int mark = MODE_MARK[sh_band_mode(sc)];
+  for (int i = b->cm_n; i < n; i++) {
+    if (i == 0) { b->cm_deg[0] = 0; b->cm_col[0] = SH_COL_TRIAD; b->cm_bars[0] = 1; continue; }
+    int prev = ((b->cm_deg[i - 1] % 7) + 7) % 7, prev2 = i >= 2 ? ((b->cm_deg[i - 2] % 7) + 7) % 7 : -1, pick = -1;
+    const int8_t *c = NEXT_DEG[prev];
+#define DIM_(d) (sh_band_chord_of(sc, (d), SH_COL_TRIAD, 0) == CQ_DIM)   /* (a diminished chord only where nothing else moves on) */
+    for (int k = 0; k < 4 && c[k] >= 0; k++) if (c[k] == mark && c[k] != prev && c[k] != prev2 && !DIM_(c[k])) pick = c[k];
+    for (int k = 0; k < 4 && c[k] >= 0 && pick < 0; k++) if (c[k] != prev && c[k] != prev2 && !DIM_(c[k])) pick = c[k];
+#undef DIM_
+    for (int k = 0; k < 4 && c[k] >= 0 && pick < 0; k++) if (c[k] != prev) pick = c[k];
+    b->cm_deg[i] = (int8_t)pick; b->cm_col[i] = b->cm_col[i - 1]; b->cm_bars[i] = b->cm_bars[i - 1] ? b->cm_bars[i - 1] : 1;
+  }
+  b->cm_n = n;
+  sh_band_cm_derive(b, sc);
+}
 static int deg_of_semis(const sh_scale *sc, int semis) {
   int want = ((semis % 12) + 12) % 12, best = 0; double bd = 1e9;
   for (int i = 0; i < sc->n; i++) { double c = sc->cents[i] / 100.0, d = fabs(c - want); if (12.0 - d < d) d = 12.0 - d; if (d < bd) { bd = d; best = i; } }

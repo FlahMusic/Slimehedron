@@ -194,6 +194,18 @@ static void wall_hit(sh_tank *t, int wi, double now) {
   e->broken = 1; e->reform = 0.0; e->open_until = now + 2.0 * 240000.0 / t->bpm;
   t->walls_broke++;
 }
+/* open wall wi now for `beats` beats, under wall_hit's own limits (a third open at most, two standing); 1 = opened (the
+ * FM-1's randomize: "walls ... disappear randomly", 2026-12-01) */
+int sh_tank_open_wall(sh_tank *t, int wi, double now, double beats) {
+  int n = t->n, live = 0, lim = (int)floor((double)n * 0.34);
+  if (wi < 0 || wi >= n || t->walls[wi].broken) return 0;
+  for (int i = 0; i < n; i++) if (!t->walls[i].broken) live++;
+  if (lim < 1) lim = 1;
+  if (n - live >= lim || live <= 2) return 0;
+  sh_wall *e = &t->walls[wi];
+  e->broken = 1; e->reform = 0.0; e->open_until = now + beats * 60000.0 / t->bpm;
+  return 1;
+}
 void sh_tank_on_bar(sh_tank *t) {
   t->wall_bars++;
   if (t->s.guard) room_bar(t);
@@ -560,6 +572,15 @@ static void melt_oldest_auto(sh_tank *t) {
     t->nb--; t->melted++;
     return;
   }
+}
+/* every auto ball melts at once (the FM-1: a hand takes over from the auto player, 2026-12-01); returns how many */
+int sh_tank_melt_autos(sh_tank *t) {
+  int n = 0;
+  for (int i = 0; i < t->nb;) {
+    if (t->balls[i].autob && !t->balls[i].warp) { for (int k = i + 1; k < t->nb; k++) t->balls[k - 1] = t->balls[k]; t->nb--; t->melted++; n++; }
+    else i++;
+  }
+  return n;
 }
 /* once a bar: each auto ball's notes a bar in THIS shape at THIS tempo, over the last 8 bars, and the room that makes
  * the web's aim of about 8 notes a bar (more in a big shape, fewer in a small one: autoAim) */

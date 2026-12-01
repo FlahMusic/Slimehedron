@@ -22,7 +22,7 @@ typedef struct { float y0, y1, x0, sl; } st_edge;                            /* 
 typedef struct { st_edge e[ST_PMAX]; int n; float ylo, yhi; uint16_t col; uint8_t k; } st_poly;
 
 typedef struct {
-  st_poly back, side[SH_MAXWALLS], hole[SH_NWORM][2]; int nside;                    /* the back pane; the walls; each hole's rim, inside */
+  st_poly back, front, side[SH_MAXWALLS], hole[SH_NWORM][2]; int nside;   /* (front: the near cap, 2026-12-01) */                    /* the back pane; the walls; each hole's rim, inside */
   st_seg under[2 * SH_MAXWALLS], over[SH_MAXWALLS]; int nunder, nover;       /* rails and back edges; the front rim on top */
   float fx[SH_MAXWALLS], fy[SH_MAXWALLS], bx[SH_MAXWALLS], by[SH_MAXWALLS];   /* each corner at the front and the back */
   float wy0[SH_MAXWALLS], wy1[SH_MAXWALLS];                                 /* each side wall's rows (a row past them skips it) */

@@ -145,5 +145,9 @@ int  sh_tank_add_ball_at(sh_tank *t, double x, double y, double z, double vx, do
 int  sh_tank_inside(const sh_tank *t, double x, double y);
 /* wall_hp: a whole wall's hits in this shape (round(wall_hp / walls), at least 2) */
 int  sh_tank_wall_hp_full(const sh_tank *t);
+/* open wall wi now for `beats` beats (a third of the walls at most, two standing); 1 = opened */
+int  sh_tank_open_wall(sh_tank *t, int wi, double now, double beats);
+/* every auto-notes ball melts away now (not one in a wormhole); returns how many */
+int  sh_tank_melt_autos(sh_tank *t);
 
 #endif

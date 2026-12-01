@@ -4,6 +4,17 @@
 #include "goo.h"
 #include "tank.h"
 
+#ifdef SH_GOO_NONE   /* the FM-1 since 2026-12-01: no goo (goo.h says why) */
+void   sh_goo_init(sh_goo *g, double area, double room) { (void)area; (void)room; g->n = g->max = g->cap = g->dens_n = 0; g->fill_beats = g->measured_fill = 0; }
+void   sh_goo_splash(sh_goo *g, double x, double y, double z, double inx, double iny, sh_rng *rng) { (void)g; (void)x; (void)y; (void)z; (void)inx; (void)iny; (void)rng; }
+double sh_goo_density(const sh_goo *g, double x, double y, double z) { (void)g; (void)x; (void)y; (void)z; return 0.0; }
+void   sh_goo_step(sh_goo *g, double now_ms, double bpm, const struct sh_wall *walls, int nw, const struct sh_ball *balls, int nb, sh_rng *rng)
+       { (void)g; (void)now_ms; (void)bpm; (void)walls; (void)nw; (void)balls; (void)nb; (void)rng; }
+double sh_goo_fill(const sh_goo *g) { (void)g; return 0.0; }
+double sh_goo_settle(const sh_goo *g) { (void)g; return 0.0; }
+int    sh_goo_pooled(const sh_goo *g) { (void)g; return 0; }
+#else
+
 #define PR        SH_GOO_PR
 #define GRAV      0.17      /* the goo's gravity, straight down the tank */
 #define GOO_IN    10.0      /* the goo keeps this far inside the glass */
@@ -401,3 +412,4 @@ void sh_goo_step(sh_goo *g, double now_ms, double bpm, const sh_wall *walls, int
   g->ticks++;
   if (g->ticks % 10 == 0) measure(g);
 }
+#endif   /* SH_GOO_NONE */

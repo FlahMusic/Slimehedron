@@ -142,6 +142,25 @@ int main(int argc, char **argv) {
           fclose(fw); } } }
     snprintf(m, sizeof m, "worn walls: on its last hit the faintest rim keeps %.0f%% of a whole wall's contrast (%.3f vs %.3f)", 100 * con[1] / (con[0] + 1e-6f), con[1], con[0]);
     ok(con[1] >= 0.5f * con[0], m); }
+  /* CAPS (2026-12-01): a prism's back face reads as a coloured wall (its middle, nothing in front, against the page:
+   * at least half a side wall's contrast; the old lilac pane was faint), and a front face is drawn */
+  { char m[200]; sh_tank_settings cs = sh_tank_defaults(); cs.walls = 6;
+    sh_tank_init(&T, cs, 7); sh_tank_start(&T, 0.0); T.nb = 0;
+    float M[9]; st_tumble(0.15f, 0.1f, M); st_view_prepare(&V, &T, M, 0.0f, bh);
+    st_draw_band(&V, 0, SH_SCREEN, WHOLE, bg, 0, SH_SCREEN - 1);
+    float br, bgc, bb2, cx = 0, cy = 0; rgb(bg, &br, &bgc, &bb2);
+    for (int i = 0; i < V.n; i++) { cx += V.bx[i]; cy += V.by[i]; } cx /= V.n; cy /= V.n;
+    float r, g, b; rgb(WHOLE[(int)cy * SH_SCREEN + (int)cx], &r, &g, &b); float cap = fabsf(r - br) + fabsf(g - bgc) + fabsf(b - bb2);
+    float wall = 0;
+    for (int i = 0; i < V.n; i++) { int j = (i + 1) % V.n; int px = (int)((V.fx[i] + V.fx[j] + V.bx[i] + V.bx[j]) / 4), py = (int)((V.fy[i] + V.fy[j] + V.by[i] + V.by[j]) / 4);
+      if (px < 0 || py < 0 || px >= SH_SCREEN || py >= SH_SCREEN) continue;
+      rgb(WHOLE[py * SH_SCREEN + px], &r, &g, &b); float d = fabsf(r - br) + fabsf(g - bgc) + fabsf(b - bb2); if (d > wall) wall = d; }
+    snprintf(m, sizeof m, "caps: the back face reads as a coloured wall (contrast %.3f, a side wall %.3f), and a front face is drawn (%d corners)", cap, wall, V.front.n);
+    ok(cap >= 0.5f * wall && V.front.n >= 3, m);
+    FILE *fw = fopen("tank5.ppm", "wb");   /* the capped hexagon, to look at */
+    if (fw) { fprintf(fw, "P6 %d %d 255\n", SH_SCREEN, SH_SCREEN);
+      for (int p = 0; p < SH_SCREEN * SH_SCREEN; p++) { uint16_t q = WHOLE[p]; unsigned char c3[3] = { (unsigned char)((q >> 11) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31) }; fwrite(c3, 1, 3, fw); }
+      fclose(fw); } }
   printf("view %zu bytes, band %zu bytes\n", sizeof V, sizeof BAND);
   printf(fails ? "FAILED: %d\n" : "the tank draws right from every turn\n", fails);
   return fails ? 1 : 0;

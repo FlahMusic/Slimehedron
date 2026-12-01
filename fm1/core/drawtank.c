@@ -113,9 +113,14 @@ void st_view_prepare(st_view *v, const sh_tank *t, const float M[9], float hue0,
     v->dr[v->nd] = (float)p->r * s * (p->pooled ? 1.0f : 0.7f); v->dpool[v->nd] = p->pooled; v->nd++;
   }
   v->goo = pastel(0.42f, 0.42f, 0.86f);    /* mint, a shade darker than the page (look question 6) */
-  v->pane = pastel(0.72f, 0.17f, 0.99f);   /* the lilac back glass */
+  /* THE CAPS (Flah 2026-12-01: the 'agon' shapes "seem like they are missing the front and back walls ... it needs
+   * illusion of colored walls like all other walls"): the back face a coloured glass like a wall's (0.42), the front face
+   * a light tint over everything but its rim (0.18), so a pentagon reads as a solid prism as the triangle does. It was a
+   * faint lilac back pane (0.25 of a near-white) and no front at all */
+  v->pane = pastel(hue0 + 0.5f, 0.5f, 0.94f);
   /* once a frame: the polygons' edges and the lines' constants (st_seg, st_poly) */
-  poly_make(&v->back, v->bx, v->by, v->n, v->pane, 0.25f);
+  poly_make(&v->back, v->bx, v->by, v->n, v->pane, 0.42f);
+  poly_make(&v->front, v->fx, v->fy, v->n, pastel(hue0 + 0.08f, 0.4f, 0.98f), 0.18f);
   v->nside = 0;
   for (int i = 0; i < v->n; i++) { int j = (i + 1) % v->n;
     float qx[4] = { v->fx[i], v->fx[j], v->bx[j], v->bx[i] }, qy[4] = { v->fy[i], v->fy[j], v->by[j], v->by[i] };
@@ -236,6 +241,7 @@ void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg
       float il = 0.55f / (R * R * 1.6f), hy = (yc - v->y[i]) + R * 0.4f, hy2 = hy * hy;
       DISC_ROW(v->x[i], v->y[i], R, yc, { float hx = ddx + R * 0.35f, l = 0.55f - (hx * hx + hy2) * il;
         row[px] = blend565(row[px], l > 0 ? blend565(v->bc[i], white, k32(l)) : v->bc[i], kz); }); }
+    poly_row(&v->front, yc, row, xlo, xhi);                                                              /* the front cap, a light tint */
     for (int i = 0; i < v->nover; i++) seg_row(&v->over[i], yc, row, xlo, xhi);                          /* the front rim on top */
   }
 }

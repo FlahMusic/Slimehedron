@@ -70,6 +70,8 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
   the same box); the button shows its toast in ~20 ms in four runs alone. Its check waits 384 ms. Not chased yet.
 - `dev-crowding` [learn/landscape] "the worm has room of his own (4px to his nearest neighbour)" once (2026-11-30, fm1-emu
   running beside it), green on the rerun; that pass changed nothing learn draws on a phone. Not chased yet.
+- `dev-slimesound` [sine] "low-passed, not thinned": over 4 kHz read -3.6 / -4.8 / -11 / -18 dB some runs, -30..-37 the rest
+  (needs -10); 2026-12-01, interleaved with c0f6dc0 as a control: that failed too (-7.4 once in 4). Not chased yet.
 - `dev-bassmix` 4. [play jazz]: live mix level, bass sometimes lands just over the 5 dB window.
 - `dev-perfmode`, `dev-harmony`, dev-a11y "chord changed", dev-lessons HOME card: timing.
 - `dev-portal` [3d icosa] "comes out of the OTHER hole" (3 of 8 runs on 139ca19, same 11.6 / 40.9 px each time:

@@ -50,6 +50,10 @@ typedef struct {
   int hand_deg;                          /* the hand's chord, a scale degree; -1: no hand */
   int cm_n, cm_i, cm_left;               /* the progression's chords (0: none), the next one, bars left on this one */
   int8_t cm_root[SH_CM_MAX]; uint8_t cm_qual[SH_CM_MAX], cm_bars[SH_CM_MAX];   /* root: semitones over the key; SH_CQ_* */
+  int8_t cm_deg[SH_CM_MAX]; uint8_t cm_col[SH_CM_MAX];   /* (2026-12-01) what a person chose: a scale degree and a colour
+                                                          * (SH_COL_*); cm_root / cm_qual are made from them for the scale
+                                                          * in use (sh_band_cm_derive), so a key or scale change keeps the
+                                                          * progression diatonic */
   int cm_cur, cm_next;                   /* the chord sounding and the one after (indexes; -1 none) */
   /* A DRUM PATTERN a person entered (the site's step grid): a bit per 16th per lane; it replaces the rhythm's own,
    * played by the same drummer (accents and timing), without the fills and ghost notes */
@@ -68,6 +72,32 @@ typedef struct { const char *name; uint8_t n; uint8_t step[8], qual[8]; } sh_fam
 extern const sh_famous SH_FAMOUS[SH_NFAMOUS];
 /* a famous progression into the band (transposed to the key: semitones over the key), each chord `bars` long */
 void sh_band_cm_famous(sh_band *b, int which, int minor_key, int bars);
+/* CHORDS THAT FOLLOW THE SCALE (2026-12-01; research _docs/research/2026-12-01-chord-charts.md). A chord is a scale
+ * degree and a COLOUR; its notes are stacked from the scale in use: a triad, its 7th, its 9th, a sus, an added 9th or 6th
+ * where the scale has one (else the plain triad); "dom 7" is the blues' dominant 7th on any degree. A scale that is not
+ * 7 notes (pentatonic, the all-notes tunings) borrows the 7-note mode of major closest to it. */
+enum { SH_COL_TRIAD, SH_COL_7, SH_COL_9, SH_COL_SUS2, SH_COL_SUS4, SH_COL_ADD9, SH_COL_6, SH_COL_7SUS4, SH_COL_DOM7, SH_NCOL };
+extern const char *const SH_COL_NAME[SH_NCOL];
+/* the mode of major a scale is closest to: 0 ionian, 1 dorian, 2 phrygian, 3 lydian, 4 mixolydian, 5 aeolian, 6 locrian */
+int  sh_band_mode(const sh_scale *sc);
+/* the scale's degree nearest to `semis` over the key */
+int  sh_band_deg_of(const sh_scale *sc, int semis);
+/* degree + colour in this scale: returns the SH_CQ_* quality, *semis = the root over the key */
+int  sh_band_chord_of(const sh_scale *sc, int deg, int col, int *semis);
+/* cm_root / cm_qual from cm_deg / cm_col, for this scale (after any key or scale change, and after an edit) */
+void sh_band_cm_derive(sh_band *b, const sh_scale *sc);
+/* THE CHARTS: the progressions every style leans on, as degrees, no song names; `suits` the modes they belong to */
+#define SH_NCHART 24
+typedef struct { const char *name; uint8_t n, suits; uint8_t deg[8], col, bars[8]; } sh_chart;
+extern const sh_chart SH_CHART[SH_NCHART];
+/* the k-th chart for this scale: the ones that suit its mode first, in the list's order */
+int  sh_band_chart_for(const sh_scale *sc, int k);
+/* chart `which` into the band, each chord `bars` x its own length */
+void sh_band_cm_chart(sh_band *b, int which, const sh_scale *sc, int bars);
+/* continue the progression to n chords by function (tonic, predominant, dominant): each next chord one of the usual
+ * moves out of the last (I to IV V vi ii; ii to V vii; iii to vi IV; IV to V I ii; V to I vi; vi to IV ii V; vii to I
+ * iii), the mode's own chord when it is one of them, never the last chord again nor the one before it */
+void sh_band_cm_grow(sh_band *b, int n, const sh_scale *sc);
 /* the diatonic quality of a chord on root `semis` over the key in this scale (maj / min / dim, or maj off the scale) */
 int sh_band_cq_for(const sh_scale *sc, int semis);
 /* the hand's chord from recent pitch classes (the site's manualRoot): pcs[] relative to the key (0..11), the last one

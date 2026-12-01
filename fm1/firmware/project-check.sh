@@ -7,6 +7,9 @@
 #      audio buffer plays twice (a late DMA loops the last half), against a control stretch (7.0..8.4 s) with neither;
 #      0 notes late
 #   3. run 2, the same flash, powered on again: the slot is there (1 project found)
+# FW2 (a second build for run 2): the flash an older build wrote, read by a newer one (2026-12-01: SLM6 -> SLM7, the
+# projects upgraded in place, slime_ui.c sl_song_up): FW=<old .fwsc> FW2=<new .fwsc> sh fm1/firmware/project-check.sh
+# (it installs FW2's app over run 1's data, as an update does; sabotaged with SLIME_EXTRA=-DSL_SAB_NOUP=1: 0 found, red)
 # Sabotage: SLIME_EXTRA=-DSL_SAB_ERASE=1 sh build-device.sh (the save through SLOOP's st_save, which erases while
 # playing: ~50 ms of silence) must fail 2.   sh fm1/firmware/project-check.sh   (after build-device.sh)
 set -eu
@@ -14,6 +17,7 @@ FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 O="${OUT:-$HOME/fm1w/out}/proj"
 ELF="$(dirname "$FW")/felucca.elf"
+FW2="${FW2:-$FW}"; ELF2="$(dirname "$FW2")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 rm -rf "$O"; mkdir -p "$O"
 K="5000:PLAY,5090:PLAY^"
@@ -22,11 +26,17 @@ K="$K,${PK_KEYS:-8600:REC,8690:REC^,9000:e3:1,9600:REC,10900:REC^,11400:SCL,1149
 cd "$EMU"
 FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/run1.ram" FM1_BENCH_KEYS="$K" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \
   --flash "$O/flash.bin" --midi none --shot 16000 --lcd-only --record "$O/rec" > "$O/run1.log" 2>&1 || { tail -20 "$O/run1.log"; exit 1; }
-FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/run2.ram" FM1_BENCH_KEYS="" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \
+if [ "$FW2" != "$FW" ]; then   # an install of FW2 over the flash run 1 left: the flash file holds the app too, so FW2's app
+  # on a blank chip, with the user's data from run 1's flash (SLOOP's projects 0x97000..0x9EFFF: our projects and session)
+  FM1_STRICT=1 FM1_NO_PLAY=1 FM1_BENCH_KEYS="" ./target/release/fm1-live --fwsc "$FW2" --flash-chip uc25hq80     --flash "$O/flash2.bin" --midi none --shot 300 --lcd-only > "$O/install.log" 2>&1 || { tail -20 "$O/install.log"; exit 1; }
+  python3 -c "import sys; a=bytearray(open(sys.argv[1],'rb').read()); b=open(sys.argv[2],'rb').read(); a[0x97000:0x9F000]=b[0x97000:0x9F000]; open(sys.argv[1],'wb').write(a)" "$O/flash2.bin" "$O/flash.bin"
+  mv "$O/flash2.bin" "$O/flash.bin"
+fi
+FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/run2.ram" FM1_BENCH_KEYS="" ./target/release/fm1-live --fwsc "$FW2" --flash-chip uc25hq80 \
   --flash "$O/flash.bin" --midi none --shot 7000 --lcd-only > "$O/run2.log" 2>&1 || { tail -20 "$O/run2.log"; exit 1; }
 D1=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/run1.ram" sl_pjdbg 7)
 G1=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/run1.ram" sl_dbg 4)
-D2=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/run2.ram" sl_pjdbg 7)
+D2=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF2" "$O/run2.ram" sl_pjdbg 7)
 python3 - "$O" "$D1" "$D2" "$G1" <<'PY'
 import re, sys
 import numpy as np

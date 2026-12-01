@@ -1727,6 +1727,51 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     emulator's strict cycles are a model); how 21-22 px steps feel to click; studio in the 3D view on Flah's GPU (the
     suites draw 2D).
 
+  - FM-1 ROUND 3, 2026-12-01 (Flah's list: SEQ's decay -> rhythm; HOME knob 4 auto notes, off while you play, back after
+    4 bars; chords AUTO, chords that follow SEL's key and scale, continuations, real charts not song names, the key on
+    the chords page; the scale lit on the keys; LFO -> randomize (shapes, hands, drums, chords, the kick and main snare
+    never touched); no goo on the FM-1; prisms with coloured caps, real solids; Mobius / Klein / Penrose "mathematically
+    impossible and crazy"; ARP on the melody with HOLD on the top F#, and by itself after 4 bars with thought). Grilled:
+    caps then solids; the key stays unless "key journey: moves"; the charts on the site too; all three impossible
+    spaces, done properly. Spec _docs/specs/2026-12-01-fm1-round3/spec.md (tickets 01-12); research
+    _docs/research/2026-12-01-chord-charts.md (Open Music Theory's schemas, Berklee, Hooktheory, blues).
+    Built (tickets 01-06, FM-1 side), each with its check, sabotaged:
+      01 SH_GOO_NONE (goo.h/goo.c: every goo call a no-op, the struct a few bytes; the plugin and the host core checks keep
+         the real goo); the burst shatters the walls into shards (so the minis' party still has 8+ bits). stress.sh: the goo
+         build 13.4 fps worst window, after 26..48 across builds (strict mode's timing moves with the code's layout:
+         not chased); its guard 20.
+      02 RANDOMIZE (slime.c sl_rnd, PG_RAND): rand-check.sh (5 rhythms: nothing at 0; every kick and main snare (vel 60+)
+         and the crash untouched (Flah, mid-pass: "make sure ... it isnt removing key components like bass drum and main
+         snare placement"); weak hits +-18 velocity, -3..+9 ms, off-16ths dropped <= a fifth (12% at full), kin swaps,
+         ghost snares; hands +-12 ms / +-20 velocity; chords only octave flips and whole-step 9ths; walls opened).
+         Sabotaged: SL_SAB_BACKBONE, SL_SAB_LEAK, SL_SAB_HANDMS=30. The swing wanders +-6% with DRUMS; the muffle went;
+         the reform cycle no longer needs the slime switch; core sh_tank_open_wall.
+      SLM7 sessions (rand, rnd[4], auto_on, cm_deg, cm_col + spare): SLM6 sessions and projects upgraded at load
+         (sl_song_up; projects grow in place). project-check.sh FW / FW2 installs FW2's app over FW's data (the flash file
+         holds the app: run 2 had silently booted the old app); sabotaged SL_SAB_NOUP: 0 found.
+      03 (FM-1) band.c: a chord = degree + colour (SH_COL_*), derived per scale (sh_band_chord_of: exact triads, the 7th
+         the scale has, sus where no plain triad, the closest mode of major for non-7-note scales); 24 charts (SH_CHART,
+         `suits` per mode, the mode's own first); sh_band_cm_grow (the function table, the mode's marker chord, no
+         repeats, no diminished unless nothing else). A scale change re-derives (slime.c). CHORDS: root = a step, type =
+         colour, view 2: how many (0 AUTO), chart, shift a step, colour for all; the key on the top line. charttest
+         (make charts; 3 sabotages). 6 exotic scales (bhairav...) have a degree with no fifth: a major triad there.
+      04 HOME knob 4 auto notes (sl_auto_live: off for 4 bars after a hand note, its balls melt: core sh_tank_melt_autos);
+         the scale's keys lit on HOME. autonotes-check.sh (sabotage SL_SAB_NOWAIT); the LED check not sabotaged yet.
+      05 SONG: tempo key scale journey; SONG x2: chord pace, shape life (2 knobs free: band humanize was refused before);
+         DRUMS x2: kit tune rhythm swing.
+      06 ARP on the melody (held keys via fm1_in.notes; key 25 HOLD; idle after 4 bars: chord tones on beats, 9th or
+         passing on ~30% of weak steps, leading notes); arp-check.sh (sabotages SL_SAB_ARPCHORD, SL_SAB_ARPDUMB).
+      07 CAPS (drawtank.c): the back face coloured glass (pastel hue0 + 0.5, 0.42, as the walls), a front tint (0.18) drawn
+         over the balls under the rim; drawtanktest "caps" (the back's middle at least half a side wall's contrast:
+         0.386 vs 0.513; the old lilac pane 0.080, red); tank5.ppm.
+      session.py, midi-check (scale knob now knob 3) updated. HOW-TO, VERSIONS rewritten for all of it. Final build
+      8d148a83: check-host, rand, arp, charts, harm, draw, walls, stuck, auto, levels 11/11, boot, autonotes, session (0
+      late, 40.9 fps worst), stress (PASS), project-check, the SLM6 upgrade, midi 16/16.
+    OPEN: 03's site half (the site's FAMOUS -> the same charts), 08 solids, 09 Mobius / Klein / Penrose,
+    10 the goo redone (Flah, later: "one big singular unit that slowly just grows"; research first; site, FM-1 only if
+    free), 11 randomize in studio's advanced settings, 12 the studio menu against leading music software.
+    NOT CHECKED BY A MACHINE: how randomize, the arp's choices and the charts sound; the 240 px screens on the device.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

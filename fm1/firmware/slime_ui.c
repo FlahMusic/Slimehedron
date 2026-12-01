@@ -53,7 +53,7 @@ static uint16_t sl_blend(uint16_t a, uint16_t b, float t)   /* a toward b by t *
 /* THE BURST (the site: a full tank bursts and reforms as a new shape). At a reform the old slime and balls fly out
  * from the middle and fade over 0.6 s while the new shape starts playing. Drawn over the bands, screen space. */
 #define SL_BURST_MS 600u
-#define SL_BURST_N (SH_GOO_MAXD + SH_BALLCAP)
+#define SL_BURST_N (SH_GOO_MAXD + SH_BALLCAP + 2 * SH_MAXWALLS)   /* drops, balls, two shards a wall */
 static struct { int16_t x, y, vx, vy; uint8_t r; uint16_t c; } sl_bp[SL_BURST_N];
 static int sl_bn;
 static uint32_t sl_burst_t0;
@@ -71,6 +71,22 @@ static void sl_on_reform(void)              /* (slime.c's sl_start_shape calls i
         sl_bp[sl_bn].r = (uint8_t)(r < 1.0f ? 1 : r > 12.0f ? 12 : r);
         sl_bp[sl_bn].c = ball ? v->bc[k] : v->goo;
         sl_bn++;
+    }
+    /* the old shape shatters too: a shard off each wall's front rim, in its colour, two where it is long (2026-12-01: with
+     * the goo gone from the FM-1 the burst was a dozen balls at most, and the minis' party needs 8 bits flying) */
+    for (i = 0; i < v->n && sl_bn < SL_BURST_N; i++) {
+        int j = (i + 1) % v->n, s, ns;
+        float ex = v->fx[j] - v->fx[i], ey = v->fy[j] - v->fy[i];
+        if (v->open[i]) continue;
+        ns = ex * ex + ey * ey > 900.0f ? 2 : 1;
+        for (s = 0; s < ns && sl_bn < SL_BURST_N; s++) {
+            float f = ns == 1 ? 0.5f : (s ? 0.7f : 0.3f), x = v->fx[i] + ex * f, y = v->fy[i] + ey * f;
+            float dx = x - 120.0f, dy = y - 120.0f, d = sqrtf(dx * dx + dy * dy) + 1.0f, sp = 170.0f + (float)(((i * 2 + s) * 53) % 110);
+            sl_bp[sl_bn].x = (int16_t)x; sl_bp[sl_bn].y = (int16_t)y;
+            sl_bp[sl_bn].vx = (int16_t)(dx / d * sp); sl_bp[sl_bn].vy = (int16_t)(dy / d * sp - 60.0f);
+            sl_bp[sl_bn].r = (uint8_t)(3 + (i + s) % 3); sl_bp[sl_bn].c = v->wc[i];
+            sl_bn++;
+        }
     }
     sl_burst_t0 = fm1_ms;
 }
@@ -395,17 +411,17 @@ static void sl_say_num(const char *a, int32_t v, const char *unit)
 /* PAGES, as a DAW or an MPC has them: one button, one job, and the same button again steps through the page's views
  * (HOME: back to the tank). The three knobs on the left are the three sounds on every page (Flah 2026-11-20: "make all
  * the 3 knobs on the left next to master just control presets for the 3 parts"), so a page has the four knobs only. */
-enum { PG_HOME, PG_SONG, PG_MIX, PG_FX, PG_SOUND, PG_CHORDS, PG_DRUMS, PG_MIDI, PG_ARP, PG_PROJ, PG_N };
+enum { PG_HOME, PG_SONG, PG_MIX, PG_FX, PG_SOUND, PG_CHORDS, PG_DRUMS, PG_MIDI, PG_ARP, PG_PROJ, PG_RAND, PG_N };
 static uint8_t sl_page, sl_pview;
-static const uint8_t SL_NVIEW[PG_N] = {1, 2, 4, 5, 3, 2, 2, 2, 1, 1};
+static const uint8_t SL_NVIEW[PG_N] = {1, 2, 4, 5, 3, 2, 2, 2, 1, 1, 1};
 static const char *const SL_VIEW_NAME[PG_N][5] = {
     {"tank"}, {"song", "song: harmony"}, {"mixer: levels", "mixer: pan", "mixer: delay sends", "mixer: reverb sends"},
     {"fx: melody", "fx: bass", "fx: chords", "fx: drums", "fx: delay, reverb"},
     {"sound: melody", "sound: bass", "sound: chords"}, {"chords", "chords: all"},   /* ("length, glide" went: Flah 2026-11-25 "makes zero sense") */
-    {"drums: pattern", "drums: kit"}, {"midi: channels", "midi: in, clock"}, {"arp"}, {"projects"}};
+    {"drums: pattern", "drums: kit"}, {"midi: channels", "midi: in, clock"}, {"arp"}, {"projects"}, {"randomize"}};
 static uint8_t sl_fx_part;                  /* FX: the part sl_fx_turn works on (the FX view; the mixer's pan and sends) */
 static uint8_t sl_snd_part;                 /* SOUND: 1..3 the part sl_env_turn works on */
-static uint8_t sl_cm_sel, sl_lane, sl_famous;
+static uint8_t sl_cm_sel, sl_lane, sl_chart;   /* (sl_chart: CHORDS 2's chart, as listed for the scale) */
 static uint8_t sl_dfill[SH_PLANES];          /* DRUMS: each lane's last fill */
 static uint32_t sl_len(const char *s) { uint32_t n = 0; while (s[n]) n++; return n; }
 static const char *const SL_DTIME[9] = {"1/4", "1/8", "1/16", "1/32", "1/8 t", "1/16 t", "1/8 .", "1/16 .", "1/4 ."};
@@ -482,14 +498,14 @@ static void sl_panel_build(sl_panel *m)
     }
     if (sl_page == PG_SONG && v == 0u) {
         sl_col(&m->c[0], "tempo", sl_num(n, song.g[G_BPM]), (song.g[G_BPM] - 40) * 100 / 160, 0);
-        sl_col(&m->c[1], "rhythm", sh_band_kit_name(sl_kit), -1, 0);   /* (2026-11-25: up here by the tempo; swing went to DRUMS) */
-        sl_col(&m->c[2], "key", SL_NOTE[sl_root % 12], -1, 0);
-        sl_col(&m->c[3], "scale", SL_SCALE_SHORT[sl_scale % SL_NSCALE], (int)((sl_scale % SL_NSCALE) * 100u / (SL_NSCALE - 1u)), 0);
+        sl_col(&m->c[1], "key", SL_NOTE[sl_root % 12], -1, 0);   /* (2026-12-01: the rhythm went to DRUMS, by the kit and the swing) */
+        sl_col(&m->c[2], "scale", SL_SCALE_SHORT[sl_scale % SL_NSCALE], (int)((sl_scale % SL_NSCALE) * 100u / (SL_NSCALE - 1u)), 0);
+        sl_col(&m->c[3], "journey", sl_pinned ? "stays" : "moves", -1, 0);
         sl_cat(m->ex[0], SL_SCALE_NAME[sl_scale % SL_NSCALE], m->ex[0] + sizeof m->ex[0] - 1u);   /* (the scale's whole name, across) */
     } else if (sl_page == PG_SONG) {
         b[0] = 0; sl_cat(sl_cat(b, sl_num(n, sl_band.chord_bars), b + 11), sl_band.chord_bars == 1 ? " bar" : " bars", b + 11); sl_col(&m->c[0], "chord", b, -1, 0);
-        sl_col(&m->c[1], "key", sl_pinned ? "pinned" : "moves", -1, 0);
-        b[0] = 0; if (SL_CYCLE[sl_cycle]) sl_cat(b, sl_num(n, SL_CYCLE[sl_cycle]), b + 11); else sl_cat(b, "stays", b + 11); sl_col(&m->c[2], "shape", b, -1, 0);
+        b[0] = 0; if (SL_CYCLE[sl_cycle]) sl_cat(b, sl_num(n, SL_CYCLE[sl_cycle]), b + 11); else sl_cat(b, "stays", b + 11); sl_col(&m->c[1], "shape", b, -1, 0);
+        sl_col(&m->c[2], "", "", -1, 2);
         sl_col(&m->c[3], "", "", -1, 2);
         {   /* the line across says what "shape 64" means (2026-11-30: the bare number read as a shape) */
             char *e = m->ex[0], *z = m->ex[0] + sizeof m->ex[0] - 1u;
@@ -540,14 +556,23 @@ static void sl_panel_build(sl_panel *m)
         if (v == 0u) {
             sl_col(&m->c[0], "chord", sl_num(n, (int32_t)c + 1), -1, 0);
             sl_col(&m->c[1], "root", c < (uint32_t)sl_band.cm_n ? SL_NOTE[(uint32_t)(sl_root + sl_band.cm_root[c]) % 12u] : "-", -1, 0);
-            sl_col(&m->c[2], "type", c < (uint32_t)sl_band.cm_n ? (sl_band.cm_qual[c] ? SH_CQ_NAME[sl_band.cm_qual[c] % SH_NCQ] : "major") : "-", -1, 0);
+            sl_col(&m->c[2], "type", c < (uint32_t)sl_band.cm_n ? SH_COL_NAME[sl_band.cm_col[c] % SH_NCOL] : "-", -1, 0);
             b[0] = 0; if (c < (uint32_t)sl_band.cm_n) { sl_cat(b, sl_num(n, sl_band.cm_bars[c]), b + 11); sl_cat(b + sl_len(b), sl_band.cm_bars[c] == 1 ? " bar" : " bars", b + 11); } else sl_cat(b, "-", b + 11);
             sl_col(&m->c[3], "bars", b, -1, 0);
         } else {
-            sl_col(&m->c[0], "chords", sl_band.cm_n ? sl_num(n, sl_band.cm_n) : "slime", -1, 0);
-            sl_col(&m->c[1], "famous", SH_FAMOUS[sl_famous % SH_NFAMOUS].name, -1, 0);
+            sl_col(&m->c[0], "chords", sl_band.cm_n ? sl_num(n, sl_band.cm_n) : "auto", -1, 0);
+            {   /* the chart's first word (its moves are on the line across while it is picked) */
+                char w[12]; const char *nm = SH_CHART[sh_band_chart_for(sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]), sl_chart)].name; uint32_t k = 0;
+                while (nm[k] && nm[k] != ' ' && k < 11u) { w[k] = nm[k]; k++; } w[k] = 0;
+                sl_col(&m->c[1], "chart", w, -1, 0);
+            }
             sl_col(&m->c[2], "shift", "< >", -1, 0);
-            sl_col(&m->c[3], "", "", -1, 2);
+            sl_col(&m->c[3], "colour", sl_band.cm_n ? SH_COL_NAME[sl_band.cm_col[0] % SH_NCOL] : "-", -1, 0);
+        }
+        {   /* the top line says the key the chords are in (Flah 2026-12-01: "it should just tell u what key ur in"; the slots
+             * take the line across): "chords 1/2  a dorian" */
+            char *e = m->head + sl_len(m->head), *z = m->head + 39;
+            e = sl_cat(e, "  ", z); e = sl_cat(e, SL_NOTE[sl_root % 12], z); e = sl_cat(e, " ", z); sl_cat(e, SL_SCALE_SHORT[sl_scale % SL_NSCALE], z);
         }
     } else if (sl_page == PG_DRUMS && v == 0u) {
         static const char *const FILL[6] = {"-", "16ths", "8ths", "3rds", "beats", "halves"};
@@ -561,18 +586,22 @@ static void sl_panel_build(sl_panel *m)
         int32_t t = sd_tune;
         sl_col(&m->c[0], "kit", sd_tone == 0xFFu ? "rhythm" : sh_band_kit_name(sd_tone), -1, 0);
         b[0] = 0; if (t > 0) sl_cat(b, "+", b + 11); sl_cat(b + sl_len(b), sl_num(n, t), b + 11); sl_col(&m->c[1], "tune", b, 50 + t * 50 / 12, 0);
-        b[0] = 0; sl_pct(b, sd_decay * 100 / 8, 100); sl_col(&m->c[2], "decay", b, (sd_decay - 4) * 100 / 12, 0);
+        sl_col(&m->c[2], "rhythm", sh_band_kit_name(sl_kit), -1, 0);
         b[0] = 0; sl_pct(b, (int32_t)(sl_swing * 100.0 + 0.5), 100); sl_col(&m->c[3], "swing", b, (int)(sl_swing * 200.0), 0);   /* (was "feel": the
                                                            * drummer's humanize on / off, "i literally don't even hear any difference": Flah) */
         sl_cat(m->ex[0], sd_tone == 0xFFu ? "each rhythm plays its own kit" : "every rhythm plays this kit", m->ex[0] + sizeof m->ex[0] - 1u);
     } else if (sl_page == PG_PROJ) {                       /* PROJECTS: the slot, the job, what is in it, the hold */
         sl_proj_panel(m);
-    } else if (sl_page == PG_ARP) {                        /* ARP: the band's chords one note at a time */
+    } else if (sl_page == PG_RAND) {                       /* RANDOMIZE: shapes, hands, drums, chords */
+        static const char *const RN[4] = {"shapes", "hands", "drums", "chords"};
+        for (i = 0; i < 4u; i++) { b[0] = 0; if (sl_rnd[i]) sl_pct(b, sl_rnd[i], 100); else sl_cat(b, "-", b + 11); sl_col(&m->c[i], RN[i], b, sl_rnd[i], sl_rand_on ? 0 : 2); }
+        sl_cat(m->ex[0], sl_rand_on ? "on: LFO turns it off" : "off: LFO turns it on", m->ex[0] + sizeof m->ex[0] - 1u);
+    } else if (sl_page == PG_ARP) {                        /* ARP: the keys you hold, one note at a time, on the melody's sound */
         sl_col(&m->c[0], "pattern", SL_ARP_PAT_NAME[sl_arp_pat % SL_ARP_NPAT], -1, 0);
         sl_col(&m->c[1], "rate", SL_ARP_RATE[sl_arp_rate % SL_ARP_NRATE].name, (int)(sl_arp_rate * 100u / (SL_ARP_NRATE - 1u)), 0);
         b[0] = 0; sl_cat(b, sl_num(n, sl_arp_oct), b + 11); sl_cat(b + sl_len(b), sl_arp_oct == 1 ? " oct" : " octs", b + 11); sl_col(&m->c[2], "octaves", b, (sl_arp_oct - 1) * 50, 0);
         b[0] = 0; sl_pct(b, sl_arp_gate, 100); sl_col(&m->c[3], "gate", b, sl_arp_gate, 0);
-        sl_cat(m->ex[0], sl_arp_on ? "on: chords one note at a time" : "off: ARP turns it on", m->ex[0] + sizeof m->ex[0] - 1u);
+        sl_cat(m->ex[0], !sl_arp_on ? "off: ARP turns it on" : sl_arp_latch ? "HOLD: top F# lets go" : "hold keys; top F#: HOLD", m->ex[0] + sizeof m->ex[0] - 1u);
     } else if (sl_page == PG_MIDI && v == 0u) {            /* each part's channel out (the drums' channel in plays the kit) */
         for (i = 0; i < 4u; i++) { sl_ch_txt(b, sl_mch[i] > 15u ? 0xFFu : sl_mch[i], "off"); sl_col(&m->c[i], SL_PART_NAME[i], b, -1, sl_mch[i] > 15u ? 2 : 0); }
         sl_cat(m->ex[0], "each part's channel out", m->ex[0] + sizeof m->ex[0] - 1u);
@@ -646,11 +675,13 @@ static void sl_env_turn(uint32_t knob, int32_t d)
  * which this firmware does not otherwise use. A flash erase silences the audio while it runs (felucca.c), so it is
  * written when stopped, 3 s after the last change, and read back at power-on. (SAVE's three songs went 2026-11-20: Flah
  * "idk what save does or where that saves shit to"; SAVE is the MIDI page.) */
-#define SL_SONG_MAGIC 0x534C4D36u   /* "SLM6" (2026-11-25: no loop, the shape by name: a project is this; SLM5: the sound lists, the
-                                     * arp; SLM4: 52 scales, the MIDI page, the drums' kit) */
+#define SL_SONG_MAGIC 0x534C4D37u   /* "SLM7" (2026-12-01: randomize, auto notes, the chords as degrees; SLM6 sessions and projects
+                                     * are read and upgraded, sl_song_up; SLM6 2026-11-25: no loop, the shape by name; SLM5: the
+                                     * sound lists, the arp; SLM4: 52 scales, the MIDI page, the drums' kit) */
+#define SL_SONG_MAGIC6 0x534C4D36u
 typedef struct {
     uint32_t magic, size;
-    uint8_t snd[3], kit, scale, walls, space, slime, arp_on, arp_pat, arp_rate, arp_oct, arp_gate, mute[4], solo[4], busy, cycle, pinned, chord_bars, dtime, rsize, dfdbk, rdamp, dcolor;
+    uint8_t snd[3], kit, scale, walls, space, rand_on, arp_on, arp_pat, arp_rate, arp_oct, arp_gate, mute[4], solo[4], busy, cycle, pinned, chord_bars, dtime, rsize, dfdbk, rdamp, dcolor;
     int8_t root, spin, octave, mix[4];
     uint16_t bpm, gate_ms;
     uint8_t swing100, fxp[4], env_on[3], env[3][5];
@@ -658,8 +689,11 @@ typedef struct {
     uint8_t cm_n, cm_root[SH_CM_MAX], cm_qual[SH_CM_MAX], cm_bars[SH_CM_MAX], pat_on, human;   /* CHORDS, DRUMS */
     uint16_t pat[SH_PLANES];
     uint8_t mch[4], min_ch, mclk_in, mo_en, mclk_out, dtone, ddecay; int8_t dtune;   /* the MIDI page; the drums' kit */
+    uint8_t rnd[4], auto_on, cm_deg[SH_CM_MAX], cm_col[SH_CM_MAX], v7spare[12];   /* SLM7: randomize's amounts; HOME's auto notes;
+                                                           * the chords as scale degrees + a colour; room for later */
     uint32_t sum;
 } sl_song;
+#define SL_SONG6_SIZE ((((uint32_t)__builtin_offsetof(sl_song, rnd) + 3u) & ~3u) + 4u)   /* an SLM6 record: the same up to dtune, then its sum */
 _Static_assert(sizeof(sl_song) <= ST_PAYLOAD_MAX, "a song fits one flash object");
 static sl_song sl_sbuf;
 static uint32_t sl_song_hash(const sl_song *g) { return proj_hash(g, sizeof *g - 4u); }
@@ -670,12 +704,13 @@ UI_SMALL static void sl_song_take(sl_song *g)
     g->magic = SL_SONG_MAGIC; g->size = sizeof *g;
     for (p = 0; p < 3u; p++) { g->snd[p] = sl_snd_of[p]; g->env_on[p] = sl_env_on[p]; memcpy(g->env[p], sl_env_v[p], 5); }
     g->kit = sl_kit; g->scale = sl_scale; g->walls = sl_shape; g->space = sl_space;   /* (walls: the shape's index now) */
-    g->slime = sl_slime; g->arp_on = sl_arp_on; g->arp_pat = sl_arp_pat; g->arp_rate = sl_arp_rate; g->arp_oct = sl_arp_oct; g->arp_gate = sl_arp_gate; memcpy(g->mute, sl_mute, 4); memcpy(g->solo, sl_solo, 4); g->busy = sl_dens; g->cycle = sl_cycle; g->pinned = sl_pinned;
+    g->rand_on = sl_rand_on; memcpy(g->rnd, sl_rnd, 4); g->auto_on = sl_auto_on; g->arp_on = sl_arp_on; g->arp_pat = sl_arp_pat; g->arp_rate = sl_arp_rate; g->arp_oct = sl_arp_oct; g->arp_gate = sl_arp_gate; memcpy(g->mute, sl_mute, 4); memcpy(g->solo, sl_solo, 4); g->busy = sl_dens; g->cycle = sl_cycle; g->pinned = sl_pinned;
     g->dfdbk = (uint8_t)song.g[G_DFDBK]; g->rdamp = (uint8_t)song.g[G_RDAMP]; g->dcolor = (uint8_t)song.g[G_DCOLOR];
     g->chord_bars = (uint8_t)sl_band.chord_bars; g->dtime = (uint8_t)song.g[G_DTIME]; g->rsize = (uint8_t)song.g[G_RSIZE];
     g->root = (int8_t)sl_root; g->spin = sl_spin; g->octave = sl_octave; g->bpm = (uint16_t)song.g[G_BPM]; g->gate_ms = (uint16_t)sl_gate_ms;
     g->swing100 = (uint8_t)(sl_swing * 100.0 + 0.5);
     for (p = 0; p < 4u; p++) { g->mix[p] = sl_mix[p]; g->fxp[p] = sl_fxp[p]; g->fx[p] = sl_fxs[p]; }
+    memcpy(g->cm_deg, sl_band.cm_deg, SH_CM_MAX); memcpy(g->cm_col, sl_band.cm_col, SH_CM_MAX);
     g->cm_n = (uint8_t)sl_band.cm_n; memcpy(g->cm_root, sl_band.cm_root, SH_CM_MAX); memcpy(g->cm_qual, sl_band.cm_qual, SH_CM_MAX); memcpy(g->cm_bars, sl_band.cm_bars, SH_CM_MAX);
     g->pat_on = (uint8_t)sl_band.pat_on; g->human = (uint8_t)sl_band.human; memcpy(g->pat, sl_band.pat, sizeof g->pat);
     memcpy(g->mch, sl_mch, 4); g->min_ch = sl_min_ch; g->mclk_in = sl_mclk_in; g->mo_en = sl_mo_en; g->mclk_out = sl_mclk_out;
@@ -686,6 +721,25 @@ UI_SMALL static void sl_song_take(sl_song *g)
     g->sum = sl_song_hash(g);
 }
 UI_SMALL static int sl_song_ok(const sl_song *g) { return g->magic == SL_SONG_MAGIC && g->size == sizeof *g && g->sum == sl_song_hash(g); }
+/* an SLM6 record (raw, SL_SONG6_SIZE bytes) into dst as SLM7: everything it had, the new parts at their defaults (randomize
+ * off: the old "slime" byte meant the slime switch; the key stays where it was set: 2026-12-01's default). 1 = it was one */
+UI_SMALL static int sl_song_up(sl_song *dst, const uint8_t *src)
+{
+    uint32_t old = SL_SONG6_SIZE, m, z, sum;
+    memcpy(&m, src, 4); memcpy(&z, src + 4, 4); memcpy(&sum, src + old - 4u, 4);
+    if (m != SL_SONG_MAGIC6 || z != old || sum != proj_hash(src, old - 4u)) return 0;
+    memset(dst, 0, sizeof *dst);
+    memcpy(dst, src, __builtin_offsetof(sl_song, rnd));
+    dst->magic = SL_SONG_MAGIC; dst->size = sizeof *dst; dst->rand_on = 0; dst->pinned = 1;
+    {   /* its progression as degrees + colours (it was semitones + a chord type): the nearest degree, the type's colour */
+        static const uint8_t COL_OF[SH_NCQ] = {0, 0, 1, 1, 1, 0, 0, 3, 4, 6, 6, 1, 1, 2, 2, 2, 7, 5};
+        const sh_scale *sc = sh_scale_by_id(SL_SCALES[dst->scale % SL_NSCALE]);
+        uint32_t i;
+        for (i = 0; i < SH_CM_MAX; i++) { dst->cm_deg[i] = (uint8_t)sh_band_deg_of(sc, dst->cm_root[i]); dst->cm_col[i] = COL_OF[dst->cm_qual[i] % SH_NCQ]; }
+    }
+    dst->sum = sl_song_hash(dst);
+    return 1;
+}
 UI_SMALL static void sl_song_put(const sl_song *g)   /* (requests, as a hand's: the sounds load in the audio interrupt) */
 {
     uint32_t p;
@@ -696,7 +750,8 @@ UI_SMALL static void sl_song_put(const sl_song *g)   /* (requests, as a hand's: 
     sl_kit_req = g->kit; sl_scale_req = (uint8_t)(g->scale % SL_NSCALE);
     sl_root_req = (int8_t)(clamp(g->root, 48, 71) - sl_root);
     sl_shape_set(g->walls < SL_NSHAPE ? g->walls : 3u); sl_space = g->space ? 1u : 0u; sl_reform_req = 1;
-    sl_slime = g->slime ? 1u : 0u; sl_arp_on = g->arp_on ? 1u : 0u; sl_arp_pat = (uint8_t)(g->arp_pat % SL_ARP_NPAT);
+    sl_rand_on = g->rand_on ? 1u : 0u; sl_auto_on = g->auto_on ? 1u : 0u; { uint32_t r; for (r = 0; r < 4u; r++) sl_rnd[r] = (uint8_t)(g->rnd[r] > 100u ? 100u : g->rnd[r]); }
+    sl_arp_on = g->arp_on ? 1u : 0u; sl_arp_pat = (uint8_t)(g->arp_pat % SL_ARP_NPAT);
     sl_arp_rate = (uint8_t)(g->arp_rate % SL_ARP_NRATE); sl_arp_oct = (uint8_t)clamp(g->arp_oct, 1, 3); sl_arp_gate = (uint8_t)clamp(g->arp_gate, 10, 100);
     for (p = 0; p < 4u; p++) { sl_mute[p] = g->mute[p] ? 1u : 0u; sl_solo[p] = g->solo[p] ? 1u : 0u; }
     sl_dens = (uint8_t)(g->busy % 5u); sl_cycle = (uint8_t)(g->cycle % 4u);
@@ -719,8 +774,10 @@ UI_SMALL static void sl_song_put(const sl_song *g)   /* (requests, as a hand's: 
     {   /* the progression and the pattern (checked: a song is read from flash) */
         uint32_t i;
         sl_band.cm_n = g->cm_n <= SH_CM_MAX ? g->cm_n : 0; sl_band.cm_i = 0; sl_band.cm_left = 0;
+        for (i = 0; i < SH_CM_MAX; i++) { sl_band.cm_deg[i] = (int8_t)(((g->cm_deg[i] % 7) + 7) % 7); sl_band.cm_col[i] = (uint8_t)(g->cm_col[i] % SH_NCOL); }
         for (i = 0; i < SH_CM_MAX; i++) { sl_band.cm_root[i] = (int8_t)(((g->cm_root[i] % 12) + 12) % 12); sl_band.cm_qual[i] = (uint8_t)(g->cm_qual[i] % SH_NCQ); sl_band.cm_bars[i] = g->cm_bars[i] == 2u || g->cm_bars[i] == 4u ? g->cm_bars[i] : 1u; }
         sl_band.pat_on = g->pat_on ? 1 : 0; sl_band.human = g->human ? 1 : 0; memcpy(sl_band.pat, g->pat, sizeof g->pat);
+        sh_band_cm_derive(&sl_band, sh_scale_by_id(SL_SCALES[g->scale % SL_NSCALE]));   /* (the chords from their degrees, in the session's scale) */
     }
     slime_levels();
     fm1_irq_off();
@@ -732,7 +789,11 @@ static uint32_t sl_changed_ms, sl_auto_hash;   /* the last hand on the panel; wh
 static uint8_t sl_restored;                    /* the session has been read back (after the splash): only then is one written */
 UI_SMALL static int sl_song_read(uint32_t obj)
 {
-    if (!flash_ok || st_load(obj, &sl_sbuf, sizeof sl_sbuf) != (int)sizeof sl_sbuf || !sl_song_ok(&sl_sbuf)) return 0;
+    int n;
+    if (!flash_ok) return 0;
+    n = st_load(obj, &sl_sbuf, sizeof sl_sbuf);
+    if (n == (int)SL_SONG6_SIZE) { static uint8_t raw[SL_SONG6_SIZE]; memcpy(raw, &sl_sbuf, sizeof raw); if (!sl_song_up(&sl_sbuf, raw)) return 0; }
+    else if (n != (int)sizeof sl_sbuf || !sl_song_ok(&sl_sbuf)) return 0;
     sl_song_put(&sl_sbuf);
     return 1;
 }
@@ -821,7 +882,16 @@ UI_SMALL static void sl_proj_boot(void)     /* power-on: the slots, and whether 
 {
     uint32_t i;
     memset(sl_proj, 0, sizeof sl_proj);
-    if (flash_ok && st_load(SL_OBJ_PROJECTS, sl_proj, sizeof sl_proj) != (int)sizeof sl_proj) memset(sl_proj, 0, sizeof sl_proj);
+    if (flash_ok) {
+        int n = st_load(SL_OBJ_PROJECTS, sl_proj, sizeof sl_proj);
+#ifndef SL_SAB_NOUP
+#define SL_SAB_NOUP 0                               /* (the sabotage build, 1: no upgrade; project-check's FW2 run must fail 3) */
+#endif
+        if (n == (int)(SL_NPROJ * SL_SONG6_SIZE) && !SL_SAB_NOUP) {   /* SLM6 projects: each upgraded, last first (they grow in place) */
+            static uint8_t raw[SL_SONG6_SIZE];
+            for (i = SL_NPROJ; i-- > 0u;) { memcpy(raw, (const uint8_t *)sl_proj + i * SL_SONG6_SIZE, sizeof raw); if (!sl_song_up(&sl_proj[i], raw)) memset(&sl_proj[i], 0, sizeof sl_proj[i]); }
+        } else if (n != (int)sizeof sl_proj) memset(sl_proj, 0, sizeof sl_proj);
+    }
     for (i = 0; i < SL_NPROJ; i++) if (!sl_song_ok(&sl_proj[i])) memset(&sl_proj[i], 0, sizeof sl_proj[i]); else sl_pjdbg[4]++;
     sl_proj_clean = (uint8_t)(flash_ok && sl_proj_blank(sl_proj_spare()));
     sl_proj_ready = 1;
@@ -927,9 +997,10 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
         const sh_scale *sc = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
         for (k = 0; k < 27u; k++) if ((keys >> k) & 1u) {
             int semis = ((53 + (int)k - sl_root) % 12 + 12) % 12;
-            if (sl_cm_sel >= sl_band.cm_n) { if (!sl_band.cm_n) { sl_band.cm_i = 0; sl_band.cm_left = 0; } sl_band.cm_n = sl_cm_sel + 1; }
-            sl_band.cm_root[sl_cm_sel] = (int8_t)semis; sl_band.cm_qual[sl_cm_sel] = (uint8_t)sh_band_cq_for(sc, semis);
+            if (sl_cm_sel >= sl_band.cm_n) sh_band_cm_grow(&sl_band, sl_cm_sel + 1, sc);
+            sl_band.cm_deg[sl_cm_sel] = (int8_t)sh_band_deg_of(sc, semis);   /* (the scale's degree nearest the key: always diatonic) */
             if (!sl_band.cm_bars[sl_cm_sel]) sl_band.cm_bars[sl_cm_sel] = 1;
+            sh_band_cm_derive(&sl_band, sc);
             sl_cm_sel = (uint8_t)((sl_cm_sel + 1u) % SH_CM_MAX);
         }
     }
@@ -965,8 +1036,11 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
         sl_arp_on = (uint8_t)!sl_arp_on; sl_page = PG_ARP; sl_pview = 0; slime_levels();
         sl_say("arp ", sl_arp_on ? "on" : "off");
     }
-    if (SL_PRESSED(B_LFO)) { sl_slime = (uint8_t)!sl_slime; sl_swing_hand = 0; sl_say("slime ", sl_slime ? "on" : "off"); }   /* (a new slime session: the
-                                                           * swing breathes again until the knob is turned) */
+    if (SL_PRESSED(B_LFO)) {                               /* LFO: RANDOMIZE on / off, and its page (2026-12-01: it was the slime switch, "i see
+                                                            * nothing happen at all": Flah) */
+        sl_rand_on = (uint8_t)!sl_rand_on; sl_page = PG_RAND; sl_pview = 0;
+        sl_say("randomize ", sl_rand_on ? "on" : "off");
+    }
     /* REC: the PROJECTS page (its loop went 2026-11-25: "phantom notes when u power the device on"). On the page, HOLD REC
      * to do the job: 1 s to load or save, 2 s to delete (the panel's bar fills); let go before and nothing happens */
     if (SL_PRESSED(B_REC)) {
@@ -1002,18 +1076,16 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); sl_reform_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
             if (k2) { sl_spin = (int8_t)clamp(sl_spin + accel(EN_K2, k2, 51) * 4, -100, 100); if (sl_spin) sl_say_num("spin ", sl_spin, 0); else sl_say("spin off", 0); }
             if (k3) { sl_space = (uint8_t)(k3 > 0); sl_reform_req = 1; sl_hand_shape = 1; sl_say(sl_space ? "portals on" : "portals off", 0); }
-            /* (knob 4, "notes a bar", went 2026-11-25: with no auto-notes it only set how many of your notes the tank kept;
-             * it stays the site's 8) */
+            if (k4) { sl_auto_on = (uint8_t)(k4 > 0); sl_say("auto notes ", sl_auto_on ? "on: they wait while you play" : "off"); }   /* (2026-12-01; slime.c) */
         } else if (sl_page == PG_SONG && v == 0) {         /* SONG: tempo, rhythm, key, scale */
             if (k1) { int32_t t = clamp(song.g[G_BPM] + accel(EN_K1, k1, 161), 40, 200); song.g[G_BPM] = (int16_t)t; sl_say_num("tempo ", t, 0); }
-            if (k2) { sl_kit_req = (uint8_t)sl_wrap(sl_kit_req != 0xFFu ? sl_kit_req : sl_kit, k2, sh_band_nkits()); sl_say("rhythm: ", sh_band_kit_name(sl_kit_req)); }
-            if (k3) { int32_t nr = clamp(sl_root + k3, 48, 71); sl_root_req = (int8_t)(nr - sl_root); sl_say("key: ", SL_NOTE[nr % 12]); }
-            if (k4) { sl_scale_req = (uint8_t)sl_wrap(sl_scale_req != 0xFFu ? sl_scale_req : sl_scale, k4, (int32_t)SL_NSCALE); sl_say("scale: ", SL_SCALE_NAME[sl_scale_req]); }
+            if (k2) { int32_t nr = clamp(sl_root + k2, 48, 71); sl_root_req = (int8_t)(nr - sl_root); sl_say("key: ", SL_NOTE[nr % 12]); }
+            if (k3) { sl_scale_req = (uint8_t)sl_wrap(sl_scale_req != 0xFFu ? sl_scale_req : sl_scale, k3, (int32_t)SL_NSCALE); sl_say("scale: ", SL_SCALE_NAME[sl_scale_req]); }
+            if (k4) { sl_pinned = (uint8_t)(k4 < 0); sl_say("key journey: ", sl_pinned ? "the key stays" : "moves a fifth every ~90 s"); }
         } else if (sl_page == PG_SONG) {                   /* SONG 2: the harmony's pace, the key, the shape's life */
             if (k1) { static const uint8_t CB[3] = {1, 2, 4}; int32_t at = sl_band.chord_bars >= 4 ? 2 : sl_band.chord_bars >= 2 ? 1 : 0;
                       sl_band.chord_bars = CB[clamp(at + (k1 > 0 ? 1 : -1), 0, 2)]; sl_say_num("a chord every ", sl_band.chord_bars, sl_band.chord_bars == 1 ? " bar" : " bars"); }
-            if (k2) { sl_pinned = (uint8_t)(k2 > 0); sl_say("key: ", sl_pinned ? "pinned" : "moves with the slime"); }
-            if (k3) { sl_cycle = (uint8_t)clamp(sl_cycle + k3, 0, 3); if (SL_CYCLE[sl_cycle]) sl_say_num("new shape every ", SL_CYCLE[sl_cycle], " bars"); else sl_say("the shape stays", 0); }
+            if (k2) { sl_cycle = (uint8_t)clamp(sl_cycle + k2, 0, 3); if (SL_CYCLE[sl_cycle]) sl_say_num("new shape every ", SL_CYCLE[sl_cycle], " bars"); else sl_say("the shape stays", 0); }
         } else if (sl_page == PG_MIX) {                    /* MIXER: the four parts' levels, pans, delay sends, reverb sends */
             int32_t kk[4];
             kk[0] = k1; kk[1] = k2; kk[2] = k3; kk[3] = k4;
@@ -1041,42 +1113,45 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k2) sl_env_turn(1, accel(EN_K2, k2, 128));
             if (k3) sl_env_turn(2, accel(EN_K3, k3, 128));
             if (k4) sl_env_turn(3, accel(EN_K4, k4, 128));
-        } else if (sl_page == PG_CHORDS) {                 /* CHORDS: a slot's chord; or the whole progression */
+        } else if (sl_page == PG_CHORDS) {                 /* CHORDS: a slot's chord; or the whole progression. A chord is a scale
+                                                            * degree + a colour, made from the scale SONG sets (band.c, 2026-12-01) */
             const sh_scale *sc = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
             uint32_t c, i;
             if (v == 0) {
                 if (k1) sl_cm_sel = (uint8_t)sl_wrap(sl_cm_sel, k1, sl_band.cm_n > 0 ? (sl_band.cm_n < SH_CM_MAX ? sl_band.cm_n + 1 : SH_CM_MAX) : 1);
                 c = sl_cm_sel % SH_CM_MAX;
-                if ((k2 || k3 || k4) && sl_band.cm_n <= (int)c) {   /* turning a chord that is not there yet: the progression grows */
-                    for (i = (uint32_t)sl_band.cm_n; i <= c; i++) { sl_band.cm_root[i] = 0; sl_band.cm_qual[i] = (uint8_t)sh_band_cq_for(sc, 0); sl_band.cm_bars[i] = 1; }
-                    if (!sl_band.cm_n) { sl_band.cm_i = 0; sl_band.cm_left = 0; }
-                    sl_band.cm_n = (int)c + 1;
-                }
-                if (k2) { int r = sl_wrap(sl_band.cm_root[c], k2, 12); sl_band.cm_root[c] = (int8_t)r; sl_band.cm_qual[c] = (uint8_t)sh_band_cq_for(sc, r); }
-                if (k3) sl_band.cm_qual[c] = (uint8_t)sl_wrap(sl_band.cm_qual[c], k3, SH_NCQ);
+                if ((k2 || k3 || k4) && sl_band.cm_n <= (int)c) sh_band_cm_grow(&sl_band, (int)c + 1, sc);   /* a chord not there yet: the progression grows, by function */
+                if (k2) sl_band.cm_deg[c] = (int8_t)sl_wrap(sl_band.cm_deg[c], k2, 7);                      /* the next degree of the scale */
+                if (k3) sl_band.cm_col[c] = (uint8_t)sl_wrap(sl_band.cm_col[c], k3, SH_NCOL);              /* its colour: triad, 7th, 9th, sus... */
                 if (k4) { static const uint8_t BB[3] = {1, 2, 4}; int at = sl_band.cm_bars[c] >= 4 ? 2 : sl_band.cm_bars[c] >= 2 ? 1 : 0;
                           sl_band.cm_bars[c] = BB[clamp(at + (k4 > 0 ? 1 : -1), 0, 2)]; sl_say_num("bars: ", sl_band.cm_bars[c], 0); }
+                sh_band_cm_derive(&sl_band, sc);
                 if (k1) sl_say_num("chord ", (int32_t)c + 1, 0);
                 if (k2 || k3) { char b[12]; sl_chord_name(b, c); sl_say("chord: ", b); }
             } else {
-                if (k1) {                                  /* how many chords: 0 gives the harmony back to the slime */
+                if (k1) {                                  /* how many chords: more continue the progression; 0 hands the harmony to AUTO */
                     int was = sl_band.cm_n, n = clamp(was + k1, 0, SH_CM_MAX);
-                    for (i = (uint32_t)was; i < (uint32_t)n; i++) { sl_band.cm_root[i] = 0; sl_band.cm_qual[i] = (uint8_t)sh_band_cq_for(sc, 0); sl_band.cm_bars[i] = 1; }
+                    if (n > was) sh_band_cm_grow(&sl_band, n, sc); else sl_band.cm_n = n;
                     if (!was && n) { sl_band.cm_i = 0; sl_band.cm_left = 0; }
-                    sl_band.cm_n = n;
                     if (sl_cm_sel >= n && n) sl_cm_sel = (uint8_t)(n - 1);
-                    if (n) sl_say_num("chords: ", n, 0); else sl_say("chords: the slime's", 0);
+                    if (n) sl_say_num("chords: ", n, 0); else sl_say("chords: auto", 0);
                 }
-                if (k2) {                                  /* the site's famous progressions, in this key */
-                    int minor = sc && sc->n == 7 && sc->cents[2] > 250.0f && sc->cents[2] < 350.0f;
-                    sl_famous = (uint8_t)sl_wrap(sl_famous, k2, SH_NFAMOUS);
-                    sh_band_cm_famous(&sl_band, sl_famous, minor, 1);
+                if (k2) {                                  /* the charts, the ones of this scale's mode first */
+                    sl_chart = (uint8_t)sl_wrap(sl_chart, k2, SH_NCHART);
+                    sh_band_cm_chart(&sl_band, sh_band_chart_for(sc, sl_chart), sc, 1);
                     sl_cm_sel = 0;
-                    sl_say("chords: ", SH_FAMOUS[sl_famous].name);
+                    sl_say("chords: ", SH_CHART[sh_band_chart_for(sc, sl_chart)].name);
                 }
-                if (k3 && sl_band.cm_n) {                  /* the whole progression up or down a semitone */
-                    for (i = 0; i < (uint32_t)sl_band.cm_n; i++) sl_band.cm_root[i] = (int8_t)sl_wrap(sl_band.cm_root[i], k3, 12);
-                    sl_say(k3 > 0 ? "all up a semitone" : "all down a semitone", 0);
+                if (k3 && sl_band.cm_n) {                  /* the whole progression a step up or down the scale */
+                    for (i = 0; i < (uint32_t)sl_band.cm_n; i++) sl_band.cm_deg[i] = (int8_t)sl_wrap(sl_band.cm_deg[i], k3, 7);
+                    sh_band_cm_derive(&sl_band, sc);
+                    sl_say(k3 > 0 ? "all up a step" : "all down a step", 0);
+                }
+                if (k4 && sl_band.cm_n) {                  /* every chord's colour at once */
+                    uint8_t col = (uint8_t)sl_wrap(sl_band.cm_col[0], k4, SH_NCOL);
+                    for (i = 0; i < SH_CM_MAX; i++) sl_band.cm_col[i] = col;
+                    sh_band_cm_derive(&sl_band, sc);
+                    sl_say("all: ", SH_COL_NAME[col]);
                 }
             }
         } else if (sl_page == PG_DRUMS && v == 0) {        /* DRUMS: my pattern (the keys: white the steps, black the lanes) */
@@ -1104,9 +1179,17 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k1) { int32_t t = sd_tone == 0xFFu ? -1 : (int32_t)sd_tone; t = sl_wrap(t + 1, k1, 12) - 1;
                       sd_tone = (uint8_t)(t < 0 ? 0xFF : t); sl_say("kit: ", t < 0 ? "the rhythm's own" : sh_band_kit_name(t)); }
             if (k2) { sd_tune = (int8_t)clamp(sd_tune + k2, SD_TUNE_MIN, 12); sl_say_num("tune ", sd_tune, " semitones"); }
-            if (k3) { sd_decay = (uint8_t)clamp((int32_t)sd_decay + k3, 4, 16); sl_say_num("decay ", sd_decay * 100 / 8, "%"); }
-            if (k4) { double sw = sl_swing + accel(EN_K4, k4, 21) * 0.025; sl_swing = sw < 0.0 ? 0.0 : sw > 0.5 ? 0.5 : sw; sl_swing_hand = 1;
+            if (k3) { sl_kit_req = (uint8_t)sl_wrap(sl_kit_req != 0xFFu ? sl_kit_req : sl_kit, k3, sh_band_nkits()); sl_say("rhythm: ", sh_band_kit_name(sl_kit_req)); }   /* (2026-12-01: decay
+                                                            * went, "seq doesnt need a decay setting": the rhythm by the kit and the swing) */
+            if (k4) { double sw = sl_swing + accel(EN_K4, k4, 21) * 0.025; sl_swing = sw < 0.0 ? 0.0 : sw > 0.5 ? 0.5 : sw;
                       sl_say_num("swing ", (int32_t)(sl_swing * 100.0 + 0.5), "%"); }
+        } else if (sl_page == PG_RAND) {                   /* RANDOMIZE: how much of each, 0..100 */
+            static const char *const RW[4] = {"shapes ", "hands ", "drums ", "chords "};
+            int32_t kk[4]; kk[0] = k1; kk[1] = k2; kk[2] = k3; kk[3] = k4;
+            for (p = 0; p < 4u; p++) if (kk[p]) {
+                sl_rnd[p] = (uint8_t)clamp((int32_t)sl_rnd[p] + accel((uint32_t)(EN_K1 + p), kk[p], 101), 0, 100);
+                sl_say_num(RW[p], sl_rnd[p], "%");
+            }
         } else if (sl_page == PG_PROJ) {                   /* PROJECTS: the slot, the job */
             if (k1) { sl_proj_slot = (uint8_t)clamp((int32_t)sl_proj_slot + (k1 > 0 ? 1 : -1), 0, (int32_t)SL_NPROJ - 1); sl_rec_t0 = 0; }
             if (k2) { sl_proj_do = (uint8_t)clamp((int32_t)sl_proj_do + (k2 > 0 ? 1 : -1), 0, SL_PJ_N - 1); sl_rec_t0 = 0; sl_say("hold REC to ", SL_PJ_NAME[sl_proj_do]); }
@@ -1131,6 +1214,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
         if (k1 | k2 | k3 | k4 | snd[0] | snd[1] | snd[2]) sl_changed_ms = fm1_ms;
     }
 #undef SL_PRESSED
+    sl_arp_keys_tick(sl_arp_on ? fm1_in.notes : 0u);   /* the keys held for the arp (slime.c; ARP off: none) */
     fm6_poll();                             /* FM6: a part's patch loads when its preset asks (SLOOP calls this from its own
                                              * ui_input, which this firmware does not run: without it no FM patch ever loaded) */
     slime_conduct();                        /* the music, ahead of the audio clock (slime.c) */
@@ -1568,7 +1652,22 @@ static void slime_ui(void)
             else on = l == (int)sl_lane;
             fm1_led_key(14u + k, on);
         }
-    else
+    else if (sl_page == PG_HOME) {                         /* HOME: the keys in the scale lit (learn it as you play: Flah 2026-12-01); a key
+                                                           * ringing blinks off; an all-notes tuning lights every key */
+        const sh_scale *sc = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
+        uint32_t mask = 0;
+        for (k = 0; sc && k < (uint32_t)sc->n; k++) { int r = (int)(sc->cents[k] / 100.0f + 0.5f); mask |= 1u << (uint32_t)(((r % 12) + 12) % 12); }
+        if (!sc || sc->n > 12) mask = 0xFFFu;
+        for (k = 0; k < 27u; k++) {
+            uint32_t pc = (uint32_t)((((53 + (int)k + 12 * sl_octave - sl_root) % 12) + 12) % 12);
+            int on = (int)((mask >> pc) & 1u);
+            if ((int32_t)(sl_lit_until[k] - fm1_ms) > 0) on = !on;
+            fm1_led_key(14u + k, on);
+        }
+    } else if (sl_page == PG_ARP && sl_arp_on) {           /* ARP: the notes it plays lit, and the top F# while HOLD is on */
+        uint32_t ak = sl_arp_keys_now();
+        for (k = 0; k < 27u; k++) fm1_led_key(14u + k, (int)((ak >> k) & 1u) || (k == 25u && sl_arp_latch));
+    } else
         for (k = 0; k < 27u; k++) {                        /* (MIXER: the first 4 white keys lit for each part heard, the next 4 for a solo) */
             int s = sl_page == PG_MIX ? sl_step_of_key(k) : -1, any = sl_solo[0] | sl_solo[1] | sl_solo[2] | sl_solo[3];
             if (s >= 0 && s < 4) fm1_led_key(14u + k, !sl_mute[s] && !(any && !sl_solo[s]));
@@ -1577,7 +1676,7 @@ static void slime_ui(void)
         }
     /* the buttons: each page's lit while you are on it; ARP the arp, LFO the slime; PLAY blinks until it is first pressed */
     for (k = 0; k < 14u; k++) fm1_led_key(k, (k == panel.btn[B_PLAY] && (sl_run || (!ever_played && !splash && ((fm1_ms >> 9) & 1u)))) ||
-                                             (k == panel.btn[B_ARP] && sl_arp_on) || (k == panel.btn[B_LFO] && sl_slime) ||
+                                             (k == panel.btn[B_ARP] && sl_arp_on) || (k == panel.btn[B_LFO] && sl_rand_on) ||
                                              (k == panel.btn[B_HOME] && sl_page == PG_HOME) || (k == panel.btn[B_SCL] && sl_page == PG_SONG) ||
                                              (k == panel.btn[B_GLO] && sl_page == PG_MIX) || (k == panel.btn[B_FX] && sl_page == PG_FX) ||
                                              (k == panel.btn[B_ENV] && sl_page == PG_SOUND) || (k == panel.btn[B_EDIT] && sl_page == PG_CHORDS) ||

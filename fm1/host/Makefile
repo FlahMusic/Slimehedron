@@ -136,6 +136,15 @@ walls: walltest
 harmtest: ../core/band.c ../core/band.h ../core/band_tables.h ../core/music.c harmtest.c
 	$(CC) $(CFLAGS) -o $@ ../core/band.c ../core/music.c harmtest.c -lm
 
+# the chords that follow the scale (2026-12-01): every chart diatonic in every mode, a scale change keeps the degrees,
+# a progression continued by function, no song names
+charttest: ../core/band.c ../core/band.h ../core/band_tables.h ../core/music.c charttest.c
+	$(CC) $(CFLAGS) -o $@ ../core/band.c ../core/music.c charttest.c -lm
+
+charts: charttest
+	./charttest
+.PHONY: charts
+
 harm: harmtest
 	./harmtest
 .PHONY: harm

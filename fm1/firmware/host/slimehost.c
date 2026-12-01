@@ -348,6 +348,16 @@ int main(int argc, char **argv)
             sscanf(getenv("SL_ARP"), "%d:%d:%d:%d", &a[0], &a[1], &a[2], &a[3]);
             sl_arp_on = 1; sl_arp_pat = (uint8_t)a[0]; sl_arp_rate = (uint8_t)a[1]; sl_arp_oct = (uint8_t)a[2]; sl_arp_gate = (uint8_t)a[3];
         }
+        if (getenv("SL_RAND")) {                           /* randomize on: SHAPES:HANDS:DRUMS:CHORDS, 0..100 (slime.c sl_rnd) */
+            int r[4] = {0, 0, 0, 0}, q;
+            sscanf(getenv("SL_RAND"), "%d:%d:%d:%d", &r[0], &r[1], &r[2], &r[3]);
+            for (q = 0; q < 4; q++) sl_rnd[q] = (uint8_t)(r[q] < 0 ? 0 : r[q] > 100 ? 100 : r[q]);
+            sl_rand_on = 1;
+        }
+        if (getenv("SL_ARPKEYS")) {                        /* keys held for the arp: a mask of keys (bit k = F3 + k); 0: none */
+            sl_arp_keys_tick((uint32_t)strtoul(getenv("SL_ARPKEYS"), 0, 0));
+            if (getenv("SL_ARPHOLD")) { sl_arp_hold_key(); sl_arp_keys_tick(0); }   /* HOLD, then the keys let go */
+        }
         if (getenv("SL_JOURNEY")) sl_band.journey = sl_journey_bars((double)bpm);   /* the slime on: the key journey */
         if (getenv("SL_HLOG")) sl_hlog = fopen(getenv("SL_HLOG"), "w");
         if (getenv("SL_MEL")) sl_mel_on = (uint8_t)atoi(getenv("SL_MEL"));

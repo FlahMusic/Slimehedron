@@ -42,7 +42,7 @@ round the edges that hop on each bar's 1, and the site's dancing worm in the bot
 up and wiggles to the tempo, every 12 bars he rises to dance for 8 (the 4th and 8th in double time), a new colour each
 beat. They are decoration only: they never touch the music, and they are drawn only where the screen changes anyway.
 They answer you: a key you play makes one little slime hop (low notes on the left, high on the right, so a scale run
-walks across them), and when the tank bursts they all jump twice and the worm comes up to dance.
+walks across them), and when the shape bursts into a new one they all jump twice and the worm comes up to dance.
 
 It works like a groovebox: ONE BUTTON, ONE PAGE, every setting in exactly one place.
 - The three knobs on the left are the three SOUNDS, on every page: SELECT the melody's, ALGORITHM the bass's,
@@ -52,9 +52,9 @@ It works like a groovebox: ONE BUTTON, ONE PAGE, every setting in exactly one pl
 - Every page but the tank shows its knobs' names and values on a panel under the (smaller) tank.
 
 PAGE / VIEW            BUTTON    KNOB 1        KNOB 2         KNOB 3          KNOB 4
-tank                   HOME      shape         spin           portals         -
-song                   SCL       tempo         rhythm         key             SCALE
-song: harmony          SCL x2    a chord every key moves/pinned new shape every -
+tank                   HOME      shape         spin           portals         auto notes
+song                   SCL       tempo         key            SCALE           key journey
+song: harmony          SCL x2    a chord every new shape every -               -
 mixer: levels          GLO       melody        bass           chords          drums
 mixer: pan             GLO x2    melody        bass           chords          drums
 mixer: delay sends     GLO x3    melody        bass           chords          drums
@@ -65,24 +65,30 @@ fx: drums              FX x4     filter        punch          effect          am
 fx: delay, reverb      FX x5     delay time    repeats        reverb room     brightness
 sound: melody          ENV       attack        decay          sustain         release
 sound: bass / chords   ENV x2,x3 (the same four)
-chords                 EDIT      which chord   root           type            bars
-chords: all            EDIT x2   how many      famous ones    all up / down   -
+chords                 EDIT      which chord   root (a step)  colour          bars
+chords: all            EDIT x2   how many      chart          all up / down   all one colour
 drums: pattern         SEQ       lane          fill           shift           mine / rhythm's
-drums: kit             SEQ x2    kit           tune           decay           swing
+drums: kit             SEQ x2    kit           tune           rhythm          swing
 midi: channels         SAVE      melody ch     bass ch        chords ch       drums ch
 midi: in, clock        SAVE x2   in (channel)  sync           notes (out)     clock (out)
+randomize              LFO       shapes        hands          drums           chords
 
   shape: triangle, square, pentagon, hexagon, heptagon, octagon, nonagon, decagon, dodecagon, and shards (4..8
         sides, every side its own length). A spinning shape tumbles like a thrown thing. Each wall has HP: it fades as
-        notes hit it and breaks open for 2 bars (fewer walls, tougher walls). The solids (cube, octahedron...) and
-        the curved, non-Euclidean shapes are next
+        notes hit it and breaks open for 2 bars (fewer walls, tougher walls). The front and back faces are coloured
+        glass too. The solids (cube, octahedron...) and the impossible ones (a Mobius strip, a Klein bottle, Penrose
+        stairs) are next
   sound (ENV): attack, decay, sustain, release for each part; on an FM sound (SMOOTH EP, DX BASS, SH ...) the same
         four reshape its own envelope, 50% = as it was made
-  tank: HOME comes back here from any page. A shape or portals set here stay (the slime still bursts and refills the
-        tank, it just keeps your shape; untouched, it picks a new one each time).
+  tank: HOME comes back here from any page. On HOME the keys of your scale are lit (the rest dark: learn the scale as
+        you play; a key you play blinks; any key still lands on the scale's nearest note). AUTO NOTES (knob 4): the
+        slime plays a melody in your key by itself; the moment you play, it stops (its notes melt away), and it comes
+        back after 4 bars with no key from you. A shape or portals set here stay (every "new shape every" bars the tank
+        still bursts and starts again, it just keeps your shape; untouched, it picks a new one each time). There is
+        no goo on the FM-1 (it cost the screen its smoothness with many notes going): the old shape shatters instead.
         Portals: two wormholes open at a time, bigger than the site's, each staying 2 bars on one wall, then closing and
-        popping open on another; a note that goes in comes out of another hole, on the beat grid. The slime picks portal
-        space on about 1 new shape in 6
+        popping open on another; a note that goes in comes out of another hole, on the beat grid. About 1 new
+        shape in 6 is a portal one
   song: SCALE (knob 4) runs through 52 scales: the 7 modes; harmonic and melodic minor, harmonic major, phrygian
         dominant (hijaz), double harmonic (bhairav), hungarian minor, lydian dominant, altered, dorian #4, lydian
         augmented, locrian natural 2, neapolitan minor and major, persian, enigmatic, prometheus, bebop dominant; whole
@@ -101,19 +107,30 @@ midi: in, clock        SAVE x2   in (channel)  sync           notes (out)     cl
         MONO (an 80s mono-synth pluck). Also new: DX BASS (the 80s FM bass), POLY BRASS and DREAM STAB (80s synth
         chords). The DX ones are shaped by measurement to sound like the famous DX7 E.PIANO 1 (made softer) and BASS 1,
         with our own settings: no factory data
-  slime: with the slime on (LFO), the melody and the chords get softer and darker as the goo fills the tank you see,
-        and the melody a little roomier; a burst opens them again as the goo drains. Gentle: about half the site's
-  chords: up to 8 chords that the band loops instead of its own (how many = 0 gives the harmony back to the slime).
-        A key sets the chord picked to its note and moves on: play the roots to enter a progression. Types: major,
-        min, 7, maj7, min7, dim, aug, sus2, sus4, 6, min6, min7b5, dim7, 9, maj9, min9, 7sus4, add9. Famous ones: the
-        site's 20 famous progressions (ii-V-I, autumn leaves, royal road, lofi loop...) in your key
+  randomize (LFO): LFO turns it on and off (its light) and shows its page; each knob is how much, 0 = nothing:
+        SHAPES the portals stay uneven times, walls break sooner and now and then one is gone for a bar, the shape
+        changes now and then; HANDS the bass and the chords as a person plays them (a few ms early or late, softer or
+        harder); DRUMS a drummer's touch on the hats, ride, percussion and ghost snares (ghost notes, a hat left out or
+        played on the ride, the off-beats a hair late), never the kick or the main snare; CHORDS the voicing (a note an
+        octave over, an added 9th where the scale has one). song's KEY JOURNEY (knob 4): "stays" (where you set it, the
+        default) or "moves" (a fifth at a time every ~90 s)
+  chords: up to 8 chords that the band loops instead of its own (how many = 0: AUTO, the band picks its own). The top
+        line says the key they are in. Every chord is a STEP of your scale and a COLOUR (triad, 7th, 9th, sus2, sus4,
+        add9, 6th, 7sus4, dom 7), built from the scale SONG sets: change the key or the scale and every chord changes
+        with it, always in the scale. A key sets the chord picked to the scale's step nearest it and moves on: play the
+        roots to enter a progression. More chords (how many) CONTINUE the progression the way harmony moves (home,
+        away, tension, home), never the same chord twice running. CHART: the progressions most music is built on, no
+        song names: pop I V vi IV, ballad vi IV I V, doo-wop, rock I IV V, jazz ii V I, turnaround, circle, soul, an
+        8-chord baroque line, a 12-bar blues; for minor keys minor pop, epic, the aeolian cadence and shuttle, the
+        lament, minor ii v i; and the modes' own: the dorian shuttle (i IV), phrygian i II, the lydian shuttle (I II),
+        mixolydian VII IV I. Your scale's own charts come first. COLOUR (view 2): every chord at once
   drums: the site's own drums, made on the FM-1 the way the site makes them (the kick's pitch dive and beater click,
         the snare's noise and shell, the 808 metal hats, the open hat the next hat cuts off, the ride tuned to the key,
         toms, congas, clave). PATTERN: your own 16 steps, played by the rhythm's drummer (no fills): the 16 white keys
         are the steps, a black key picks the lane; turning to "mine" with nothing in it starts from the rhythm's bar.
-        KIT: any rhythm's kit for every rhythm ("rhythm": each plays its own), tuned down 2 or up 12 semitones, its
-        decay from half to twice as long; SWING: how late every other 16th lands (0: straight, 50%: nearly a triplet).
-        With the slime on it breathes between 13% and 31% by itself until you turn it (the site's swing does the same)
+        KIT: any rhythm's kit for every rhythm ("rhythm": each plays its own), tuned down 2 or up 12 semitones;
+        RHYTHM: the drummer's style and its own pattern (pop, rock, disco, bossa, jazz ...); SWING: how late every other 16th lands (0: straight, 50%: nearly a triplet).
+        With randomize DRUMS up it wanders a little round your setting
   midi: see MIDI below
 
 THE OTHER BUTTONS
@@ -127,13 +144,18 @@ THE OTHER BUTTONS
               twice in a row it may say "saves when you stop" and finish when you press stop)
   SAVE        the MIDI page. Saving needs nothing: stopped for 3 s, everything you set saves itself to the FM-1 and
               comes back at power-on ("welcome back")
-  ARP         the band's chords as an arpeggio, on / off, and its page (pattern, rate, octaves, gate)
-  LFO         the slime on / off (it moves the key, the swing breathes, the goo muffles, it bursts)
+  ARP         the arp, on / off, and its page (pattern, rate, octaves, gate). It plays the MELODY: hold keys and they are
+              played one at a time on the melody's sound (they do not sound by themselves). The top F# key is HOLD: press
+              it and the notes keep going after you let go (a new chord replaces them; the F# again lets go). With no key
+              for 4 bars the arp plays on by itself from the band's chord: the chord's notes on the beats, its 9th or a
+              passing note between, and the last note before the chord changes leading into the next chord. The band's
+              chords play as written
+  LFO         randomize on / off, and its page
   OCT- OCT+   the keyboard's octave (both together: the middle)        MASTER  volume
   knobs: a slow turn moves one step, a fast one sweeps (SLOOP's acceleration)
 
-  notes: none ever sticks to a wall (a note rattling in a corner floats back to the middle; one sunk in a full slime
-              melts into it). The balls bend their speed a little so their bounces land on the beat grid, and the
+  notes: none ever sticks to a wall (a note rattling in a corner floats back to the middle; one that has
+              crawled to a stop melts away). The balls bend their speed a little so their bounces land on the beat grid, and the
               screen shows the tank as you HEAR it: a bounce is drawn when its note sounds
   drums: through the site's own drum bus: glue, a little body, the presence dip that keeps them under the melody
   speakers: SLOOP's limiter holds every peak at -5.2 dBFS whatever the knobs do (tested with all of them maxed)

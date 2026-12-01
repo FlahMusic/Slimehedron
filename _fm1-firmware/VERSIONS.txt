@@ -1,7 +1,25 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log -- _fm1-firmware/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-11-30  latest: walls you can still see when they are worn
+2026-12-01  latest: randomize on LFO, the arp on your melody, chords that follow the scale, auto notes back
+  sha256 8d148a83dac9990777cd4d00bd5fd6c67d2fa1d3639bfd446ce89569c89eee4f
+  - LFO is RANDOMIZE now (its own page): shapes, hands, drums, chords, each 0 (nothing) to full; a human touch, never
+    the kick or the main snare. The slime switch is gone
+  - ARP plays your MELODY: hold keys, they are arpeggiated; the top F# is HOLD. No key for 4 bars: it plays on by
+    itself from the band's chord (chord notes on the beats, 9ths and passing notes between, leading into the next
+    chord). The band's chords play as written
+  - CHORDS: every chord is a step of your scale and a colour (triad, 7th, 9th, sus...); change the key or the scale on
+    SONG and every chord follows, always in the scale. More chords continue the progression; "slime" is AUTO; the top
+    line says the key. New charts (pop, ballad, jazz ii V I, blues, the modes' own: dorian, phrygian, lydian,
+    mixolydian, minor), no song names, your scale's own first
+  - HOME knob 4: AUTO NOTES (a melody in your key by itself; it stops the moment you play, back after 4 empty bars).
+    On HOME the keys of your scale are lit
+  - SONG: tempo, key, scale, key journey (stays by default). DRUMS x2: kit, tune, RHYTHM, swing (decay went)
+  - no goo on the FM-1 (smoother with many notes); the old shape shatters into its colours when a new one comes
+  - every shape's front and back are coloured glass now (pentagon .. dodecagon looked hollow next to the triangle)
+  - your saved session and projects come over from the last build (checked: an older build's project loads)
+
+2026-11-30  walls you can still see when they are worn
   sha256 936df60bed7c91a453c4788d12f0d630145072b0858b6289fd71af6f0fdea7a6
   - a wall worn down by notes keeps 70% of its strength and most of its colour on its last hit (it went down to a
     faint hairline: with a few notes bouncing, the whole tank vanished within seconds); it still fades as it wears

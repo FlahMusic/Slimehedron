@@ -10,13 +10,22 @@
  *   -DSH_GOO_LIGHT     the device's goo (Flah 2026-11-11: "lighter but real"): hashed, float, half the drops at
  *                      2^(1/3) the size (the same volume, so it fills in the same bars and feels as thick).
  *                      Build it with -fsingle-precision-constant so its maths stays single precision.
+ *   -DSH_GOO_NONE      no goo at all (the FM-1 since 2026-12-01, Flah: "the slime particles are causing too much lag ...
+ *                      remove that function from the FM1 version only"): every call does nothing, the tank reads empty,
+ *                      the struct is a few bytes. The plugin and the host checks keep the real goo.
  * No malloc: everything lives in the struct. */
 #ifndef SH_GOO_H
 #define SH_GOO_H
 #include <stdint.h>
 #include "music.h"
 
-#ifdef SH_GOO_LIGHT
+#ifdef SH_GOO_NONE
+typedef float greal;
+#define SH_GOO_DS     1.0
+#define SH_GOO_MAXCAP 1
+#undef SH_GOO_LIGHT
+#undef SH_GOO_HASHED
+#elif defined(SH_GOO_LIGHT)
 #ifndef SH_GOO_HASHED
 #define SH_GOO_HASHED
 #endif
@@ -59,6 +68,9 @@ typedef struct {
 
 typedef struct { int nx, nz; double ox, oy, oz, cell; } sh_grid;
 
+#ifdef SH_GOO_NONE
+typedef struct { sh_drop d[1]; int n, max, cap, dens_n; double fill_beats, measured_fill; } sh_goo;   /* nothing poured */
+#else
 typedef struct {
   sh_drop d[SH_GOO_MAXD]; int n, max;
   int cap;                          /* the drop budget for this shape (the web's partCap) */
@@ -77,6 +89,7 @@ typedef struct {
   int dens_n;
   double credit;                    /* SH_GOO_DIV 16: the share of a drop each hit has earned (5 / 16 a hit) */
 } sh_goo;
+#endif
 
 /* An empty tank: area = the shape's area (px^2), room = the shortest way from the middle to a wall. */
 void   sh_goo_init(sh_goo *g, double area, double room);

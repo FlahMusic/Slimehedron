@@ -28,7 +28,7 @@ run() {   # NAME KEYS MS [USB]
     --flash-chip uc25hq80 --midi none --usb --shot "$3" --lcd-only --record "$O/$1" > "$O/$1.log" 2>&1 || { tail -20 "$O/$1.log"; exit 1; }
 }
 run one "4300:PLAY,4390:PLAY^,6000:m902464,6300:m802400,7000:n0,7100:n0^" 16000 "$O/usb.txt"
-SCL="4400:SCL,4460:SCL^,5000:e5:-1,5600:SCL,5660:SCL^,"   # (the SONG page's scale knob, one click left of major: 31-edo; back to the tank)
+SCL="4400:SCL,4460:SCL^,5000:e4:-1,5600:SCL,5660:SCL^,"   # (the SONG page's scale knob, knob 3 since 2026-12-01, one click left of major: 31-edo; back to the tank)
 # (no auto-notes since 2026-11-25: the melody is the hand's, so runs two and four play keys over the band)
 HAND2="$(python3 -c "print(','.join(f'{9400+i*600}:n{(i*3)%14},{9400+i*600+300}:n{(i*3)%14}^' for i in range(17)))")"
 HAND4="$(python3 -c "print(','.join(f'{5800+i*500}:n{(i*2)%12},{5800+i*500+250}:n{(i*2)%12}^' for i in range(6)))")"
