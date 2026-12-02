@@ -359,12 +359,41 @@ static void sl_splash_band(uint16_t *b, int y0, const sl_pose *p)
 static char sl_label[40];
 static uint32_t sl_label_until;
 static uint8_t sl_label_shown;              /* drawn last frame: its rows must be repainted once it goes */
+/* CUT TEXT (2026-12-01, Flah: "all the ones more than 1-2 words get cut off and look so unprofessional"): every line the
+ * screen had to cut, or that ran off its edge, is counted here and the last few kept; text-check.sh turns every knob on
+ * every page and reads it: anything but 0 fails */
+#ifdef SL_SAB_TEXTW
+#define SL_TEXT_W SL_SAB_TEXTW               /* (text-check.sh's sabotage) */
+#else
+#define SL_TEXT_W 232                       /* the top line's room: 240 px less 4 each side */
+#endif
+uint32_t sl_cut_n;                          /* distinct lines cut (not static: text-check.sh reads them by name) */
+char sl_cut[16][28];
+#ifdef SL_NO_CUTLOG
+#define SL_CUTCHK(c, s) ((void)0)
+#else
+#define SL_CUTCHK(c, s) do { if (c) sl_cut_note(s); } while (0)
+#endif
+static void sl_cut_note(const char *s)
+{
+    uint32_t i, k;
+    char t[28];
+    for (i = 0; s[i] && i < 27u; i++) t[i] = s[i];
+    t[i] = 0;
+    for (k = 0; k < sl_cut_n && k < 16u; k++) { for (i = 0; t[i] && t[i] == sl_cut[k][i]; i++) {} if (t[i] == sl_cut[k][i]) return; }
+    if (sl_cut_n < 16u) memcpy(sl_cut[sl_cut_n], t, sizeof t);
+    sl_cut_n++;
+}
 static void sl_say(const char *a, const char *b)
 {
     uint32_t i = 0, j = 0;
+    int over;
     while (a[j] && i < sizeof sl_label - 1u) sl_label[i++] = a[j++];
+    over = a[j] != 0;
     for (j = 0; b && b[j] && i < sizeof sl_label - 1u; j++) sl_label[i++] = b[j];
+    over |= b && b[j];
     sl_label[i] = 0;
+    SL_CUTCHK(over || text_w(&FONT_S, sl_label) > SL_TEXT_W, sl_label);
     for (j = 0; j < i; j++) if (sl_label[j] >= 'A' && sl_label[j] <= 'Z') sl_label[j] = (char)(sl_label[j] + 32);   /* plain words */
     sl_label_until = fm1_ms + 1500u;
 }
@@ -403,7 +432,7 @@ static void sl_say_num(const char *a, int32_t v, const char *unit)
  *                 then the returns: delay time, repeats, room, bright
  *   ENV   SOUND   attack  decay  sustain  release, for melody | bass | chords (an FM sound: its carriers, 50% as made)
  *   EDIT  CHORDS  root  type  bars  how many  | how many  famous  shift
- *   SEQ   DRUMS   lane  fill  shift  mine / the rhythm's | kit  tune  decay  swing
+ *   SEQ   DRUMS   kit  tune  rhythm  swing | lane  fill  shift  mine / the rhythm's
  *   SAVE  MIDI    the four parts' channels | in channel, clock in, notes out, clock out
  *   ARP   ARP     pattern  rate  octaves  gate (the button: the arp on / off)
  * The three knobs on the left: the melody's, the bass's and the chords' SOUND, on every page.
@@ -413,12 +442,14 @@ static void sl_say_num(const char *a, int32_t v, const char *unit)
  * the 3 knobs on the left next to master just control presets for the 3 parts"), so a page has the four knobs only. */
 enum { PG_HOME, PG_SONG, PG_MIX, PG_FX, PG_SOUND, PG_CHORDS, PG_DRUMS, PG_MIDI, PG_ARP, PG_PROJ, PG_RAND, PG_N };
 static uint8_t sl_page, sl_pview;
+#define SL_DV_PAT 1u                        /* DRUMS: the pattern's view (SEQ opens on the kit: Flah 2026-12-01, "the first thing that
+                                             * should come up is the one with the rhythm ... the kit") */
 static const uint8_t SL_NVIEW[PG_N] = {1, 2, 4, 5, 3, 2, 2, 2, 1, 1, 1};
 static const char *const SL_VIEW_NAME[PG_N][5] = {
     {"tank"}, {"song", "song: harmony"}, {"mixer: levels", "mixer: pan", "mixer: delay sends", "mixer: reverb sends"},
     {"fx: melody", "fx: bass", "fx: chords", "fx: drums", "fx: delay, reverb"},
     {"sound: melody", "sound: bass", "sound: chords"}, {"chords", "chords: all"},   /* ("length, glide" went: Flah 2026-11-25 "makes zero sense") */
-    {"drums: pattern", "drums: kit"}, {"midi: channels", "midi: in, clock"}, {"arp"}, {"projects"}, {"randomize"}};
+    {"drums: kit", "drums: pattern"}, {"midi: channels", "midi: in, clock"}, {"arp"}, {"projects"}, {"randomize"}};
 static uint8_t sl_fx_part;                  /* FX: the part sl_fx_turn works on (the FX view; the mixer's pan and sends) */
 static uint8_t sl_snd_part;                 /* SOUND: 1..3 the part sl_env_turn works on */
 static uint8_t sl_cm_sel, sl_lane, sl_chart;   /* (sl_chart: CHORDS 2's chart, as listed for the scale) */
@@ -552,7 +583,11 @@ static void sl_panel_build(sl_panel *m)
     } else if (sl_page == PG_CHORDS) {
         uint32_t c = sl_cm_sel % SH_CM_MAX;
         m->cm_n = (uint8_t)sl_band.cm_n; m->cm_sel = (uint8_t)c; m->cm_cur = (uint8_t)(sl_band.cm_cur < 0 ? 0xFF : sl_band.cm_cur);
-        for (i = 0; i < (uint32_t)sl_band.cm_n && i < SH_CM_MAX; i++) sl_chord_name(m->cm[i], i);
+        for (i = 0; i < (uint32_t)sl_band.cm_n && i < SH_CM_MAX; i++) {   /* (a slot holds 7 letters: "c#min7b5" is "c#m7b5" there) */
+            char *q = m->cm[i]; uint32_t a;
+            sl_chord_name(q, i);
+            if (sl_len(q) > 7u) for (a = 0; q[a]; a++) if (q[a] == 'm' && q[a + 1] == 'i' && q[a + 2] == 'n') { uint32_t z = a + 1; do { q[z] = q[z + 2]; } while (q[z++]); break; }
+        }
         if (v == 0u) {
             sl_col(&m->c[0], "chord", sl_num(n, (int32_t)c + 1), -1, 0);
             sl_col(&m->c[1], "root", c < (uint32_t)sl_band.cm_n ? SL_NOTE[(uint32_t)(sl_root + sl_band.cm_root[c]) % 12u] : "-", -1, 0);
@@ -561,9 +596,9 @@ static void sl_panel_build(sl_panel *m)
             sl_col(&m->c[3], "bars", b, -1, 0);
         } else {
             sl_col(&m->c[0], "chords", sl_band.cm_n ? sl_num(n, sl_band.cm_n) : "auto", -1, 0);
-            {   /* the chart's first word (its moves are on the line across while it is picked) */
-                char w[12]; const char *nm = SH_CHART[sh_band_chart_for(sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]), sl_chart)].name; uint32_t k = 0;
-                while (nm[k] && nm[k] != ' ' && k < 11u) { w[k] = nm[k]; k++; } w[k] = 0;
+            {   /* the chart's place in the list, "3/24" (its whole name is the top line while it is turned: a first word like
+                 * "mixolydian" or "turnaround" was cut in the column, text-check.sh 2026-12-02) */
+                char w[12]; w[0] = 0; sl_cat(sl_cat(sl_cat(w, sl_num(n, (int32_t)sl_chart + 1), w + 11), "/", w + 11), sl_num(n, SH_NCHART), w + 11);
                 sl_col(&m->c[1], "chart", w, -1, 0);
             }
             sl_col(&m->c[2], "shift", "< >", -1, 0);
@@ -574,7 +609,7 @@ static void sl_panel_build(sl_panel *m)
             char *e = m->head + sl_len(m->head), *z = m->head + 39;
             e = sl_cat(e, "  ", z); e = sl_cat(e, SL_NOTE[sl_root % 12], z); e = sl_cat(e, " ", z); sl_cat(e, SL_SCALE_SHORT[sl_scale % SL_NSCALE], z);
         }
-    } else if (sl_page == PG_DRUMS && v == 0u) {
+    } else if (sl_page == PG_DRUMS && v == SL_DV_PAT) {
         static const char *const FILL[6] = {"-", "16ths", "8ths", "3rds", "beats", "halves"};
         memcpy(m->pat, sl_band.pat, sizeof m->pat); m->lane = sl_lane; m->pat_on = (uint8_t)sl_band.pat_on;
         m->step = (uint8_t)(sl_run ? sl_step % 16u : 0xFFu);
@@ -972,7 +1007,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
 {
     uint32_t rel, pressed = fm1_input_edges(&rel), keys = fm1_input_note_edges();
 #define SL_PRESSED(b) (pressed & (1u << panel.btn[b]))
-    if (keys && sl_page == PG_DRUMS && sl_pview == 0u) {    /* DRUMS: the white keys are steps, the black ones lanes; no notes */
+    if (keys && sl_page == PG_DRUMS && sl_pview == SL_DV_PAT) {    /* DRUMS: the white keys are steps, the black ones lanes; no notes */
         uint32_t k;
         for (k = 0; k < 27u; k++) if ((keys >> k) & 1u) {
             int s = sl_step_of_key(k), l = sl_lane_of_key(k);
@@ -1076,12 +1111,12 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); sl_reform_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
             if (k2) { sl_spin = (int8_t)clamp(sl_spin + accel(EN_K2, k2, 51) * 4, -100, 100); if (sl_spin) sl_say_num("spin ", sl_spin, 0); else sl_say("spin off", 0); }
             if (k3) { sl_space = (uint8_t)(k3 > 0); sl_reform_req = 1; sl_hand_shape = 1; sl_say(sl_space ? "portals on" : "portals off", 0); }
-            if (k4) { sl_auto_on = (uint8_t)(k4 > 0); sl_say("auto notes ", sl_auto_on ? "on: they wait while you play" : "off"); }   /* (2026-12-01; slime.c) */
+            if (k4) { sl_auto_on = (uint8_t)(k4 > 0); sl_say("auto notes ", sl_auto_on ? "on" : "off");   /* (short: the top line holds 29 letters) */ }   /* (2026-12-01; slime.c) */
         } else if (sl_page == PG_SONG && v == 0) {         /* SONG: tempo, rhythm, key, scale */
             if (k1) { int32_t t = clamp(song.g[G_BPM] + accel(EN_K1, k1, 161), 40, 200); song.g[G_BPM] = (int16_t)t; sl_say_num("tempo ", t, 0); }
             if (k2) { int32_t nr = clamp(sl_root + k2, 48, 71); sl_root_req = (int8_t)(nr - sl_root); sl_say("key: ", SL_NOTE[nr % 12]); }
-            if (k3) { sl_scale_req = (uint8_t)sl_wrap(sl_scale_req != 0xFFu ? sl_scale_req : sl_scale, k3, (int32_t)SL_NSCALE); sl_say("scale: ", SL_SCALE_NAME[sl_scale_req]); }
-            if (k4) { sl_pinned = (uint8_t)(k4 < 0); sl_say("key journey: ", sl_pinned ? "the key stays" : "moves a fifth every ~90 s"); }
+            if (k3) { sl_scale_req = (uint8_t)sl_wrap(sl_scale_req != 0xFFu ? sl_scale_req : sl_scale, k3, (int32_t)SL_NSCALE); sl_say(SL_SCALE_NAME[sl_scale_req], 0);   /* (the whole name: 25 letters at most) */ }
+            if (k4) { sl_pinned = (uint8_t)(k4 < 0); sl_say("key journey ", sl_pinned ? "off" : "on"); }
         } else if (sl_page == PG_SONG) {                   /* SONG 2: the harmony's pace, the key, the shape's life */
             if (k1) { static const uint8_t CB[3] = {1, 2, 4}; int32_t at = sl_band.chord_bars >= 4 ? 2 : sl_band.chord_bars >= 2 ? 1 : 0;
                       sl_band.chord_bars = CB[clamp(at + (k1 > 0 ? 1 : -1), 0, 2)]; sl_say_num("a chord every ", sl_band.chord_bars, sl_band.chord_bars == 1 ? " bar" : " bars"); }
@@ -1140,7 +1175,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
                     sl_chart = (uint8_t)sl_wrap(sl_chart, k2, SH_NCHART);
                     sh_band_cm_chart(&sl_band, sh_band_chart_for(sc, sl_chart), sc, 1);
                     sl_cm_sel = 0;
-                    sl_say("chords: ", SH_CHART[sh_band_chart_for(sc, sl_chart)].name);
+                    sl_say(SH_CHART[sh_band_chart_for(sc, sl_chart)].name, 0);
                 }
                 if (k3 && sl_band.cm_n) {                  /* the whole progression a step up or down the scale */
                     for (i = 0; i < (uint32_t)sl_band.cm_n; i++) sl_band.cm_deg[i] = (int8_t)sl_wrap(sl_band.cm_deg[i], k3, 7);
@@ -1154,7 +1189,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
                     sl_say("all: ", SH_COL_NAME[col]);
                 }
             }
-        } else if (sl_page == PG_DRUMS && v == 0) {        /* DRUMS: my pattern (the keys: white the steps, black the lanes) */
+        } else if (sl_page == PG_DRUMS && v == SL_DV_PAT) {        /* DRUMS: my pattern (the keys: white the steps, black the lanes) */
             uint32_t L;
             if (k1) { sl_lane = (uint8_t)sl_wrap(sl_lane, k1, SH_PLANES); sl_say("lane: ", SH_PLANE_NAME[sl_lane]); }
             L = sl_lane % SH_PLANES;
@@ -1175,7 +1210,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
                 if (k4 > 0 && !any) sh_band_pat_from_kit(&sl_band);
                 sl_band.pat_on = (int)(k4 > 0); sl_say("drums: ", sl_band.pat_on ? "my pattern" : "the rhythm's");
             }
-        } else if (sl_page == PG_DRUMS) {                  /* DRUMS 2: the kit */
+        } else if (sl_page == PG_DRUMS) {                  /* DRUMS 1: the kit */
             if (k1) { int32_t t = sd_tone == 0xFFu ? -1 : (int32_t)sd_tone; t = sl_wrap(t + 1, k1, 12) - 1;
                       sd_tone = (uint8_t)(t < 0 ? 0xFF : t); sl_say("kit: ", t < 0 ? "the rhythm's own" : sh_band_kit_name(t)); }
             if (k2) { sd_tune = (int8_t)clamp(sd_tune + k2, SD_TUNE_MIN, 12); sl_say_num("tune ", sd_tune, " semitones"); }
@@ -1250,6 +1285,7 @@ static void sl_text(int y0, int cx, int y, int maxw, const char *s, uint16_t c) 
     uint32_t n = 0;
     while (s[n] && n < sizeof t - 1u) { t[n] = s[n]; n++; }
     t[n] = 0;
+    SL_CUTCHK(s[n] || text_w(&FONT_S, t) > maxw, t);
     while (n > 1u && text_w(&FONT_S, t) > maxw) t[--n] = 0;
     if (y + 16 <= y0 || y >= y0 + 16) return;
     cv_w = 240; cv_h = 16; cv_oy = -y0;
@@ -1263,7 +1299,7 @@ static void sl_panel_band(uint16_t *b, int y0)
                    PICK = RGB(222, 216, 246), SL_ACC = RGB(140, 110, 220);
     uint32_t i, c;
     sl_rect(b, y0, 0, y0, 240, 16, BGP);
-    if (m->page == PG_DRUMS && m->view == 0u) {            /* the grid: 8 lanes x 16 steps, the playing step lit */
+    if (m->page == PG_DRUMS && m->view == SL_DV_PAT) {            /* the grid: 8 lanes x 16 steps, the playing step lit */
         for (i = 0; i < SH_PLANES; i++) {
             int y = SL_PANEL_Y + 2 + (int)i * 8;
             uint16_t on = sl_part_col(3);
@@ -1288,7 +1324,7 @@ static void sl_panel_band(uint16_t *b, int y0)
             if (i < m->cm_n) {
                 sl_rect(b, y0, x + 2, y, 56, 16, i == m->cm_sel ? SL_ACC : TRACK);
                 if (i == m->cm_cur) sl_rect(b, y0, x + 6, y + 15, 48, 2, STRONG);
-                sl_text(y0, x + 30, y, 54, m->cm[i], i == m->cm_sel ? RGB(255, 255, 255) : STRONG);
+                sl_text(y0, x + 30, y, 56, m->cm[i], i == m->cm_sel ? RGB(255, 255, 255) : STRONG);
             } else if (i == m->cm_n || (i == m->cm_sel)) {
                 sl_rect(b, y0, x + 2, y, 56, 16, i == m->cm_sel ? PICK : BGP);
                 sl_text(y0, x + 30, y, 54, "+", DIM);
@@ -1301,21 +1337,23 @@ static void sl_panel_band(uint16_t *b, int y0)
     sl_text(y0, 120, SL_PANEL_Y + 1, 232, m->ex[0], DIM);
     sl_rect(b, y0, 8, SL_PANEL_Y + 18, 224, 1, TRACK);
     for (c = 0; c < 4u; c++) {
+        /* (DRUMS' kit: the two names get 80 px, 10 letters, "industrial"; tune and swing are short: 2026-12-02) */
+        static const uint8_t KX[4] = {0, 80, 120, 200}, KW[4] = {80, 40, 80, 40};
         const sl_pcol *k = &m->c[c];
-        int x = (int)c * 60;
+        int wide = m->page == PG_DRUMS, x = wide ? KX[c] : (int)c * 60, cw = wide ? KW[c] : 60, cx = x + cw / 2;
         uint16_t acc = m->page == PG_MIX || m->page == PG_MIDI ? sl_part_col(c) : SL_ACC;
-        if (k->mark == 1u) sl_rect(b, y0, x + 2, SL_PANEL_Y + 20, 56, 60, PICK);
-        sl_text(y0, x + 30, SL_PANEL_Y + 21, 58, k->name, DIM);
+        if (k->mark == 1u) sl_rect(b, y0, x + 2, SL_PANEL_Y + 20, cw - 4, 60, PICK);
+        sl_text(y0, cx, SL_PANEL_Y + 21, cw - 2 + 2 * wide, k->name, DIM);
         if (m->page == PG_MIX && m->view == 0u) {          /* a fader: filled from the bottom */
             int h = 22, f = k->bar < 0 ? 0 : k->bar * h / 100;
             sl_rect(b, y0, x + 25, SL_PANEL_Y + 38, 10, h, TRACK);
             sl_rect(b, y0, x + 25, SL_PANEL_Y + 38 + h - f, 10, f, k->mark == 2u ? DIM : acc);
             sl_text(y0, x + 30, SL_PANEL_Y + 62, 58, k->val, k->mark == 2u ? DIM : STRONG);
         } else {
-            sl_text(y0, x + 30, SL_PANEL_Y + 40, 58, k->val, k->mark == 2u ? DIM : STRONG);
+            sl_text(y0, cx, SL_PANEL_Y + 40, cw - 2 + 2 * wide, k->val, k->mark == 2u ? DIM : STRONG);
             if (k->bar >= 0) {
-                sl_rect(b, y0, x + 8, SL_PANEL_Y + 62, 44, 5, TRACK);
-                sl_rect(b, y0, x + 8, SL_PANEL_Y + 62, 44 * k->bar / 100, 5, acc);
+                sl_rect(b, y0, x + 6, SL_PANEL_Y + 62, cw - 12, 5, TRACK);
+                sl_rect(b, y0, x + 6, SL_PANEL_Y + 62, (cw - 12) * k->bar / 100, 5, acc);
             }
         }
     }
@@ -1644,7 +1682,7 @@ static void slime_ui(void)
         if (ms >= SL_SPLASH_MS) sl_splash_done = 1; else { sp = sl_splash_pose(ms); splash = 1; }
     }
     if (sl_run) ever_played = 1;
-    if (sl_page == PG_DRUMS)                              /* DRUMS: the lane's steps on the white keys (the one playing blinks), the
+    if (sl_page == PG_DRUMS && sl_pview == SL_DV_PAT)     /* DRUMS: the lane's steps on the white keys (the one playing blinks), the
                                                            * lane picked on its black key */
         for (k = 0; k < 27u; k++) {
             int s = sl_step_of_key(k), l = sl_lane_of_key(k), on;
@@ -1820,6 +1858,7 @@ static void slime_ui(void)
             }
             if (k == 0u && sl_label_shown) {                   /* SLOOP's font into this band */
                 cv_w = 240; cv_h = 16; cv_oy = 0;
+                SL_CUTCHK(text_w(&FONT_S, sl_label) > SL_TEXT_W, sl_label);   /* (the page's line, the key and chord) */
                 cv_text(120 - text_w(&FONT_S, sl_label) / 2, 0, &FONT_S, sl_label, swap16(RGB(90, 72, 150)));   /* (the band is
                                                    * swapped to the panel's order below; cv_text writes swapped already) */
             }

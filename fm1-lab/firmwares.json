@@ -1,8 +1,30 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-01",
+  "default": "slimehedron-2026-12-02",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-02",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 3.1",
+      "date": "2026-12-02",
+      "file": "firmwares/slimehedron-2026-12-02.fwsc",
+      "sha256": "4ab9730acb06b5bac54247842f4ad09fa45dfc6fc1dc753e319116325645fd10",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "Round 3, polished: every word fits the screen, the arp sits in the mix, SEQ opens on the kit.",
+      "changes": [
+        "Nothing cut off on the screen: checked by turning every knob on every page",
+        "The arp plays at the melody's level (it was ~5 dB over and buried the bass and chords)",
+        "SEQ opens on the kit: kit, tune, rhythm, swing; SEQ again for the pattern"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-01",
       "family": "slimehedron",

@@ -457,10 +457,17 @@ static const struct { const char *name; uint8_t per_beat; } SL_ARP_RATE[SL_ARP_N
 };
 static uint8_t sl_arp_on, sl_arp_pat = SL_ARP_UPDOWN, sl_arp_rate = 1, sl_arp_oct = 2, sl_arp_gate = 60;   /* gate: % of its slot */
 static uint32_t sl_arp_i, sl_arp_seed = 0x2468ACE1u;
-/* the chords' fader while the arp plays, by rate (0.5 dB steps): one note at a time against the stabs' 3..5 at once, and the
- * faster the louder. Measured (slimehost, the chords alone, 32 bars, gate 60%, 2 octaves): the stabs -26.75 LUFS; with these
- * each rate lands within 0.3 of it */
-static const int8_t SL_ARP_TRIM[SL_ARP_NRATE] = {4, 2, 0, 0, -1};
+/* the MELODY's fader while the arp plays it, by rate (fader steps): an arp is a note every slot, a hand's melody a few a
+ * bar. 2026-12-01, Flah: "turning on the arpeggiator, it gets so fucking loud, you can't even hear shit ... bring the
+ * melody when it's in arp mode down to negative seven dB". Measured (slimehost, pop, 32 bars, up+down, 2 octaves, gate 60%,
+ * the arp alone): untrimmed it sat 2.1 (1/4) .. 7.6 (1/16 3) LU over the melody's own level (-22.4 LUFS) and drove the
+ * master's limiter, which pulled the chords and the bass down under it; a step is 0.5 dB below level ~85. With these each
+ * rate lands at -23 LUFS (levels.sh's arp rows). (The chords' arp trim of round 2 went with the arp.) */
+#ifdef SL_SAB_ARPLOUD
+static const int8_t SL_ARP_TRIM[SL_ARP_NRATE] = {0, 0, 0, 0, 0};       /* (sabotage: the arp untrimmed; levels.sh's arp rows must fail) */
+#else
+static const int8_t SL_ARP_TRIM[SL_ARP_NRATE] = {-12, -16, -19, -21, -23};
+#endif
 /* the tones it walks: the voicing, sorted, over the octaves */
 static void sl_arp_step(uint32_t s, double step_ms);   /* (the arp on the melody: after the scales, below) */
 /* RANDOMIZE (LFO, Flah 2026-12-01: "rework LFO into a randomization inserter ... it should be musical and not drastic
@@ -865,9 +872,9 @@ static void slime_levels(void)
 {
     int k = sl_band.kit % 11, p;
     static const uint16_t DB_Q12[17] = {4096, 3866, 3649, 3444, 3251, 3069, 2896, 2734, 2580, 2436, 2299, 2170, 2048, 1933, 1825, 1722, 1626};   /* -0.5 dB steps */
-    trk[SL_TRK_MEL].p[P_LEVEL] = (int16_t)clamp(SL_MEL_LEVEL + sl_mix[0], 0, 127);
+    trk[SL_TRK_MEL].p[P_LEVEL] = (int16_t)clamp(SL_MEL_LEVEL + sl_mix[0] + (sl_arp_on ? SL_ARP_TRIM[sl_arp_rate % SL_ARP_NRATE] : 0), 0, 127);
     trk[SL_TRK_BASS].p[P_LEVEL] = (int16_t)clamp(SL_BASS_LEVEL + SL_KIT_BASS[k] + sl_mix[1], 0, 127);
-    trk[SL_TRK_COMP].p[P_LEVEL] = (int16_t)clamp(SL_COMP_LEVEL + SL_KIT_COMP[k] + sl_mix[2] + (sl_arp_on ? SL_ARP_TRIM[sl_arp_rate % SL_ARP_NRATE] : 0), 0, 127);
+    trk[SL_TRK_COMP].p[P_LEVEL] = (int16_t)clamp(SL_COMP_LEVEL + SL_KIT_COMP[k] + sl_mix[2], 0, 127);
     {   /* the drums' level is a linear gain: their fader steps as ~0.5 dB, up to +6 dB */
         int32_t g = sl_sd_on ? SL_SD_DRLVL * DB_Q12[SL_SD_KIT_DOWN[k]] / 4096 : SL_KIT_DRLVL[k], m = sl_mix[3];
         if (m > 0) g = g * (m >= 12 ? 8192 : 4096 + m * 341) / 4096;
@@ -1402,7 +1409,7 @@ static void sl_key(uint32_t k)
 #ifndef SL_SAB_NOWAIT
 #define SL_SAB_NOWAIT 0                              /* (a sabotage build, 1: no 4-bar wait; autonotes-check.sh 2 must fail) */
 #endif
-static uint32_t sl_auto_live(void) { return sl_auto_on && (SL_SAB_NOWAIT || sl_hand_bar == 0xFFFFFFFFu || sl_stat.bars - sl_hand_bar >= 4u) ? 1u : 0u; }
+static uint32_t sl_auto_live(void) { return sl_auto_on && !sl_arp_on && (   /* (the arp on: it is the melody, alone or by hand) */ SL_SAB_NOWAIT || sl_hand_bar == 0xFFFFFFFFu || sl_stat.bars - sl_hand_bar >= 4u) ? 1u : 0u; }
 
 /* MIDI IN (the jack and USB, every channel): before SLOOP's own reading of it (fx.c calls slime_hook first), so a note
  * is a hand's as the site's midiMsg makes it: in the scale, a ball into the tank, into the loop while it records, and

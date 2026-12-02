@@ -110,16 +110,16 @@ turn(t, 2, 2); mark(t, "chord 3 picked"); t += 900
 note(t, 12); mark(t, "a key: chord 3 on its degree"); t += 1500
 press(t, "HOME"); mark(t, "tank: the progression plays"); t += 4500
 # 9. DRUMS (SEQ): my pattern from the rhythm, the hat lane on 8ths, a step off; SEQ: the kit: rock's, tuned down, a rhythm, swing
+press(t, "SEQ"); mark(t, "drums: kit (SEQ opens on it, 2026-12-01)"); t += 900
+turn(t, 2, 2); mark(t, "kit: rock's"); t += 1200
+turn(t, 3, -2); mark(t, "tune -2"); t += 1000
+turn(t, 4, 2); mark(t, "rhythm: +2 (disco)"); t += 1000
+turn(t, 5, 3); mark(t, "swing up"); t += 1000
 press(t, "SEQ"); mark(t, "drums: pattern"); t += 900
 turn(t, 5, 1); mark(t, "pattern: mine (from the rhythm)"); t += 1200
 turn(t, 2, 2); mark(t, "lane: hat"); t += 900
 turn(t, 3, 2); mark(t, "fill: hat on 8ths"); t += 1200
 note(t, 2); mark(t, "a step off (key 2)"); t += 1500
-press(t, "SEQ"); mark(t, "drums: kit"); t += 900
-turn(t, 2, 2); mark(t, "kit: rock's"); t += 1200
-turn(t, 3, -2); mark(t, "tune -2"); t += 1000
-turn(t, 4, 2); mark(t, "rhythm: +2 (disco)"); t += 1000
-turn(t, 5, 3); mark(t, "swing up"); t += 1000
 press(t, "HOME"); mark(t, "tank: my pattern plays"); t += 4500
 # 9b. MIDI (SAVE): the melody on channel 2; SAVE: the clock out off and on again
 press(t, "SAVE"); mark(t, "midi: channels"); t += 900

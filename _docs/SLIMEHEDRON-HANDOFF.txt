@@ -1784,6 +1784,40 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     registry's firmware in headless Chromium at 1.4-1.6x real time; switching builds; no sideways scroll at 1440 / 390.
     NOT CHECKED BY A MACHINE: sound in a real browser, a MIDI keyboard, Safari, the look on Flah's screens.
 
+  - FM-1 polish, 2026-12-02 (Flah's notes on round 3: "all the ones more than 1-2 words get cut off and look so
+    unprofessional ... do u even test this shit for basic UI shit"; "turning on the arpeggiator, it gets so fucking
+    loud, you can't even hear shit ... bring the melody when it's in arp mode down to negative seven dB"; "When you
+    click the sequence page, the first thing that should come up is ... the rhythm ... the kit"; research the popular
+    FM-1 firmwares). He has more phone notes coming.
+    * text-check.sh (NEW): slime_ui.c counts every line the screen cut (sl_cut_n, sl_cut: the distinct lines, 16 kept;
+      sl_say, sl_text, the top line's draw; SL_TEXT_W 232 = 29 letters of SLOOP's 8 px FONT_S, a knob column 7). The
+      check: one fm1-emu strict run a page (12, side by side, ~10 min), every view, every knob end to end, the sound
+      knobs, the mixer keys, every scale on the top line playing; reads the RAM. Red before the fixes (the CHORDS chart
+      column: subtonic, mixolydian, phrygian, turnaround; the slot "bmin7b5"; the kit "industrial"; the top line: auto
+      notes 39 letters, key journey 38, "scale: " + 25-letter names). Sabotage SL_SAB_TEXTW=120 red. (My first version
+      flagged every say: a reused loop counter; found because "play" was "cut".)
+    * Fixes: short top lines ("auto notes on", "key journey on/off", the scale's / chart's name alone); CHORDS 2/2's
+      chart column "4/24"; a slot over 7 letters drops "in" from "min" ("c#m7b5"), slots 56 px; DRUMS' kit view columns
+      80/40/80/40 px (kit, tune, rhythm, swing).
+    * SEQ opens on the KIT (kit, tune, rhythm, swing); SEQ again: the pattern grid (SL_DV_PAT 1; its key LEDs only there).
+    * THE ARP'S LEVEL: it played the melody untrimmed, a note every slot: alone 4.3 (1/8) .. 7.6 (1/16 3) LU over the
+      melody's -22.4 LUFS and into the master limiter, which pulled bass and chords down. SL_ARP_TRIM now on the MELODY
+      by rate {-12,-16,-19,-21,-23} (0.5 dB a step under level ~85): every rate -23.2..-22.8. The chords' old arp trim
+      (round 2's arp on the chords) is gone. Auto notes stay quiet while the arp is on (the arp is the melody).
+      levels.sh: + 5 arp rows (the melody's rules); SL_SAB_ARPLOUD red on all 5 (+3.0..+8.4 over the band).
+    * Measured, not fixed: through a small speaker (a 250 Hz high-pass) the bass loses 4.5 dB, the melody 0.5: 9 LU
+      under the melody on the FM-1's own speaker. Drive / warm only made it louder all over. Next: a harmonic layer
+      like the site's bass, or a per-kit lift where levels.sh allows.
+    * Research: _docs/research/2026-12-02-fm1-firmware-ui.md (Felucca, SLOOP, Melodee, Groove OS: short names, big type,
+      one button one page, help on the page not the top line).
+    * Emulator checks on the final build: boot, autonotes, project, midi 16/16, stress (47.5 fps, 0 late) green; host:
+      arp, rand, auto, check-host, levels (+ arp rows) green. SESSION'S worst 5 s window 33.8 fps (b2297ec: 40.9; 0 notes
+      late either way). Chased: not the cut log (compiled out, SL_NO_CUTLOG: 34.8); the slow windows are the busy last
+      minute (disco, randomize on, the song running), where none of the new code runs; the OLD firmware with only an unused
+      function added moved those windows by up to 9 fps (47.3 -> 38.7): strict mode's flash cache makes the frame rate
+      follow where code lands. ~4 fps of the gap is not explained. Not a gate (stress's guard is 20); watch it.
+    NOT CHECKED BY A MACHINE: how the arp sounds now (Flah: HARP "horrible" with the arp), the real FM-1 speaker.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

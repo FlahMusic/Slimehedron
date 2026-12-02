@@ -343,6 +343,10 @@ int main(int argc, char **argv)
         }
         if (getenv("SL_FXP")) { int p = atoi(getenv("SL_FXP")), i = atoi(strchr(getenv("SL_FXP"), ':') + 1); sl_fx_preset((uint32_t)p, (uint32_t)i); }   /* PART:PRESET */
         if (getenv("SL_HUMAN")) sl_band.human = atoi(getenv("SL_HUMAN"));
+        if (getenv("SL_BFX")) {                            /* the bass's fx tried by hand: DRIVE:CHARACTER:AMOUNT (slime.c sl_fx) */
+            int d = 0, c = 0, m = 0; sscanf(getenv("SL_BFX"), "%d:%d:%d", &d, &c, &m);
+            sl_fxs[SL_P_BASS].drive = (uint8_t)d; sl_fxs[SL_P_BASS].ctype = (uint8_t)c; sl_fxs[SL_P_BASS].camt = (uint8_t)m; sl_fx_apply(SL_P_BASS);
+        }
         if (getenv("SL_ARP")) {                            /* the arp on: PATTERN:RATE:OCTAVES:GATE (slime.c sl_arp_*) */
             int a[4] = {2, 1, 2, 60};
             sscanf(getenv("SL_ARP"), "%d:%d:%d:%d", &a[0], &a[1], &a[2], &a[3]);

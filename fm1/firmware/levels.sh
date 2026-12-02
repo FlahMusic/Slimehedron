@@ -28,4 +28,16 @@ for k in $KITS; do
     printf "%s|melody %.1f  drums -%.1f  bass -%.1f  chords -%.1f  band -%.1f LU  | mix %.1f LUFS peak %.1f", (f==""?"PASS":"FAIL"f), m, m-d, m-b, m-c, m-n, a, p}')
   case "$r" in PASS*) echo "  PASS  [$k] ${r#*|}";; *) echo "  FAIL  [$k] ${r%%|*}: ${r#*|}"; FAILS=$((FAILS + 1));; esac
 done
+# THE ARP (2026-12-01, Flah: "turning on the arpeggiator, it gets so fucking loud, you can't even hear shit"): the arp is
+# the melody then, so it is judged as the melody is (pop, each rate, up+down over 2 octaves, gate 60%): the arp alone
+# -1.5..+2.5 LU about the band, the chords >= 3 under it, the bass 3..10 under it. (Before slime.c's SL_ARP_TRIM went on
+# the melody: 1/8 sat 5.1 LU over the band and drove the master's limiter.)
+export SL_KIT=pop
+BAND=$(SL_MEL=0 lu); C=$(SL_ONLY=comp lu); BS=$(SL_ONLY=bass lu)
+for r in 0 1 2 3 4; do
+  A=$(SL_ARP=2:$r:2:60 SL_ONLY=comp SL_CLVL=0 lu)
+  r2=$(awk -v a="$A" -v n="$BAND" -v c="$C" -v b="$BS" 'BEGIN{ f=""; if (a-n < -1.5 || a-n > 2.5) f=f" band"; if (a-c < 3) f=f" chords"; if (a-b < 3 || a-b > 10) f=f" bass";
+    printf "%s|arp %.1f  over the band %+.1f  chords -%.1f  bass -%.1f LU", (f==""?"PASS":"FAIL"f), a, a-n, a-c, a-b}')
+  case "$r2" in PASS*) echo "  PASS  [arp rate $r] ${r2#*|}";; *) echo "  FAIL  [arp rate $r] ${r2%%|*}: ${r2#*|}"; FAILS=$((FAILS + 1));; esac
+done
 [ "$FAILS" = 0 ] && echo "levels: every rhythm sits as the site's mix rules say" || { echo "$FAILS FAILURE(S)"; exit 1; }

@@ -130,6 +130,8 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-02** Added `slimehedron-2026-12-02` (round 3.1, now the default): every word fits the FM-1's screen
+  (`fm1/firmware/text-check.sh`), the arp at the melody's level, SEQ opens on the kit. `sw.js` v182.
 - **2026-12-01** First version (owner: "build an html page that allows you to playtest the FM1 firmware, and setup a
   simple way to download the firmware file ... so that any claude dev session can understand the layout easily and add
   onto it"). The page, the registry with two Slimehedron builds (2026-12-01 round 3, 2026-11-30), `tools/fm1lab.mjs`,

@@ -36,7 +36,8 @@ Plan and open questions: `_docs/specs/2026-11-03-fm1-firmware/brief.md`, `_docs/
   fm1-emu's strict mode; `sh firmware/levels.sh` checks the mix; `node host/check-band.js` checks the band against the site.
 - The device checks after a build (each in fm1-emu strict): `sh firmware/boot-check.sh` (power-on, the splash, the cast),
   `sh firmware/session.sh` (a whole session through every page, `host/session.py`, then a power cycle),
-  `sh firmware/project-check.sh` (REC's projects, saved while playing with no gap), `sh firmware/midi-check.sh` (MIDI in
+  `sh firmware/text-check.sh` (every knob on every page turned end to end: no text on the screen cut; the top line holds
+  29 letters, a knob's column 7, SLOOP's small font is 8 px a letter), `sh firmware/project-check.sh` (REC's projects, saved while playing with no gap), `sh firmware/midi-check.sh` (MIDI in
   and out, the clock, 31-EDO bends, the MIDI page), `sh firmware/auto-check.sh` (the slime's chords and key journey), `sh firmware/stress.sh` (the top
   tempo, the fastest arp, every effect, a minute of mashed chords: no audio deadline missed, the audio under 95% of
   its deadline, the frames over 12 fps; `STRESS_SKIP=keys|fx|arp` leaves a part out to find what costs).
