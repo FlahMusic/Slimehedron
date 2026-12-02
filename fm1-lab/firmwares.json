@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
+  "default": "slimehedron-2026-12-01",
+  "firmwares": [
+    {
+      "id": "slimehedron-2026-12-01",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 3",
+      "date": "2026-12-01",
+      "file": "firmwares/slimehedron-fm1-2026-12-01.fwsc",
+      "sha256": "8d148a83dac9990777cd4d00bd5fd6c67d2fa1d3639bfd446ce89569c89eee4f",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The slime tank as an instrument: keys drop notes into a spinning shape, a band plays along in your key.",
+      "changes": [
+        "LFO is RANDOMIZE: shapes, hands, drums, chords; a human touch that never moves the kick or the main snare",
+        "ARP plays your melody: hold keys, the top F# is HOLD; alone for 4 bars it plays on from the band's chord",
+        "Chords are steps of your scale: change the key or scale on SONG and every chord follows",
+        "HOME knob 4: auto notes, which wait while you play; the scale's keys are lit",
+        "No goo on the FM-1 (smoother with many notes); coloured front and back faces on every shape"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
+    {
+      "id": "slimehedron-2026-11-30",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 2.1",
+      "date": "2026-11-30",
+      "file": "firmwares/slimehedron-fm1-2026-11-30.fwsc",
+      "sha256": "936df60bed7c91a453c4788d12f0d630145072b0858b6289fd71af6f0fdea7a6",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The build before round 3: the slime switch on LFO, the arp on the chords, the goo.",
+      "changes": [
+        "Worn walls stay visible (they faded to hairlines)",
+        "SONG x2 says what \"shape 64\" means"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    }
+  ]
+}

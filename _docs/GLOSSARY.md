@@ -91,6 +91,12 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **Sync**: the one setting that lines up MIDI out and the visuals with what you hear. A tap-along measures your
   speakers' delay (Bluetooth is ~60-120 ms); the setting can also be nudged by hand. Not the MIDI clock.
 
+## The FM-1 LAB (`fm1-lab/`)
+- **FM-1 LAB**: the web page where FM-1 firmware is played in the browser (fm1-emu's wasm build in `fm1-lab/emu/`) and
+  downloaded. Its **registry** is `fm1-lab/firmwares.json`, one entry per **build** (an id per build, `<family>-<date>`);
+  `fm1-lab/tools/fm1lab.mjs` adds builds and writes the emulator's own list. Its handoff and changelog:
+  `fm1-lab/README.md`.
+
 ## The plugin (`vst/`)
 - **Core**: `slimehedron-core`, the engine with no dependencies (no plugin, no window). Also builds to WASM.
 - **Headless tank**: the tank running in the core with no window: physics, goo and notes, nothing drawn.

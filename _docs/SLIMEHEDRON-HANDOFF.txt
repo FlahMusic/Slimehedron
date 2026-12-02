@@ -1772,6 +1772,18 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     free), 11 randomize in studio's advanced settings, 12 the studio menu against leading music software.
     NOT CHECKED BY A MACHINE: how randomize, the arp's choices and the charts sound; the 240 px screens on the device.
 
+  - FM-1 LAB, 2026-12-01 (Flah: "build an html page that allows you to playtest the FM1 firmware, and setup a simple way
+    to download the firmware file ... any claude dev session can understand the layout easily and add onto it with its
+    own firmwares"; y2k soft club / early Frutiger Aero, seafoam and teal, frosted glass, brushed metal, bloom; "one page
+    of my larger site"). fm1-lab/: index.html (registry-driven: picker, info, cards with sha256, install steps, "add your
+    own"), firmwares.json (THE registry), firmwares/ (2 builds), tools/fm1lab.mjs (add / sync / check), emu/ = fm1-emu
+    0.5.1 (31d9ac0, MIT, Joakim Eriksson) built for the browser (web/build.sh in WSL; rustup's wasm32 target added), one
+    patch in emu/main.js ("hub": false: our list only). sw.js v181 skips /fm1-lab/ (it served json/fwsc/wasm cache-first).
+    fm1-lab/README.md is that page's handoff with a CHANGELOG every session must extend. No public installer: the builds
+    have never run on a real FM-1 (SLOOP's make_site.py could build one; Flah's call). Checked: the emulator boots the
+    registry's firmware in headless Chromium at 1.4-1.6x real time; switching builds; no sideways scroll at 1440 / 390.
+    NOT CHECKED BY A MACHINE: sound in a real browser, a MIDI keyboard, Safari, the look on Flah's screens.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

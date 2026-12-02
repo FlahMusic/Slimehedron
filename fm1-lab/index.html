@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FM-1 Lab</title>
+<meta name="description" content="Play custom firmware for the M-VAVE FM-1 in your browser, then download it for your own. Slimehedron and friends.">
+<meta name="theme-color" content="#cfeee6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  FM-1 LAB (fm1-lab/). One page, no build step, no framework. Read fm1-lab/README.md first.
+  Data: firmwares.json (the registry) drives every card, the player's list and the downloads.
+  The player: emu/ is fm1-emu's browser build (MIT, Joakim Eriksson), embedded with ?embed=1.
+  Sections (ids): #top hero, #play the player, #builds the firmware cards, #install, #build (for devs).
+  Art direction (keep it): Y2K soft club / early Frutiger Aero, sleek digital optimism. Muted pastels, mostly
+  seafoam and teal; frosted glass, brushed metal, soft blur, a little bloom; clean tech type (Michroma for display,
+  Manrope for text, JetBrains Mono for hashes). Minimal: one idea per section, lots of air.
+-->
+<style>
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+:root {
+  color-scheme: light;
+  --sea-50: #f1fbf8; --sea-100: #dff5ef; --sea-200: #c4ebe2; --sea-300: #9fdccf; --sea-400: #6fc5b5;
+  --teal-500: #3aa696; --teal-600: #2b8b80; --teal-700: #1f6965; --teal-900: #123f3e;
+  --ink: #163c3b; --ink-soft: #4b6f6d; --ink-faint: #7f9c99;
+  --lilac: #cfcbef; --peach: #f6dccd; --sky: #cfe9f6;
+  --glass: rgba(255, 255, 255, .34); --glass-hi: rgba(255, 255, 255, .62); --glass-line: rgba(255, 255, 255, .7);
+  --metal-a: #eef3f4; --metal-b: #c9d5d8; --metal-c: #a8b8bc;
+  --glow: 0 0 24px rgba(111, 197, 181, .55), 0 0 64px rgba(111, 197, 181, .25);
+  --radius: 22px;
+  --display: "Michroma", "Eurostile", "Segoe UI", system-ui, sans-serif;
+  --text: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; font: 16px/1.6 var(--text); color: var(--ink);
+  background: radial-gradient(1200px 800px at 15% 10%, var(--sky), transparent 60%),
+              radial-gradient(1000px 700px at 85% 20%, var(--lilac), transparent 55%),
+              radial-gradient(1400px 900px at 50% 100%, var(--sea-200), transparent 60%),
+              linear-gradient(170deg, var(--sea-50), var(--sea-100) 45%, #e8f4f7);
+  overflow-x: hidden;
+}
+/* the moving aurora (WebGL, below): drawn small, blown up soft */
+#aura { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -2; filter: blur(28px) saturate(1.1); opacity: .9; }
+/* a faint Y2K grid and grain over it */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(rgba(31, 105, 101, .05) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(31, 105, 101, .05) 1px, transparent 1px);
+  background-size: 48px 48px; mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 75%);
+}
+a { color: var(--teal-700); }
+::selection { background: var(--sea-300); }
+:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 3px; border-radius: 10px; }
+
+/* ---------- glass, metal ---------- */
+.glass {
+  background: linear-gradient(160deg, var(--glass-hi), var(--glass) 40%, rgba(255, 255, 255, .22));
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--glass-line); border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 -12px 30px rgba(111, 197, 181, .12) inset,
+              0 18px 50px -18px rgba(18, 63, 62, .28);
+  position: relative;
+}
+.glass::after {   /* the Aero gloss: a soft light across the top */
+  content: ""; position: absolute; inset: 1px 1px 55% 1px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 50% 50% / calc(var(--radius) - 1px) calc(var(--radius) - 1px) 18px 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); pointer-events: none;
+}
+.metal {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .0) 0 1px, rgba(255, 255, 255, .35) 1px 2px, rgba(0, 0, 0, .035) 2px 3px),
+    linear-gradient(180deg, var(--metal-a), var(--metal-b) 48%, var(--metal-c) 52%, var(--metal-b));
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 2px 0 rgba(255, 255, 255, .9) inset, 0 -2px 0 rgba(0, 0, 0, .08) inset, 0 30px 70px -30px rgba(18, 63, 62, .55);
+}
+
+/* ---------- layout ---------- */
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+section { padding: clamp(56px, 9vw, 120px) 0; }
+.eyebrow { font: 11px/1 var(--display); letter-spacing: .32em; text-transform: uppercase; color: var(--teal-600); }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; letter-spacing: .04em; margin: 0; }
+h2 { font-size: clamp(24px, 3.2vw, 36px); margin: 14px 0 12px; }
+.lede { font-size: clamp(16px, 1.6vw, 19px); color: var(--ink-soft); max-width: 60ch; }
+
+/* ---------- nav ---------- */
+nav.top {
+  position: sticky; top: 14px; z-index: 50; width: min(1160px, 100% - 24px); margin: 14px auto 0;
+  display: flex; align-items: center; gap: 18px; padding: 10px 14px 10px 18px; border-radius: 999px;
+}
+nav.top .mark { display: flex; align-items: center; gap: 10px; font: 13px/1 var(--display); letter-spacing: .2em; text-decoration: none; color: var(--ink); }
+nav.top .mark i { width: 22px; height: 22px; border-radius: 50%; display: block;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--sea-300) 45%, var(--teal-600)); box-shadow: var(--glow); }
+nav.top ul { display: flex; gap: 4px; list-style: none; margin: 0 0 0 auto; padding: 0; }
+nav.top a.l { display: block; padding: 8px 14px; border-radius: 999px; text-decoration: none; color: var(--ink-soft); font-weight: 600; font-size: 14px; }
+nav.top a.l:hover { background: rgba(255, 255, 255, .55); color: var(--ink); }
+@media (max-width: 640px) { nav.top ul li:nth-child(n+3) { display: none; } }
+
+/* ---------- buttons ---------- */
+.btn {
+  --c1: var(--teal-500); --c2: var(--sea-300);
+  display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; min-height: 46px; border-radius: 999px;
+  font: 600 15px var(--text); color: #fff; text-decoration: none; cursor: pointer; border: 0; position: relative; isolation: isolate;
+  background: linear-gradient(180deg, #7fd6c7, var(--teal-500) 55%, var(--teal-600));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 10px 24px -8px rgba(31, 105, 101, .6), 0 0 22px rgba(111, 197, 181, .45);
+  text-shadow: 0 1px 0 rgba(18, 63, 62, .35);
+  transition: transform .2s, box-shadow .2s;
+}
+.btn::before {   /* a ring of light that turns */
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; z-index: -1; padding: 2px;
+  background: conic-gradient(from var(--spin), transparent 0 60%, rgba(255, 255, 255, .95) 75%, transparent 90%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: spin 4s linear infinite;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 14px 30px -10px rgba(31, 105, 101, .7), 0 0 34px rgba(111, 197, 181, .7); }
+.btn.ghost { color: var(--ink); text-shadow: none; background: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .45));
+  box-shadow: 0 1px 0 #fff inset, 0 8px 20px -10px rgba(18, 63, 62, .35); }
+.btn.ghost::before { display: none; }
+.btn.small { padding: 9px 16px; min-height: 40px; font-size: 14px; }
+@keyframes spin { to { --spin: 360deg; } }
+
+/* ---------- hero ---------- */
+.hero { padding-top: clamp(40px, 7vw, 90px); display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: center; }
+.hero h1 { font-size: clamp(46px, 8.4vw, 104px); line-height: .95; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff 0%, var(--sea-200) 38%, var(--teal-600) 62%, var(--teal-900));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(255, 255, 255, .9)) drop-shadow(0 10px 24px rgba(31, 105, 101, .35)); margin: 18px 0 22px; }
+.hero h1 span { display: block; font: 600 .2em/1.3 var(--text); letter-spacing: .32em; text-transform: uppercase; margin-top: 1.1em; color: var(--teal-700); -webkit-text-fill-color: var(--teal-700); filter: none; }
+.hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.hero .stats { display: flex; gap: 22px; margin-top: 30px; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
+.hero .stats b { display: block; font: 18px var(--display); color: var(--ink); letter-spacing: .06em; }
+.orbit { position: relative; aspect-ratio: 1; width: 100%; max-width: 460px; justify-self: center; }
+.orbit canvas { width: 100%; height: 100%; display: block; }
+.orbit::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, .9), rgba(159, 220, 207, .55) 40%, rgba(58, 166, 150, .18) 70%, transparent 72%);
+  box-shadow: 0 0 80px rgba(111, 197, 181, .45); }
+.bubble { position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25) 30%, rgba(159, 220, 207, .25) 62%, rgba(255, 255, 255, .5) 100%);
+  box-shadow: inset -6px -8px 18px rgba(31, 105, 101, .12), 0 6px 20px rgba(31, 105, 101, .12); animation: float 9s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-14px); } }
+@media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .orbit { max-width: 230px; order: -1; } .eyebrow { letter-spacing: .22em; } }
+
+/* ---------- the player ---------- */
+.player { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; margin-top: 28px; }
+.bezel { border-radius: 30px; padding: 16px; }
+.bezel .rail { display: flex; align-items: center; gap: 10px; padding: 0 6px 12px; font: 11px/1 var(--display); letter-spacing: .24em; color: #5d7473; }
+.bezel .rail .led { width: 9px; height: 9px; border-radius: 50%; background: #9fb3b2; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .25); }
+.bezel.on .rail .led { background: #6ff0d6; box-shadow: 0 0 10px #6ff0d6, 0 0 22px rgba(111, 240, 214, .6); }
+.bezel .rail .screw { width: 10px; height: 10px; border-radius: 50%; margin-left: auto;
+  background: radial-gradient(circle at 40% 35%, #fff, #b4c1c4 60%, #8a9a9d); box-shadow: 0 1px 1px rgba(0, 0, 0, .2); }
+.bay { position: relative; border-radius: 20px; overflow: hidden; background: #1c2224; min-height: 420px;
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .8); }
+.bay iframe { display: block; width: 100%; height: 760px; border: 0; background: #1c2224; }
+.bay .power { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+  background: radial-gradient(600px 300px at 50% 40%, rgba(111, 197, 181, .28), transparent 70%), linear-gradient(180deg, #243033, #1a2224); color: #d8f3ec; }
+.bay .power p { margin: 10px 0 18px; color: #9ec9c0; font-size: 14px; max-width: 40ch; }
+.bay .power .pbtn { width: 108px; height: 108px; border-radius: 50%; border: 0; cursor: pointer; color: #eafffa;
+  font: 12px/1 var(--display); letter-spacing: .2em;
+  background: radial-gradient(circle at 40% 30%, #a8f3e4, var(--teal-500) 55%, var(--teal-700));
+  box-shadow: 0 0 0 8px rgba(255, 255, 255, .06), 0 0 40px rgba(111, 240, 214, .55), inset 0 2px 0 rgba(255, 255, 255, .6);
+  transition: transform .2s, box-shadow .2s; }
+.bay .power .pbtn:hover { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(255, 255, 255, .08), 0 0 60px rgba(111, 240, 214, .75), inset 0 2px 0 rgba(255, 255, 255, .6); }
+.side { padding: 22px; display: grid; gap: 14px; view-transition-name: fwinfo; }
+.side h3 { font-size: 18px; }
+.side .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 600 11px/1 var(--text); letter-spacing: .06em; padding: 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, .7);
+  border: 1px solid rgba(255, 255, 255, .9); color: var(--ink-soft); }
+.chip.test { background: linear-gradient(180deg, #fff3e3, var(--peach)); color: #7a4a2a; }
+.side ul { margin: 0; padding-left: 18px; color: var(--ink-soft); font-size: 14px; }
+.side ul li { margin: 4px 0; }
+.picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.picker button { font: 600 13px var(--text); padding: 9px 14px; border-radius: 999px; cursor: pointer; color: var(--ink-soft);
+  border: 1px solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .5); }
+.picker button[aria-pressed="true"] { color: var(--teal-900); background: linear-gradient(180deg, #fff, var(--sea-200)); box-shadow: 0 0 18px rgba(111, 197, 181, .5); }
+.tip { font-size: 13px; color: var(--ink-faint); }
+@media (max-width: 960px) { .player { grid-template-columns: 1fr; } .bay iframe { height: 620px; } }
+
+/* ---------- builds ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin-top: 30px; }
+.card { padding: 22px; display: grid; gap: 12px; container-type: inline-size; }
+.card .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.card .ver { font: 13px var(--display); letter-spacing: .08em; color: var(--teal-700); }
+.card p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.hash { display: flex; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--ink-soft); background: rgba(255, 255, 255, .55);
+  border-radius: 12px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, .8); overflow: hidden; }
+.hash code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.hash button { flex: none; border: 0; background: none; cursor: pointer; color: var(--teal-700); font: 600 12px var(--text); padding: 4px 6px; border-radius: 8px; }
+.card .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- install / build ---------- */
+.steps { counter-reset: s; display: grid; gap: 14px; margin-top: 26px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.step { padding: 20px 20px 18px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 12px var(--display); letter-spacing: .2em; color: var(--teal-500); display: block; margin-bottom: 10px; }
+.step h3 { font-size: 15px; margin-bottom: 6px; }
+.step p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.warn { margin-top: 18px; padding: 14px 18px; border-radius: 16px; background: linear-gradient(180deg, rgba(255, 244, 232, .85), rgba(246, 220, 205, .7));
+  border: 1px solid rgba(255, 255, 255, .9); color: #6d4426; font-size: 14px; }
+pre { margin: 0; font: 13px/1.6 var(--mono); color: #d9f5ee; background: linear-gradient(180deg, #17302f, #102524); padding: 18px 20px; border-radius: 18px;
+  overflow-x: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 20px 40px -24px rgba(18, 63, 62, .6); }
+pre .c { color: #78a8a0; }
+.build-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 26px; align-items: start; }
+@media (max-width: 860px) { .build-grid { grid-template-columns: 1fr; } }
+footer { padding: 40px 0 60px; color: var(--ink-faint); font-size: 13px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; border-top: 1px solid rgba(31, 105, 101, .15); padding-top: 22px; }
+
+/* ---------- motion: things settle in as they scroll into view ---------- */
+@supports (animation-timeline: view()) {
+  .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+  @keyframes rise { from { opacity: 0; transform: translateY(26px) scale(.985); filter: blur(6px); } }
+}
+::view-transition-old(fwinfo), ::view-transition-new(fwinfo) { animation-duration: .35s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  #aura { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="aura" aria-hidden="true"></canvas>
+
+<nav class="top glass" aria-label="FM-1 Lab">
+  <a class="mark" href="#top"><i></i>FM-1 LAB</a>
+  <ul>
+    <li><a class="l" href="#play">Play</a></li>
+    <li><a class="l" href="#builds">Firmware</a></li>
+    <li><a class="l" href="#install">Install</a></li>
+    <li><a class="l" href="#build">Build</a></li>
+  </ul>
+</nav>
+
+<header id="top" class="wrap hero">
+  <div>
+    <div class="eyebrow">Custom firmware for the M&#8209;VAVE FM&#8209;1</div>
+    <h1>FM-1 LAB<span>play it here, then take it home</span></h1>
+    <p class="lede">Try firmware built for the little FM-1 synth right in your browser: the real firmware, running on an emulated FM-1, keys,
+      knobs, screen and sound. When you like it, download the same file for your own.</p>
+    <div class="cta">
+      <a class="btn" href="#play" data-power>Power on the FM-1</a>
+      <a class="btn ghost" id="dl-latest" href="#builds">Download the latest</a>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="orbit" aria-hidden="true">
+    <canvas id="poly"></canvas>
+    <span class="bubble" style="width:46px;height:46px;left:4%;top:12%"></span>
+    <span class="bubble" style="width:22px;height:22px;right:8%;top:6%;animation-delay:-3s"></span>
+    <span class="bubble" style="width:30px;height:30px;right:2%;bottom:18%;animation-delay:-6s"></span>
+  </div>
+</header>
+
+<main>
+  <section id="play" class="wrap">
+    <div class="eyebrow rise">01 / play</div>
+    <h2 class="rise">An FM-1 in the browser</h2>
+    <p class="lede rise">Press the power button, then <b>Start</b> on the device. Play the keys with the mouse, a touch screen, the computer keyboard
+      or a MIDI keyboard (Chrome and Edge); turn the knobs by dragging. Your settings stay in this browser.</p>
+    <div class="picker rise" id="picker" role="group" aria-label="Firmware to play"></div>
+    <div class="player">
+      <div class="bezel metal rise" id="bezel">
+        <div class="rail"><span class="led"></span><span id="rail-name">FM-1 · EMULATED</span><span class="screw"></span></div>
+        <div class="bay">
+          <iframe id="emu" title="The FM-1 emulator" allow="midi; autoplay" loading="lazy" hidden></iframe>
+          <div class="power" id="power">
+            <div>
+              <button class="pbtn" type="button" id="pbtn" aria-label="Power on the FM-1 emulator">POWER</button>
+              <p>Loads the emulator (3.4 MB) and the firmware. Sound starts when you press Start on the device.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="side glass rise" id="info" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section id="builds" class="wrap">
+    <div class="eyebrow rise">02 / firmware</div>
+    <h2 class="rise">Take it home</h2>
+    <p class="lede rise">Every build, newest first. Each file is the same update package you would install on a real FM-1; check it against its
+      SHA-256 before you install.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="install" class="wrap">
+    <div class="eyebrow rise">03 / install</div>
+    <h2 class="rise">On your own FM-1</h2>
+    <div class="steps">
+      <div class="step glass rise"><h3>Get ready</h3><p>Chrome or Edge on a computer, a data USB cable (not a charge-only one) straight into the computer,
+        the FM-1 charged. Close other apps that use MIDI.</p></div>
+      <div class="step glass rise"><h3>Install with SLOOP's installer</h3><p>These builds sit on SLOOP 2.8.5 and install through SLOOP's own web
+        installer, which backs up first. For now its page runs on the developer's computer (the repository's
+        <code>_fm1-firmware/INSTALL-ON-FM1.bat</code>); a public install page is not up yet.</p></div>
+      <div class="step glass rise"><h3>If it will not start</h3><p>Hold OCT− while switching the FM-1 on: SLOOP's USB rescue. Two failed boots in a row
+        drop into it too. Back to the official firmware with M-VAVE's M-UPGRADE.</p></div>
+    </div>
+    <div class="warn rise"><b>Test builds.</b> These have run in the emulator, never yet on a real FM-1. Back up first, and only install what you
+      are happy to rescue. No warranty (GPL-3.0).</div>
+  </section>
+
+  <section id="build" class="wrap">
+    <div class="eyebrow rise">04 / build</div>
+    <h2 class="rise">Add your own firmware</h2>
+    <p class="lede rise">The page reads one file, <code>firmwares.json</code>. Add a build with one command and it shows up in the player, the
+      cards and the downloads. Notes for the next developer, human or Claude, live in <code>fm1-lab/README.md</code>.</p>
+    <div class="build-grid">
+      <pre class="rise"><span class="c"># from the repository's root</span>
+node fm1-lab/tools/fm1lab.mjs add path/to/build.fwsc \
+  --id myfw-2026-12-02 --name "My firmware" --version 0.1 \
+  --summary "What it is, in one line" \
+  --change "What is new" --license GPL-3.0-only --default
+
+node fm1-lab/tools/fm1lab.mjs check   <span class="c"># files and hashes</span>
+python -m http.server 8765            <span class="c"># then /fm1-lab/</span></pre>
+      <div class="glass rise" style="padding:22px"><h3 style="font-size:15px;margin-bottom:8px">What happens</h3>
+        <p>The build is copied into <code>fm1-lab/firmwares/</code>, hashed, and put first in the registry; the emulator's own list
+          (<code>emu/firmwares.json</code>) is written from it. One id per build, so older builds stay playable and downloadable.
+          The emulator itself is <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a>'s browser build, untouched but for one line
+          (see the README).</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FM-1 LAB · Slimehedron by FlahMusic · GPL-3.0</span>
+    <span>Emulator: <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson (MIT) · Built on
+      <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> (GPL-3.0, after Felucca by Hügelton Instruments) · M-VAVE and FM-1 are trademarks of their owners</span>
+  </div>
+</footer>
+
+<script type="module">
+// ---------- the registry drives everything ----------
+const reg = await (await fetch("firmwares.json", { cache: "no-cache" })).json();
+const builds = reg.firmwares;
+const byId = new Map(builds.map((f) => [f.id, f]));
+let current = byId.get(new URLSearchParams(location.search).get("fw")) || byId.get(reg.default) || builds[0];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const kb = (n) => (n / 1024).toFixed(0) + " KB";
+const emuSrc = (f) => `emu/index.html?embed=1&chip=uc25hq80&fw=${encodeURIComponent(f.id)}`;
+
+$("#stats").innerHTML = `<div><b>${builds.length}</b>builds</div><div><b>${new Set(builds.map((f) => f.family)).size}</b>firmware</div>
+  <div><b>${esc(builds[0].date)}</b>newest</div>`;
+$("#dl-latest").href = builds[0].file;
+$("#dl-latest").setAttribute("download", builds[0].file.split("/").pop());
+
+function info(f) {
+  $("#info").innerHTML = `<div class="eyebrow">now loaded</div>
+    <h3>${esc(f.name)} <span class="ver" style="font-size:13px;color:var(--teal-700)">${esc(f.version)}</span></h3>
+    <div class="meta"><span class="chip">${esc(f.date)}</span>${f.status === "test" ? '<span class="chip test">test build</span>' : `<span class="chip">${esc(f.status)}</span>`}
+      <span class="chip">${esc(f.base || "")}</span></div>
+    <p style="margin:0;color:var(--ink-soft);font-size:14px">${esc(f.summary)}</p>
+    ${f.changes?.length ? `<ul>${f.changes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+    <a class="btn small" href="${esc(f.file)}" download>Download .fwsc · ${kb(f.bytes)}</a>
+    <span class="tip">Emulated with the newer UC25HQ80 flash, as on units sold since autumn 2026.</span>`;
+  $("#rail-name").textContent = `FM-1 · ${f.name.toUpperCase()} · ${f.date}`;
+}
+function picker() {
+  $("#picker").innerHTML = builds.map((f) => `<button type="button" data-id="${esc(f.id)}" aria-pressed="${f === current}">${esc(f.name)} · ${esc(f.date)}</button>`).join("");
+}
+function choose(f) {
+  if (f === current && !$("#emu").hidden) return;
+  const go = () => {
+    current = f; info(f); picker();
+    if (!$("#emu").hidden) $("#emu").src = emuSrc(f);
+    const u = new URL(location.href); u.searchParams.set("fw", f.id); history.replaceState(null, "", u);
+  };
+  document.startViewTransition ? document.startViewTransition(go) : go();
+}
+$("#picker").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) choose(byId.get(b.dataset.id)); });
+
+// ---------- power on: the emulator loads only when asked (3.4 MB) ----------
+function power() {
+  const fr = $("#emu");
+  if (!fr.hidden) return;
+  fr.src = emuSrc(current); fr.hidden = false; $("#power").remove(); $("#bezel").classList.add("on");
+  fr.addEventListener("load", () => {   // fit the frame to the device (same origin: we can measure it)
+    try { const st = fr.contentDocument.createElement("style");   // the page's teal for fm1-emu's orange accents
+      st.textContent = "#start{background:linear-gradient(180deg,#7fd6c7,#3aa696 55%,#2b8b80)!important;color:#fff!important;box-shadow:0 0 30px rgba(111,240,214,.55)!important}a{color:#8ff0dc!important}";
+      fr.contentDocument.head.appendChild(st); } catch { /* not ours */ }
+    const fit = () => { try { const h = fr.contentDocument.documentElement.scrollHeight; if (h > 300) fr.style.height = h + "px"; } catch { /* not ours */ } };
+    fit(); try { new ResizeObserver(fit).observe(fr.contentDocument.documentElement); } catch { /* old browser: the CSS height */ }
+  });
+}
+$("#pbtn").addEventListener("click", power);
+document.querySelectorAll("[data-power]").forEach((a) => a.addEventListener("click", () => setTimeout(power, 350)));
+
+// ---------- the cards ----------
+$("#cards").innerHTML = builds.map((f) => `<article class="card glass rise">
+  <div class="row"><h3 style="font-size:17px">${esc(f.name)}</h3><span class="ver">${esc(f.version)}</span></div>
+  <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">${esc(f.date)}</span>
+    ${f.status === "test" ? '<span class="chip test">test build</span>' : `<span class="chip">${esc(f.status)}</span>`}<span class="chip">${esc(f.license)}</span></div>
+  <p>${esc(f.summary)}</p>
+  <div class="hash" title="SHA-256"><code>${esc(f.sha256)}</code><button type="button" data-copy="${esc(f.sha256)}">copy</button></div>
+  <div class="acts"><a class="btn small" href="${esc(f.file)}" download>Download · ${kb(f.bytes)}</a>
+    <a class="btn ghost small" href="#play" data-play="${esc(f.id)}">Play it</a>
+    ${f.source ? `<a class="btn ghost small" href="${esc(f.source)}">Source</a>` : ""}</div>
+</article>`).join("");
+$("#cards").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-copy]");
+  if (c) { navigator.clipboard?.writeText(c.dataset.copy).then(() => { c.textContent = "copied"; setTimeout(() => (c.textContent = "copy"), 1400); }); }
+  const p = e.target.closest("[data-play]");
+  if (p) { choose(byId.get(p.dataset.play)); setTimeout(power, 350); }
+});
+info(current); picker();
+
+// ---------- the aurora: a few soft blobs of seafoam, lilac and sky drifting (WebGL; skipped for reduced motion) ----------
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+{
+  const c = $("#aura"), gl = !still && c.getContext("webgl", { alpha: false, antialias: false });
+  if (gl) {
+    const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+    const fs = `precision mediump float;uniform vec2 r;uniform float t;
+      vec3 blob(vec2 uv,vec2 c,float s,vec3 col){float d=length(uv-c);return col*exp(-d*d/s);}
+      void main(){vec2 uv=gl_FragCoord.xy/r;uv.x*=r.x/r.y;float a=t*.05;
+        vec3 col=vec3(.93,.98,.965);
+        col=mix(col,vec3(.62,.87,.81),blob(uv,vec2(.3+.15*sin(a*1.3),.7+.1*cos(a)),.10,vec3(1.)).x);
+        col=mix(col,vec3(.84,.83,.96),blob(uv,vec2(1.2+.2*cos(a*.9),.75+.12*sin(a*1.1)),.12,vec3(1.)).x);
+        col=mix(col,vec3(.58,.83,.79),blob(uv,vec2(.9+.25*sin(a*.7),.2+.1*sin(a*1.7)),.14,vec3(1.)).x);
+        col=mix(col,vec3(.83,.93,.97),blob(uv,vec2(1.6+.15*sin(a*1.9),.3+.15*cos(a*.8)),.09,vec3(1.)).x);
+        float caust=.5+.5*sin(uv.x*9.+t*.3+sin(uv.y*7.-t*.2)*2.);
+        col+=vec3(.025,.035,.03)*(caust-.5);
+        gl_FragColor=vec4(col,1.);}`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const ur = gl.getUniformLocation(pr, "r"), ut = gl.getUniformLocation(pr, "t");
+    const size = () => { c.width = Math.max(64, innerWidth / 6 | 0); c.height = Math.max(64, innerHeight / 6 | 0); gl.viewport(0, 0, c.width, c.height); };
+    size(); addEventListener("resize", size);
+    const t0 = performance.now(), draw = (now) => { gl.uniform2f(ur, c.width, c.height); gl.uniform1f(ut, (now - t0) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(draw); };
+    requestAnimationFrame(draw);
+  }
+}
+
+// ---------- the slimehedron: a glowing wireframe dodecahedron turning in the hero ----------
+{
+  const c = $("#poly"), x = c.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  const p = (1 + Math.sqrt(5)) / 2, q = 1 / p, V = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) V.push([a, b, d]);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { V.push([0, a * q, b * p]); V.push([a * q, b * p, 0]); V.push([a * p, 0, b * q]); }
+  const E = [];
+  for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) {
+    const d = Math.hypot(V[i][0] - V[j][0], V[i][1] - V[j][1], V[i][2] - V[j][2]); if (Math.abs(d - 2 * q) < 1e-3) E.push([i, j]); }
+  const hues = ["#6fc5b5", "#9fdccf", "#cfcbef", "#8fd0e8", "#f6dccd"];
+  const frame = (now) => {
+    const w = c.clientWidth, h = c.clientHeight; if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    const t = still ? 0.6 : now / 1000, ay = t * .35, ax = .5 + .25 * Math.sin(t * .2), s = Math.min(w, h) * .25;
+    const P = V.map(([a, b, d]) => { let X = a * Math.cos(ay) + d * Math.sin(ay), Z = -a * Math.sin(ay) + d * Math.cos(ay);
+      let Y = b * Math.cos(ax) - Z * Math.sin(ax); Z = b * Math.sin(ax) + Z * Math.cos(ax); const k = 3.2 / (3.2 + Z * .6);
+      return [w / 2 + X * s * k, h / 2 + Y * s * k, Z]; });
+    x.lineCap = "round";
+    E.slice().sort((a, b) => (P[a[0]][2] + P[a[1]][2]) - (P[b[0]][2] + P[b[1]][2])).forEach(([i, j], k) => {
+      const z = (P[i][2] + P[j][2]) / 2, near = (1 - z / 2) / 2;
+      x.strokeStyle = hues[k % hues.length]; x.globalAlpha = .35 + .6 * near; x.lineWidth = 1.4 + 2.2 * near;
+      x.shadowColor = "rgba(111,240,214,.9)"; x.shadowBlur = 14 * near;
+      x.beginPath(); x.moveTo(P[i][0], P[i][1]); x.lineTo(P[j][0], P[j][1]); x.stroke(); });
+    x.globalAlpha = 1; x.shadowBlur = 0;
+    for (const [px, py, z] of P) { const n = (1 - z / 2) / 2; x.fillStyle = `rgba(255,255,255,${.5 + .5 * n})`; x.beginPath(); x.arc(px, py, 1.5 + 2 * n, 0, 7); x.fill(); }
+    if (!still) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-const C='slimehedron-v180'; // bump each deploy
+const C='slimehedron-v181'; // bump each deploy
 const FILES=['./','./index.html','./learn2.js','./tank3d.js','./goo-worker.js','./vendor/three-slime.js','./teachers/index.html','./privacy.html','./accessibility.html','./manifest.json','./icon-192.png','./icon-512.png','./bg-desktop.webp','./bg-mobile.webp','./bg-desktop.jpg','./bg-mobile.jpg','./slimelogo.png','./kits/kit-pop.png','./kits/kit-rock.png','./kits/kit-disco.png','./kits/kit-bossa.png','./kits/kit-jazz.png','./mixslime_keys.png','./mixslime_drum.png','./mixslime_bass.png','./minis/grn.png','./minis/grn2.png','./minis/grn3.png','./minis/violet.png','./minis/violet2.png','./minis/violet3.png','./minis/bo.png','./minis/blue1.png','./minis/blue2.png','./minis/blue3.png','./minis/pear1.png','./minis/pear2.png','./minis/pear3.png','./minis/pink1.png','./minis/pink2.png','./minis/pink3.png','./minis/teal.png','./minis/teal2.png','./minis/teal3.png','./minis/teal4.png','./minis/orange.png','./minis/bo2.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>
   Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))       // one missing file must not cost the whole cache
@@ -10,6 +10,9 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 )).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   const url=new URL(e.request.url);
+  // the FM-1 LAB (fm1-lab/) is its own page, online only: its registry, firmware and emulator must never come from this
+  // cache (a cache-first firmwares.json would hide every new build until this cache's name changed)
+  if(url.origin===location.origin&&url.pathname.indexOf('/fm1-lab/')>=0)return;
   // NETWORK FIRST for the app itself AND its scripts — a cache-first learn.js meant
   // uploads never reached anyone until the cache name changed. this was the stale-build bug.
   const isPage=e.request.mode==='navigate'||url.pathname.endsWith('/index.html')||url.pathname.endsWith('.js');
