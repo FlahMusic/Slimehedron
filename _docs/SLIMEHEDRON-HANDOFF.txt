@@ -1818,6 +1818,51 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       follow where code lands. ~4 fps of the gap is not explained. Not a gate (stress's guard is 20); watch it.
     NOT CHECKED BY A MACHINE: how the arp sounds now (Flah: HARP "horrible" with the arp), the real FM-1 speaker.
 
+  - SITE: IMPOSSIBLE SHAPES + a fit pass, 2026-12-07 (Flah: "do a pass on the website pc and mobile and make sure the
+    shapes are being added correctly here too like my non euclidian or weird polygonal shaped stuff etc. since less
+    constraints here feel free to get more elaborate with the shapes. do a quality pass and make sure it all fits
+    appropriately on screens too"). Round 3's ticket 09 was never built anywhere; star and heart existed in shapeVerts
+    but no menu offered them. No grill: 09 was grilled 2026-12-01 ("all three, done properly").
+    * index.html IMPOSSIBLE SHAPES (IMP_NAMES, `_imp`): mobius, klein, torus (new: the Klein bottle without the flip),
+      penrose. Each is a flat CHART (impBox) where the usual step() runs, with SEAMS (edges._seams, impSeam: out one side,
+      in through the partner, mirrored when the glue flips, speed turned to match). Mobius: top/bottom walls (12, one
+      edge round the twist), left/right glued with a flip. Klein / torus: no outer wall, 8 FLOATING BARS (e.two: struck
+      from either side, a change in step()'s wall loop: nx/ny per hit, identical for every other wall). Penrose: a ring
+      of 2 x impSteps() walls (outer + stairwell, ~20 steps, whole octaves a lap), each step a SHEPARD TONE (shepPartials:
+      the pitch class in every octave under a fixed bell; trigger() sounds the loudest as the note, MIDI and the chord
+      brain, the rest under it via shepUnder; pending notes carry them too); penOut keeps balls out of the stairwell.
+      A crowded klein/torus/penrose melts its oldest ball (no drain gap there). Beat lock: impHitTicks (through one seam).
+      No portal/curved (spaceFits), no GL (draw() uses the canvas), goo3D off (the flat goo, drawn on the surface).
+    * Drawing: 2D drawImp2D (the chart, textbook seam arrows, ghosts of balls about to cross, the stairs shaded dark to
+      light with risers and chevrons). 3D drawImp3D: Mobius band / torus / Klein bottle (the classic immersion, swaying
+      about its face-on view) as lit glass quads sorted far to near, walls as glowing strips, balls and goo mapped onto
+      the surface, turning a turn every 16 bars (not under reduced motion); the stairs as Penrose drew them (isometric,
+      flights a step apart in length so the loop closes on paper; sorted by the PAGE, since in space the last flight runs
+      inside the first). Taps: impPick (nearest grid point, the front-most, then walked to the exact spot). The play
+      phone's 2:3 canvas stretch is undone for these drawings (impAsp), so a surface never squashes.
+    * Menu: studio's shape menu has star, heart and an "impossible" group; studio's random pool and play's 3D cycle
+      include the four; a song file keeps them (the select's options are the loader's whitelist). Corner menu: a space
+      picked on one of these says "this shape is its own space".
+    * Fit pass: phonefit 122, devices 832, topbar 80, crowding, trimix, tall, studiopolish green before and after.
+      Found by eye: studio on a tall portrait phone sat at the top with 180-225 px empty under it (390x844, 412x915):
+      now centred (align-items: safe center; short phones unchanged). The new shapes looked at on 1100x860 and 390x844.
+    * _dev/dev-impossible.js (NEW, 74 checks): the glue ball by ball (Mobius mirrored, Klein flipped one way only, torus
+      straight), bars from both sides, the stairwell, steps climb, a lap is whole octaves, the Shepard octaves repeat a
+      lap on, 20 s busy x 4 shapes x 2D/3D (nothing out with every wall whole, notes, crossings), the 3D canvas drawing
+      differs from the chart, taps land under the finger and never on a hidden back, the menu and the song loader.
+      Sabotaged (SAB=): noglue 18 red, noflip 4, onesided 3, stairwell 4, noshep 2. First runs found two real bugs: balls
+      dropped in the stairwell bounced there for ever (penOut), and taps on the Klein bottle / torus landed on the back.
+    * _dev/serve.js (NEW): python's http.server wedged twice (a second browser context's index.html never loaded, the
+      previous commit too); this node one has not, and loads the page in ~0.4 s. SUITES.md says so.
+    * Targeted, all green: impossible, space, solid, shapes, hands, beatlock, portal, phonefit, tall, trimix, devices,
+      topbar, studiopolish, roundtrip, surface, vstmelody, vstparity (web-stats.json rewritten: 8.10 -> 8.03 hits a bar,
+      on grid 0.82 -> 0.84, run-to-run noise; plain shapes run the same code). dev-crowding's worm-room check red in one
+      landscape room a run, on 1e9b8f2 too (controls): flaky list.
+    NOT CHECKED BY A MACHINE: how the Shepard stairs sound (does the climb fool the ear), whether the 3D drawings read as
+    impossible on Flah's screens, the GPU path (these always draw on the canvas, so not slower, but not GPU glass either),
+    frame cost on a slow phone (measured on this desktop, median a frame: Mobius 1.6 ms, torus 2.7, Klein 3.5, stairs
+    0.4; the lighter look (LITE) draws a quarter of the quads). The FM-1 half of 09 is still open.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

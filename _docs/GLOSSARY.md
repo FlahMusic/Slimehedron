@@ -28,6 +28,12 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   climbing low to high. Picked as "orb" in studio's shape menu; a new scale or range regrows it.
 - **Space**: `normal`, `portal` (two **wormholes**, each holding a wall for a bar, then sliding on), `curved` (hyperbolic). `TSPACE`, not `SPACE` (that name is taken). On **auto**, play
   mixes them in on 1 reform in 3; studio does too, but only while the slime is on. A shape or space picked by hand stays.
+- **Impossible shape** (site, `IMP_NAMES`, `_imp`): the Möbius strip, the Klein bottle, the torus and the Penrose stairs. Each
+  is a flat **chart** where the physics runs, some of its sides **glued**: a **seam** sends a ball out of one side and in
+  through its partner (mirrored when the glue **flips**). Each is its own space (no portal or curved). 2D draws the chart
+  with the textbook arrows; 3D draws the real surface on the canvas (the GPU tank stands down). The Klein bottle's and
+  the torus's notes are **floating bars** (struck from either side). The Penrose stairs' steps are **Shepard tones** (one
+  pitch class in every octave under a fixed bell), so a lap of whole octaves climbs for ever.
 - **View**: 3D (default) or 2D, a look, not a speed setting. The tank has one render look, glass (ADR 0012); the page's crayon art is
   not a tank look.
 - **Ball / note**: a bouncing note. It plays when it hits a wall. **Shot** balls (`mute:1`) don't re-play their first hit.

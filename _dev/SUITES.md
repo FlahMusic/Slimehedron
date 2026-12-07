@@ -1,7 +1,8 @@
 # Which suites to run
 
 Every suite: `node _dev/<name>.js` from the project root, with a server on :8765
-(`python3 -m http.server 8765`). One at a time: each one kills chromium when it starts.
+(`node _dev/serve.js`, or `python3 -m http.server 8765`; on Windows python's wedged twice on 2026-12-07: a second
+browser context never loaded). One at a time: each one kills chromium when it starts.
 Every page a suite opens presses a lesson's pulsing "listen" button the moment it pulses (`listenKid` in
 `browser.js`), like a kid who always listens first. `SLIME_LISTEN=wait` turns that off (dev-learn3 does).
 
@@ -19,7 +20,8 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the triangle mixer | dev-trimix (the knob lands where you press, a tile not a sticker, by the sound column, off the buttons) |
 | the header / transport / any control's size | dev-phonefit (Safari's real phone heights, 320 wide, the iPhone's bars, open panels, landscape phones up to 932 wide: the tank tall and clear, the keybed up), dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
 | play mode, the tank gestures, auto-notes | dev-hands, dev-ux, dev-firsttouch, dev-firstfive, dev-controls, dev-guide |
-| tank physics, spin, shapes, spaces | dev-hands, dev-space, dev-solid, dev-orb, dev-portal (the holes hold a bar), dev-beatlock, dev-revive, dev-fluid |
+| the impossible shapes (Mobius, Klein, torus, Penrose: `IMP_NAMES`, seams, floating bars, Shepard steps, their 3D drawing) | dev-impossible (~4 min: the glue ball by ball, both sides of a bar, the stairwell, a lap of whole octaves, 20 s busy flat and 3D, taps on the drawing, the menu and a song file; `SAB=noglue/noflip/onesided/stairwell/noshep` each turn it red) |
+| tank physics, spin, shapes, spaces | dev-hands, dev-space, dev-impossible, dev-solid, dev-orb, dev-portal (the holes hold a bar), dev-beatlock, dev-revive, dev-fluid |
 | the solid maths (any solid, orbs) | dev-solid, dev-orb, then `node _dev/solid-ref.js` and `cargo test` in `vst/` (the plugin checks against it) |
 | auto-notes pace per shape (the auto adjuster) | dev-autoadjust (~4 min, seeded) |
 | play mode's first minute (slime on, the tap bubble, the notes toggle under the tank) | dev-play, dev-firsttouch, dev-ux 1 |
@@ -70,6 +72,8 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
   the same box); the button shows its toast in ~20 ms in four runs alone. Its check waits 384 ms. Not chased yet.
 - `dev-crowding` [learn/landscape] "the worm has room of his own (4px to his nearest neighbour)" once (2026-11-30, fm1-emu
   running beside it), green on the rerun; that pass changed nothing learn draws on a phone. Not chased yet.
+  2026-12-07: the same check red in one landscape room a run ([play], then [tools]), and red on 1e9b8f2 too (controls:
+  [learn], then [play]): it moves from room to room, always 4 px. Not chased yet.
 - `dev-slimesound` [sine] "low-passed, not thinned": over 4 kHz read -3.6 / -4.8 / -11 / -18 dB some runs, -30..-37 the rest
   (needs -10); 2026-12-01, interleaved with c0f6dc0 as a control: that failed too (-7.4 once in 4). Not chased yet.
 - `dev-bassmix` 4. [play jazz]: live mix level, bass sometimes lands just over the 5 dB window.

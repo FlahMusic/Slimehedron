@@ -78,5 +78,11 @@ Research: `_docs/research/2026-12-01-chord-charts.md`.
 (charttest, 3 sabotages; the site's half still open); 04 auto notes + the scale lit (autonotes-check.sh, a sabotage);
 05 the drums page's rhythm, SONG's key journey. 06-12 open.
 
+09 ON THE SITE (2026-12-07, Flah: "make sure the shapes are being added correctly here too like my non euclidian or
+weird polygonal shaped stuff ... feel free to get more elaborate"): the Mobius strip, the Klein bottle, the torus (added:
+the Klein bottle without the flip) and the Penrose stairs, in studio's shape menu ("impossible") and play's 3D cycle; star
+and heart now in the menu too. A flat chart with glued seams (index.html IMPOSSIBLE SHAPES), the real surface drawn in
+3D on the canvas. dev-impossible (74 checks; 5 sabotages, each red). The FM-1 half of 09 is still open.
+
 ## Not checked by a machine
 How any of it sounds or feels; whether the impossible spaces read as impossible on a 240 px screen.

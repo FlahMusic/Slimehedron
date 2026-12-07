@@ -2312,7 +2312,7 @@ body.lp.mode-studio #chordBtn{top:auto!important;bottom:calc(var(--floor,0px) + 
 @media (max-width:820px) and (orientation:portrait){
   body.mode-studio{--triW:100px}
   body.mode-studio #triMix svg{width:var(--triW)!important}
-  body.mode-studio #stage{padding-bottom:calc(var(--triW) * .96 + 12px);align-items:flex-start}
+  body.mode-studio #stage{padding-bottom:calc(var(--triW) * .96 + 12px);align-items:safe center}   /* centred in the room it has (it sat at the top with 180-225 px empty under it on 390x844 / 412x915; 2026-12-07) */
   body.mode-studio.kb-open #stage{padding-bottom:max(215px, calc(var(--triW) * .96 + 12px))}
 }
 @media (max-width:820px) and (orientation:portrait) and (max-height:700px){body.mode-studio{--triW:84px}}   /* (a short phone: the tank wins the 16 px) */
@@ -2620,7 +2620,9 @@ body.lp.mode-studio #chordBtn{top:auto!important;bottom:calc(var(--floor,0px) + 
           <option value="9">nonagon</option><option value="10">decagon</option>
           <option value="11">hendecagon</option><option value="12">dodecagon</option>
           <option value="rhombus">◆ rhombus</option><option value="trapezoid">▱ trapezoid</option><option value="parallelogram">▰ parallelogram</option>
+          <option value="star">★ star</option><option value="heart">♥ heart</option>
           <optgroup label="solids (3D)"><option value="tetra">tetrahedron</option><option value="cube">cube</option><option value="octa">octahedron</option><option value="dodeca">dodecahedron</option><option value="icosa">icosahedron</option><option value="orb">orb (a wall per note)</option></optgroup>
+          <optgroup label="impossible"><option value="mobius">Möbius strip</option><option value="klein">Klein bottle</option><option value="torus">torus</option><option value="penrose">Penrose stairs</option></optgroup>
         </select>
       </div>
       <div class="row"><label>spin</label><input type="range" id="spin" min="-100" max="100" value="0"><span class="val" id="spinV">0</span></div>
@@ -5120,6 +5122,7 @@ function shapeVerts(shapeVal){
   if(isSolidName(String(shapeVal))){   // a solid: its middle slice, each corner tagged with the face its wall belongs to
     const P=String(shapeVal)===SOLID.name?SOLID.planes:solidPlanes(String(shapeVal)),sl=solidSlice(P,rot);
     const V=sl.map(v=>[CX+v.p[0],CY+v.p[1]]);V._tags=sl.map(v=>v.t);return V;}
+  if(isImpName(shapeVal)){const [x0,y0,x1,y1]=impBox(String(shapeVal));return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];}   // its flat piece (it turns only in 3D)
   const V=[],c=Math.cos(rot),s=Math.sin(rot); // rot = the spin slider, so shapes turn as a whole
   const put=(px,py)=>V.push([CX+(px*c-py*s),CY+(px*s+py*c)]); // place a point, rotated by the spin
   if(/^\d+$/.test(shapeVal)){const N=parseInt(shapeVal,10); // a plain number → that many equal sides
@@ -5367,6 +5370,7 @@ function _labOn(){try{return !!(LAB&&LAB._on);}catch(e){return false;}}   // LAB
 function polyConvex(v){const N=v.length;let sg=0;for(let i=0;i<N;i++){const a=v[i],b=v[(i+1)%N],c=v[(i+2)%N];
   const cr=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(cr)<1e-6)continue;const s=cr>0?1:-1;if(sg&&s!==sg)return false;sg=s;}return true;}
 function spaceFits(shapeVal,sp,verts){if(sp==='normal')return true;
+  if(isImpName(shapeVal))return false;   // each impossible shape is its own space
   if(sp==='portal')return true;   // two wormholes fit on any shape: nothing has to be glued (see PORTAL SPACE)
   if(isSolidName(String(shapeVal)))return sp==='curved';   // every solid is convex: it can be curved
   const v=verts||shapeVerts(shapeVal);
@@ -5408,6 +5412,7 @@ function buildEdges(shapeVal,sp){
   // "orb" (the menu) or an orb of the wrong size: the tank's note count picks the orb, so a new scale or range regrows it
   if(/^orb\d*$/.test(String(shapeVal))&&String(shapeVal)===String(S.shape)){const w=orbFor();if(w!==S.shape){S.shape=w;shapeVal=w;}}
   if(isSolidName(String(shapeVal))&&(String(shapeVal)!==SOLID.name||SOLID.td!==totalDegrees())&&!SOLID.from&&String(shapeVal)===String(S.shape))solidSet(String(shapeVal));   // a new scale or range re-notes the faces too
+  if(isImpName(shapeVal)&&!_labOn())return impEdges(String(shapeVal));   // see IMPOSSIBLE SHAPES
   let verts=shapeVerts(shapeVal);
   if(_labOn()||!spaceFits(shapeVal,sp,verts))sp='normal';
   if(sp==='curved'&&isSolidName(String(shapeVal))){const tags=verts._tags;   // a curved solid's slice: its corners, Klein -> Poincare
@@ -5430,8 +5435,84 @@ function buildEdges(shapeVal,sp){
   if(sp==='curved')curveEdges(edges,verts);
   return edges;
 }
-let edges=buildEdges(S.shape);
-function rebuild(){edges=buildEdges(S.shape);_brokenOrder=[];}
+// ================================================================================================
+//  IMPOSSIBLE SHAPES (FM-1 round 3 ticket 09, here on the site. Flah 2026-12-01: "really make it look mathematically
+//  impossible and crazy"; 2026-12-07: "since less constraints here feel free to get more elaborate with the shapes").
+//  Each is a flat piece of space where the physics runs as in any tank (the same walls, the same bounce), with some
+//  of its sides GLUED: a ball that leaves through a glued side (a SEAM) comes straight back in through its partner.
+//    mobius   a strip. Top and bottom are walls; left and right are glued with a half twist, so a ball out of the
+//             right comes in on the left upside down. The strip has ONE edge: its notes climb along the top, cross
+//             the twist and carry on along the bottom, back round to the start.
+//    klein    a square glued on all four sides: left to right straight, top to bottom flipped. No outer wall at
+//             all: the notes are bars floating inside, struck from either side.
+//    torus    the same square glued straight both ways (the donut): the Klein bottle without the flip.
+//    penrose  four flights of stairs round a stairwell, a step a note, climbing all the way round. Every note is a
+//             Shepard tone (its octaves under one fixed bell), so the stairs climb for ever and never get higher.
+//  2D draws the flat piece with its seams marked by the textbook arrows (matching arrows are glued) and a ball's
+//  ghost already coming in on the far side. 3D draws the real thing, turning (drawImp3D). The GPU tank stands down
+//  for these. No portal or curved space: each one IS its space. A crowded tank melts its oldest ball into the
+//  slime (the bars and the stairwell have no way out to drain through).
+// ================================================================================================
+const IMP_NAMES=['mobius','klein','torus','penrose'];
+function isImpName(v){return IMP_NAMES.indexOf(String(v))>=0;}
+function impBox(n){const h=n==='mobius'?R*0.4:n==='penrose'?R*0.95:R*0.8,w=n==='mobius'?R*1.02:h;return [CX-w,CY-h,CX+w,CY+h];}
+function impSteps(){const len=scaleObj().c.length;return Math.min(36,len*Math.max(1,Math.round(20/len)));}   // a whole number of octaves a lap
+const PEN_IN=0.5;   // the stairwell: the inner square's half-size over the outer's
+const PEN_FLOOR=-1.1;   // the stairs (3D): how thick each step's slab is, below its top
+function impEdges(n){
+  const [x0,y0,x1,y1]=impBox(n),td=totalDegrees()||1,E=[],SM=[];
+  const wall=(ax,ay,bx,by,deg,nx,ny,two,hue)=>{E.push({ax,ay,bx,by,nx,ny,deg,cents:centsForDegree(deg),hue:hue!=null?hue:deg/td,flash:0,broken:false,two:!!two,mx:(ax+bx)/2,my:(ay+by)/2});return E[E.length-1];};
+  const seam=(ax,ay,bx,by,nx,ny)=>{SM.push({ax,ay,bx,by,nx,ny});return SM.length-1;};
+  const glue=(a,b,flip)=>{SM[a].to=b;SM[b].to=a;SM[a].flip=SM[b].flip=flip;};
+  if(n==='mobius'){const K=6,D=wallDegrees(2*K,td),w=(x1-x0)/K;   // the one edge: along the top, then (past the twist) along the bottom
+    for(let i=0;i<K;i++)wall(x0+i*w,y0,x0+(i+1)*w,y0,D[i],0,1);
+    for(let i=0;i<K;i++)wall(x0+i*w,y1,x0+(i+1)*w,y1,D[K+i],0,-1);
+    glue(seam(x1,y0,x1,y1,-1,0),seam(x0,y0,x0,y1,1,0),true);}
+  else if(n==='klein'||n==='torus'){const K=8,D=wallDegrees(K,td),rr=(x1-x0)*0.27,hl=rr*Math.sin(Math.PI/K)*0.8;   // a broken ring of bars, climbing clockwise
+    for(let i=0;i<K;i++){const a=-Math.PI/2+i*2*Math.PI/K,cx=CX+Math.cos(a)*rr,cy=CY+Math.sin(a)*rr,tx=-Math.sin(a),ty=Math.cos(a);
+      wall(cx-tx*hl,cy-ty*hl,cx+tx*hl,cy+ty*hl,D[i],Math.cos(a),Math.sin(a),true);}
+    glue(seam(x1,y0,x1,y1,-1,0),seam(x0,y0,x0,y1,1,0),false);
+    glue(seam(x0,y0,x1,y0,0,1),seam(x0,y1,x1,y1,0,-1),n==='klein');}
+  else{const S2=impSteps(),q=Math.floor(S2/4),rem=S2-4*q,cnt=[0,1,2,3].map(s=>q+(s<rem?1:0)),ih=(x1-x0)/2*PEN_IN;
+    // clockwise from the top left: the top flight, the right, the bottom, the left. Each step is a piece of the outer
+    // wall and the matching piece of the stairwell's (the stairwell's walls face out, so they are struck from outside)
+    const O=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],I=[[CX-ih,CY-ih],[CX+ih,CY-ih],[CX+ih,CY+ih],[CX-ih,CY+ih]],NI=[[0,1],[-1,0],[0,-1],[1,0]];
+    let st=0;
+    for(let s=0;s<4;s++){const oa=O[s],ob=O[(s+1)%4],ia=I[s],ib=I[(s+1)%4],k=cnt[s];
+      for(let j=0;j<k;j++){const f0=j/k,f1=(j+1)/k,L=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+        const p0=L(oa,ob,f0),p1=L(oa,ob,f1),i0=L(ia,ib,f0),i1=L(ia,ib,f1);
+        for(const e of [wall(p0[0],p0[1],p1[0],p1[1],st,NI[s][0],NI[s][1],false,st/S2),wall(i0[0],i0[1],i1[0],i1[1],st,-NI[s][0],-NI[s][1],true,st/S2)]){e.shep=true;e.step=st;}
+        st++;}}
+    E._steps=S2;E._flights=cnt;}
+  E._verts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];E._area=(x1-x0)*(y1-y0)*(n==='penrose'?1-PEN_IN*PEN_IN:1);
+  E._space='normal';E._solid=null;E._imp=n;E._seams=SM.length?SM:null;E._box=[x0,y0,x1,y1];
+  return E;}
+// a ball out through a seam comes in through its partner: the same place along it (mirrored when the glue flips),
+// as far in as it had gone out, the same speed, turned to match. Its trail is cut so the draw does not smear it across.
+function impSeam(b,only){const SM=edges._seams;if(!SM)return false;
+  for(const s of (only?[only]:SM)){const d=(b.x-s.ax)*s.nx+(b.y-s.ay)*s.ny;if(d>=0)continue;
+    const ex=s.bx-s.ax,ey=s.by-s.ay,L=Math.hypot(ex,ey)||1,tx=ex/L,ty=ey/L;let t=((b.x-s.ax)*tx+(b.y-s.ay)*ty)/L;
+    if(t<-0.15||t>1.15)continue;t=Math.max(0,Math.min(1,t));
+    const P=SM[s.to],px=P.bx-P.ax,py=P.by-P.ay,PL=Math.hypot(px,py)||1,t2=s.flip?1-t:t,dd=Math.min(-d,BR);
+    const vt=b.vx*tx+b.vy*ty,vn=b.vx*s.nx+b.vy*s.ny,vt2=s.flip?-vt:vt;
+    b.x=P.ax+px*t2+P.nx*dd;b.y=P.ay+py*t2+P.ny*dd;
+    b.vx=vt2*px/PL-vn*P.nx;b.vy=vt2*py/PL-vn*P.ny;
+    b.px=b.x;b.py=b.y;if(b.trail)b.trail.length=0;b.seamN=(b.seamN||0)+1;return true;}
+  return false;}
+// THE SHEPARD TONE (Shepard 1964, JASA 36:2346): one pitch class sounded in every octave at once, each octave as loud
+// as a fixed bell over the range says. Up a step is up a step; once round, the set of octaves is the same set again,
+// so the stairs climb for ever. cents in -> [{c, w}] (w 0..1, the loudest first)
+function shepPartials(c){const span=1200*Math.max(1,S.octs||2),mid=span/2,sg=0.36*(span+1200),out=[];
+  const base=((c%1200)+1200)%1200;
+  for(let p=base-1200;p<=span+1200;p+=1200){const w=Math.exp(-Math.pow((p-mid)/sg,2));if(w>0.12)out.push({c:p,w});}
+  out.sort((a,b)=>b.w-a.w);const m=out.length?out[0].w:1;for(const q of out)q.w/=m;return out;}
+let _shep=0;   // the next trigger() is a Penrose step: sound it as a Shepard tone
+// never in the stairwell (a tap there, a rain drop, a ball out through a gap): out onto the nearest flight
+function penOut(b){const ih=(edges._box[2]-edges._box[0])/2*PEN_IN,dx=b.x-CX,dy=b.y-CY;
+  if(Math.abs(dx)<ih&&Math.abs(dy)<ih){if(Math.abs(dx)>Math.abs(dy))b.x=CX+Math.sign(dx||1)*(ih+BR+1);else b.y=CY+Math.sign(dy||1)*(ih+BR+1);}}
+var _imp=null;   // the impossible shape the tank is now (null for every other shape): edges._imp, readable before edges is
+let edges=buildEdges(S.shape);_imp=edges._imp||null;
+function rebuild(){edges=buildEdges(S.shape);_imp=edges._imp||null;_brokenOrder=[];}
 // AUTO-MODE WALL BREAK-OFF: every so often a random wall opens up (its note goes quiet, balls pour through the gap).
 // this thins a busy texture organically + shrinks the melodic palette so the line stays simple & singable. walls
 // reform after a while so the shape breathes. the current chord's ROOT wall is protected so harmony stays grounded.
@@ -5472,7 +5553,9 @@ var _noFeed=false;   // a seed's loop rings walls without telling the chord foll
 var _mute=false;     // a ball on its way out (THE AUTO ADJUSTER) bounces without a note
 var _hitPan=0;       // where the next note's hit was, -1 (left) .. 1 (right): set just before trigger(), used once
 function stageHalfW(){let m=0;if(typeof edges!=='undefined'&&edges)for(const e of edges)m=Math.max(m,Math.abs(e.ax-CX),Math.abs(e.bx-CX));return m>20?m:R;}
-function trigger(cents,imp,goo,now,pane){const pan=_hitPan;_hitPan=0;if(_mute&&!now)return;if(!now)AUTO.hits++;if(!pane&&!_noFeed)noteFeed(cents);goo=goo||0;let vel=Math.round(velForHit()*(1-goo*0.3)); // gooed notes land softer too
+function trigger(cents,imp,goo,now,pane){const pan=_hitPan;_hitPan=0;let xs=null;
+  if(_shep){_shep=0;if(!pane){const P=shepPartials(cents);if(P.length){cents=P[0].c;xs=P.slice(1);}}}   // a Penrose step: its loudest octave is THE note (MIDI, the chord brain), the rest ring under it
+  if(_mute&&!now)return;if(!now)AUTO.hits++;if(!pane&&!_noFeed)noteFeed(cents);goo=goo||0;let vel=Math.round(velForHit()*(1-goo*0.3)); // gooed notes land softer too
   if(pane)vel=Math.max(1,Math.round(vel*0.62)); // a glass pane is a soft chime under the walls, never a lead
   // A HAND GETS A FIRM NOTE. velForHit() can hand back 12 of 127 because the random range exists to
   // make rain sound like rain. A child who deliberately touches a wall and gets a note at 9% level
@@ -5481,8 +5564,10 @@ function trigger(cents,imp,goo,now,pane){const pan=_hitPan;_hitPan=0;if(_mute&&!
   // now=true skips the quantize queue. A HAND gets its note instantly; a ball still lands on the grid.
   // No music software quantizes live input as you play it, and a child cannot feel they caused a sound
   // that arrives on the next grid line.
-  if(S.quantize&&!now&&!goo&&qWait())pendingNotes.push({cents,vel,imp,goo,pan});else{   // gooed: as it hits (see BOUNCES LAND ON THE BEAT)
-    playSynth(freqFromCents(cents),vel,imp,undefined,!!now,undefined,pan);sendMidi(cents,vel,imp);}} // every note also teaches the chord brain
+  if(xs&&xs.length)vel=Math.max(1,Math.round(vel*0.8));   // the octaves add up: the whole tone as loud as one note
+  if(S.quantize&&!now&&!goo&&qWait())pendingNotes.push({cents,vel,imp,goo,pan,xs});else{   // gooed: as it hits (see BOUNCES LAND ON THE BEAT)
+    playSynth(freqFromCents(cents),vel,imp,undefined,!!now,undefined,pan);sendMidi(cents,vel,imp);shepUnder(xs,vel,imp,!!now,pan);}} // every note also teaches the chord brain
+function shepUnder(xs,vel,imp,now,pan){if(xs)for(const q of xs)playSynth(freqFromCents(q.c),Math.max(1,Math.round(vel*q.w)),imp,undefined,now,undefined,pan);}
 function jitter(b){if(S.chaos<=0)return;const sp=Math.hypot(b.vx,b.vy);const a=Math.atan2(b.vy,b.vx)+(Math.random()-0.5)*S.chaos*2.2; // perturb angle only — speed stays steady
   b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;}
 
@@ -5576,6 +5661,12 @@ function splash(x,y,inx,iny,hue){
 }
 // deflect a mover inward off the solid boundary
 function bounceInside(o){ // deflect inward off intact walls; broken walls let stuff spill through
+  if(_imp){const B=edges._box,m=o.r;   // the goo stays on the flat piece (it is not a ball: no seams), out of the stairwell
+    if(o.x<B[0]+m){o.x=B[0]+m;if(o.vx<0)o.vx*=-0.7;}if(o.x>B[2]-m){o.x=B[2]-m;if(o.vx>0)o.vx*=-0.7;}
+    if(o.y<B[1]+m){o.y=B[1]+m;if(o.vy<0)o.vy*=-0.7;}if(o.y>B[3]-m){o.y=B[3]-m;if(o.vy>0)o.vy*=-0.7;}
+    if(_imp==='penrose'){const ih=(B[2]-B[0])/2*PEN_IN+m,dx=o.x-CX,dy=o.y-CY;
+      if(Math.abs(dx)<ih&&Math.abs(dy)<ih){if(ih-Math.abs(dx)<ih-Math.abs(dy)){o.x=CX+Math.sign(dx||1)*ih;o.vx*=-0.5;}else{o.y=CY+Math.sign(dy||1)*ih;o.vy*=-0.5;}}}
+    return;}
   if(edges._space==='curved'){ // curved walls: the inside of the tank is OUTSIDE each wall's circle
     for(const e of edges){if(e.broken||!e.cr)continue;const dx=o.x-e.ccx,dy=o.y-e.ccy,d=Math.hypot(dx,dy)||1,m=e.cr+o.r;
       if(d<m){const nx=dx/d,ny=dy/d;o.x=e.ccx+nx*m;o.y=e.ccy+ny*m;const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.7*vn*nx;o.vy-=1.7*vn*ny;}}}
@@ -5689,13 +5780,13 @@ function gooBurstStep(segs){
 // play-mode shape order: round/high-sided & culturally-loved first (heart, near-round dodecagon, star),
 // so a kid's eye is rewarded early and they stay. tweak this list to change what shows and when!
 const KIDCYCLE=['12','8','6','10','5','rhombus','4','trapezoid'];let kidIdx=0;
-const KIDCYCLE3D=['icosa','12','cube','8','dodeca','6','octa','10','tetra','5','rhombus','4'];   // in 3D the real solids come round too // rounded/fundamental shapes only — no concave gimmicks that trap balls
+const KIDCYCLE3D=['icosa','12','mobius','cube','8','dodeca','penrose','6','octa','torus','10','tetra','klein','5','rhombus','4'];   // the impossible shapes come round too (3D only: flat, they are a chart)   // in 3D the real solids come round too // rounded/fundamental shapes only — no concave gimmicks that trap balls
 function beginReform(now){ // last drop fell — pick the next shape, every shard springs home from the wreckage
   fillState="reform";reformStart=now;
   if(S.randomShape&&!_shapePinned){
     if(S.mode==='play'){ // KIDS: lead with the rounded & beloved shapes (research: kids favor round/curved/symmetric + heart/star) to hold attention
       const cyc=VIEW.d3?KIDCYCLE3D:KIDCYCLE;nextShape=cyc[kidIdx%cyc.length];kidIdx++;prevShape=String(S.shape);}
-    else{const pool=["3","4","5","6","7","8","9","10","11","12","rhombus","trapezoid","parallelogram"].concat(VIEW.d3?SOLID_SEEDS:[]).filter(v=>v!==String(S.shape)&&v!==prevShape);
+    else{const pool=["3","4","5","6","7","8","9","10","11","12","rhombus","trapezoid","parallelogram"].concat(VIEW.d3?SOLID_SEEDS:[],IMP_NAMES).filter(v=>v!==String(S.shape)&&v!==prevShape);
       nextShape=pool[Math.floor(Math.random()*pool.length)];prevShape=String(S.shape);}}
   else nextShape=String(S.shape);
   _nextSpace=rollSpace(nextShape);
@@ -5801,7 +5892,7 @@ function fillPhysics(now){
 // downbeat, and harder the fuller the tank - so a ball crossing the middle meets goo in a different
 // place, at a different moment, every bar. A ball pushes the goo aside as it passes and the goo slows the
 // ball down: one physics, both ways. The flat 2D tank keeps its own goo, untouched.
-function goo3D(){return VIEW.d3&&!_labOn();}
+function goo3D(){return VIEW.d3&&!_labOn()&&!_imp;}   // an impossible shape's goo is its flat one, drawn on the surface
 // where the music is, in beats, read off the audio clock; the plain tempo when the band is not playing
 function beatNow(){
   try{if((drumOn||bandOn)&&AC&&S.playing){const sd=drumStepDur(),heard=AC.currentTime-(AC.outputLatency||AC.baseLatency||0);if(sd>0)return (drumStep-(drumTime-heard)/sd)/drumSPB();}}catch(e){}   // 'heard': the speakers lag the audio clock, so the goo pulses with what you hear
@@ -6261,7 +6352,9 @@ function step(){
   if(LAB&&LAB._hold)return; // a lesson has frozen the world to explain what just happened
   // GRACEFUL DRAIN: when the tank gets crowded, open a wall so the oldest balls drift OUT through the gap and leave
   // on their own (the off-screen cleanup removes them) — NO more instant despawn-flash. walls reform later so it breathes.
-  if(fillState==='fill'&&balls.length>MAXBALLS&&!edges.some(e=>e.broken))breakWall();
+  if(fillState==='fill'&&balls.length>MAXBALLS){
+    if(_imp&&_imp!=='mobius'){const nw=performance.now();if(nw-_lastBreak>650){_lastBreak=nw;const o=balls.find(q=>!q.leave&&!q.seed&&!q.lab);if(o)o.leave=true;}}   // no way out: the oldest melts into the slime
+    else if(!edges.some(e=>e.broken))breakWall();}
   // AUTO gravity: a WHISPER — just enough drift so a full tank feels a touch heavier, never a fall.
   const g=settleAmt()*0.09, ts=ballSpeed(), gy=g*0.55, s3=solid3D();
   if(s3){_solidOpen.clear();for(const e of edges)if(e.broken&&(e.reform||0)<0.55&&e.face!=null)_solidOpen.add(e.face);}   // an open wall of the slice opens its face
@@ -6288,25 +6381,28 @@ function step(){
         // OUT of reflects it. The old code only bounced when inPoly()==true, so a ball whose center crossed the wall
         // plane read "outside" and skipped the bounce entirely -> tunneled straight through. This can't happen now.
         let hitWall=false;
+        if(_imp&&impSeam(b))hitWall=true;   // through a seam and back in the other side (see IMPOSSIBLE SHAPES)
+        if(_imp==='penrose')penOut(b);
         for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue; // open gap (or barely-reformed) = balls pour through, note silent; once it's >55% faded-in it starts catching balls again
-          const dist=(b.x-e.ax)*e.nx+(b.y-e.ay)*e.ny;
+          let dist=(b.x-e.ax)*e.nx+(b.y-e.ay)*e.ny,nx=e.nx,ny=e.ny;
+          if(e.two&&dist<0){dist=-dist;nx=-nx;ny=-ny;}   // a floating bar (IMPOSSIBLE SHAPES): struck from whichever side the ball is on
           if(dist<BR){ // only when the ball is on/behind this wall's inward face…
             // …and actually within this finite segment's span (not off past a corner, so corners stay open to escape)
             const ex=e.bx-e.ax,ey=e.by-e.ay,L2=ex*ex+ey*ey||1,t=((b.x-e.ax)*ex+(b.y-e.ay)*ey)/L2;
             if(t<-0.05||t>1.05)continue;
-            const vn=b.vx*e.nx+b.vy*e.ny;
-            if(vn<0&&WORM.on){const ei=edges.indexOf(e),W=wormAt(false,ei,b.x-CX-dist*e.nx,b.y-CY-dist*e.ny,VIEW.d3&&!_labOn()?((b.z==null?0.5:b.z)-0.5)*BOXD:0);   // a wormhole on this wall (see PORTAL SPACE)
+            const vn=b.vx*nx+b.vy*ny;
+            if(vn<0&&WORM.on){const ei=edges.indexOf(e),W=wormAt(false,ei,b.x-CX-dist*nx,b.y-CY-dist*ny,VIEW.d3&&!_labOn()?((b.z==null?0.5:b.z)-0.5)*BOXD:0);   // a wormhole on this wall (see PORTAL SPACE)
               if(W){wormEnter(b,W,b.x-CX,b.y-CY,VIEW.d3&&!_labOn()?((b.z==null?0.5:b.z)-0.5)*BOXD:0,b.vx,b.vy,VIEW.d3?(b.vz||0)*BOXD:0);hitWall=true;break;}}
-            if(vn<0){hitWall=true;b.vx-=2*vn*e.nx;b.vy-=2*vn*e.ny;jitter(b);b.x+=(BR-dist)*e.nx;b.y+=(BR-dist)*e.ny;e.flash=1;
+            if(vn<0){hitWall=true;b.vx-=2*vn*nx;b.vy-=2*vn*ny;jitter(b);b.x+=(BR-dist)*nx;b.y+=(BR-dist)*ny;e.flash=1;
               const nw=performance.now();
-              if(b.mute){b.mute=0;e.flash=1;(_splashZ=VIEW.d3?(b.z||0):0.5,splash(b.x,b.y,e.nx,e.ny,e.hue));}else
+              if(b.mute){b.mute=0;e.flash=1;(_splashZ=VIEW.d3?(b.z||0):0.5,splash(b.x,b.y,nx,ny,e.hue));}else
               if(!b.lastHit||nw-b.lastHit>60){b.lastHit=nw;
                 const gd=gooAt(b.x,b.y,b.z),under=gd>0.3,depth=under?Math.min(1,(gd-0.3)/0.6):0;
                 if(under&&!b.visc)b.visc=0.80+Math.random()*0.12;
                 const goo=under?Math.min(1,(0.35+0.65*depth)*((1-b.visc)/0.2)):0; // how gooed-up THIS ball is right now
-                _hitPan=(b.x-CX)/stageHalfW();trigger(e.cents,Math.min(1,Math.abs(vn)/(ts||1))*(1-goo*0.45),goo); // goo-slathered hits ring softer & rounder
+                _hitPan=(b.x-CX)/stageHalfW();_shep=e.shep?1:0;trigger(e.cents,Math.min(1,Math.abs(vn)/(ts||1))*(1-goo*0.45),goo); // goo-slathered hits ring softer & rounder
                 if(LAB._hit){try{LAB._hit(e.deg,e.cents);}catch(err){}} // the lesson hears every wall the child rings
-                (_splashZ=VIEW.d3?(b.z||0):0.5,splash(b.x,b.y,e.nx,e.ny,e.hue));}}}} // splash carries the note's color into the pool
+                (_splashZ=VIEW.d3?(b.z||0):0.5,splash(b.x,b.y,nx,ny,e.hue));}}}} // splash carries the note's color into the pool
         if(b.warp){killed=true;break;}
         // despawn only a ball that truly left the arena through an open corner (never bounced, wandered far off-screen)
         if(!hitWall&&!inPoly(b.x,b.y,edges._verts)&&(b.x<-80||b.x>W+80||b.y<-80||b.y>H+80)){balls.splice(bi,1);killed=true;break;}
@@ -6325,7 +6421,7 @@ function step(){
     // FRONT pane a high chord tone. More notes, all of them in the chord, so more can never mean wrong.
     // Lessons keep every ball on the front glass, exactly as before.
     if(!s3)b.pz=b.z==null?0:b.z;
-    if(!VIEW.d3||(LAB&&LAB._on)){b.z=0;}
+    if(!VIEW.d3||(LAB&&LAB._on)||_imp){b.z=0;}   // an impossible shape is a surface: no depth to cross (its 3D is the drawing)
     else if(s3){if(fillState==="fill"&&g>0){const G=boxGravity();b.vx+=G[0]*gy;b.vz=(b.vz||0)+G[2]*gy/BOXD;}}   // a solid: depth is handled in solidSub
     else if(fillState==="fill"&&b.vz){
       if(g>0){const G=boxGravity();b.vx+=G[0]*gy;b.vz+=G[2]*gy/BOXD;}   // the tilted box: gravity leans balls toward a pane too
@@ -6394,6 +6490,7 @@ function gridAhead(n){const out=[];let t=lastTick,c=tickCount;for(let i=0;i<n;i+
 // turning frame, a few ticks at a time, until the ball first meets a wall.
 function hitTicks(b){let best=Infinity;
   if(edges._space==='curved')return best;   // a curved path: not steered; the note still waits at most QWAIT for the grid
+  if(_imp)return impHitTicks(b);   // floating bars and seams: walked forward (see IMPOSSIBLE SHAPES)
   const solid=solid3D()&&!!edges._solid,w=_rotV;
   if(!solid&&VIEW.d3&&!_labOn()&&b.vz){const t=b.vz<0?b.z/(-b.vz*(b.tq||1)):(1-b.z)/(b.vz*(b.tq||1));if(t>=0)best=t;}   // the front and back panes
   const c=Math.cos(rot),s=Math.sin(rot),X=b.x-CX,Y=b.y-CY,Z=solid?((b.z==null?0.5:b.z)-0.5)*BOXD:0,VZ=solid?(b.vz||0)*BOXD:0;
@@ -6405,6 +6502,22 @@ function hitTicks(b){let best=Infinity;
   for(let t=DT;t<=Math.min(best,320);t+=DT)for(let k=0;k<W.length;k++){const r=room(t,k);
     if(prev[k]>0&&r<=0){const hit=t-DT*r/(r-prev[k]);if(hit<best)best=hit;}prev[k]=r;}   // first wall the ball meets, between two samples by straight line
   return best;}
+// ticks until a ball on an impossible shape next rings a wall: straight flight to the first wall it meets (a floating
+// bar from either side), followed once through a seam if it reaches one first
+function impHitTicks(b){let x=b.x,y=b.y,vx=b.vx,vy=b.vy,acc=0;
+  for(let hop=0;hop<2;hop++){let best=Infinity,sT=Infinity,sm=null;
+    for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue;
+      const d=(x-e.ax)*e.nx+(y-e.ay)*e.ny,vn=vx*e.nx+vy*e.ny,sd=e.two&&d<0?-1:1,dn=d*sd,vs=vn*sd;
+      if(vs>=-1e-6||dn<BR)continue;const t=(dn-BR)/(-vs);if(t>=best)continue;
+      const ex=e.bx-e.ax,ey=e.by-e.ay,L2=ex*ex+ey*ey||1,u=((x+vx*t-e.ax)*ex+(y+vy*t-e.ay)*ey)/L2;
+      if(u>=-0.05&&u<=1.05)best=t;}
+    for(const s of (edges._seams||[])){const d=(x-s.ax)*s.nx+(y-s.ay)*s.ny,vn=vx*s.nx+vy*s.ny;if(vn>=-1e-6)continue;
+      const t=d/(-vn);if(t>=0&&t<sT){sT=t;sm=s;}}
+    if(best<=sT)return acc+best;
+    if(!sm)return Infinity;
+    const q={x:x+vx*sT-sm.nx*0.01,y:y+vy*sT-sm.ny*0.01,vx,vy,trail:null},ok=impSeam(q,sm);   // across, as the ball will go
+    if(!ok)return Infinity;acc+=sT;x=q.x;y=q.y;vx=q.vx;vy=q.vy;}
+  return Infinity;}
 function beatLock(b,now){
   if(b.leave||!S.quantize||!S.playing||b.mute||_labOn()||(fillState==="fill"&&gooAt(b.x,b.y,b.z)>0.3)){b.tq=(b.tq||1)+(1-(b.tq||1))*0.2;b.tg=0;return;}
   if((b._bl=(b._bl||0)+1)%2)return;   // steering every other tick is plenty, and halves the cost
@@ -6430,7 +6543,7 @@ function transport(now){
       for(const p of pendingNotes){const k=Math.round(p.cents);if(seen.has(k))continue;seen.add(k);
         // (a gooed note never waits here any more: it plays as the ball hits, so the goo's smear off the beat
         // is one you can see as well as hear - see BOUNCES LAND ON THE BEAT)
-        playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,undefined,p.pan);sendMidi(p.cents,p.vel,p.imp);}
+        playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,undefined,p.pan);sendMidi(p.cents,p.vel,p.imp);shepUnder(p.xs,p.vel,p.imp,false,p.pan);}
       pendingNotes.length=0;}
   }
   // SLIME (auto) MODE = SPARSE & floaty, like the original rain that flowed nicely. one gentle note every ~2 beats,
@@ -6925,6 +7038,173 @@ function draw3D(){viewTick();
     ctx.fillStyle='rgba(255,255,255,'+(0.16*_pane.front).toFixed(3)+')';ctx.fill();}
   drawShape();drawDebris();ctx.restore();
   _pane.front*=0.86;}
+// ===== DRAWING THE IMPOSSIBLE SHAPES (see IMPOSSIBLE SHAPES) =====
+// 2D: the flat piece. Its seams are dashed, each with the arrows that say how it is glued (the same number of arrows
+// are one seam; arrows that point opposite ways meet with a flip), and a ball near a seam already shows as a ghost
+// coming in on the other side. The stairs are shaded darker to lighter as they climb, so the last step, the lightest,
+// sits right beside the first, the darkest.
+function impGhost(s,x,y){const SM=edges._seams,d=(x-s.ax)*s.nx+(y-s.ay)*s.ny,ex=s.bx-s.ax,ey=s.by-s.ay,L2=ex*ex+ey*ey||1,t=((x-s.ax)*ex+(y-s.ay)*ey)/L2;
+  if(d<0||d>BR*4||t<0||t>1)return null;const P=SM[s.to],t2=s.flip?1-t:t;
+  return [P.ax+(P.bx-P.ax)*t2-P.nx*d,P.ay+(P.by-P.ay)*t2-P.ny*d,1-d/(BR*4)];}
+function penCells(){const B=edges._box,[x0,y0,x1,y1]=B,ih=(x1-x0)/2*PEN_IN,cnt=edges._flights,S2=edges._steps,out=[];
+  const O=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],I=[[CX-ih,CY-ih],[CX+ih,CY-ih],[CX+ih,CY+ih],[CX-ih,CY+ih]],L=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+  let st=0;for(let s=0;s<4;s++)for(let j=0;j<cnt[s];j++){const f0=j/cnt[s],f1=(j+1)/cnt[s];
+    out.push({i:st++,s,pts:[L(O[s],O[(s+1)%4],f0),L(O[s],O[(s+1)%4],f1),L(I[s],I[(s+1)%4],f1),L(I[s],I[(s+1)%4],f0)]});}
+  return out;}
+function drawImp2D(){const n=_imp,[x0,y0,x1,y1]=edges._box,ph=performance.now()*0.000012;
+  ctx.save();
+  if(n==='penrose'){const S2=edges._steps,lit=new Map();for(const e of edges)lit.set(e.step,Math.max(lit.get(e.step)||0,e.flash||0));
+    for(const c of penCells()){const k=c.i/(S2-1),f=lit.get(c.i)||0;ctx.beginPath();c.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+      ctx.fillStyle=`hsla(${_auroraFrom(AURORA,(c.i/S2+ph)%1)},${55+30*f}%,${(52+36*k).toFixed(0)}%,${(0.42+0.3*f).toFixed(3)})`;ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(c.pts[0][0],c.pts[0][1]);ctx.lineTo(c.pts[3][0],c.pts[3][1]);ctx.stroke();}   // the riser at the step's start
+    // which way is up: a chevron on each flight, pointing the way the notes climb
+    ctx.strokeStyle='rgba(74,65,112,.55)';ctx.lineWidth=3;ctx.lineCap='round';const mid=(x1-x0)/2*(1+PEN_IN)/2;
+    [[0,-1,1,0],[1,0,0,1],[0,1,-1,0],[-1,0,0,-1]].forEach(([ox,oy,dx,dy])=>{const cx=CX+ox*mid,cy=CY+oy*mid,a=12;
+      ctx.beginPath();ctx.moveTo(cx-dx*a-dy*a*0.8,cy-dy*a+dx*a*0.8);ctx.lineTo(cx,cy);ctx.lineTo(cx-dx*a+dy*a*0.8,cy-dy*a-dx*a*0.8);ctx.stroke();});}
+  else{ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeStyle='rgba(150,120,220,.25)';ctx.lineWidth=2;ctx.strokeRect(x0,y0,x1-x0,y1-y0);}
+  const SM=edges._seams;
+  if(SM){ctx.lineCap='round';
+    SM.forEach((s,k)=>{const P=k<s.to?0:1,cnt=(k<2?1:2),dir=(P&&s.flip)?-1:1,ex=s.bx-s.ax,ey=s.by-s.ay,L=Math.hypot(ex,ey)||1,tx=ex/L*dir,ty=ey/L*dir;
+      ctx.setLineDash([10,9]);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.moveTo(s.ax,s.ay);ctx.lineTo(s.bx,s.by);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='rgba(120,92,196,.85)';ctx.lineWidth=3.5;
+      for(let c=0;c<cnt;c++){const mx=(s.ax+s.bx)/2+tx*(c-(cnt-1)/2)*16,my=(s.ay+s.by)/2+ty*(c-(cnt-1)/2)*16,a=11;   // a chevron along the seam
+        ctx.beginPath();ctx.moveTo(mx-tx*a+ty*a*0.8,my-ty*a-tx*a*0.8);ctx.lineTo(mx,my);ctx.lineTo(mx-tx*a-ty*a*0.8,my-ty*a+tx*a*0.8);ctx.stroke();}});}
+  ctx.restore();
+  drawParticles();drawShape();drawDebris();
+  if(SM)for(const b of balls){if(b.warp)continue;const bx=lerpX(b),by=lerpY(b);   // the ghosts: already coming in on the other side
+    for(const s of SM){const g=impGhost(s,bx,by);if(!g)continue;ctx.globalAlpha=0.45*g[2];const R2=BR*2.2;ctx.drawImage(ballSprite(Math.round(b.hue*360),false),g[0]-R2,g[1]-R2,R2*2,R2*2);}}
+  ctx.globalAlpha=1;
+  drawBalls();}
+// 3D: the real thing. The flat piece is a chart of a surface: a point (x, y) of it is a point (u, v) of the surface,
+// so the physics runs flat and the drawing bends it. Each surface turns on its own axis (the spin, a flick and the
+// tempo turn it); the quads are drawn far to near. The seams vanish: on the surface there is nothing there.
+const IMPV={a:0,last:0,pick:[],asp:1};
+// a tank shown taller than it is wide (play on a portrait phone: the canvas at 2:3, see the tall-phone spec) stretches
+// whatever is drawn on it. A flat shape may squash as it turns; a surface must not, so these drawings undo it
+function impAsp(){try{const r=cv.getBoundingClientRect();if(r.width>0&&r.height>0)return Math.min(1,(r.width/r.height)*(H/W));}catch(e){}return 1;}
+function impSurf(n,u,v){
+  if(n==='mobius'){const th=2*Math.PI*u,s=2*v-1,Rb=R*0.62,w=R*0.4,r=Rb+w*s*Math.cos(th/2);return [r*Math.cos(th),r*Math.sin(th),w*s*Math.sin(th/2)];}
+  if(n==='torus'){const th=2*Math.PI*u,ph=2*Math.PI*v,Rt=R*0.6,rt=R*0.28,r=Rt+rt*Math.cos(ph);return [r*Math.cos(th),r*Math.sin(th),rt*Math.sin(ph)];}
+  // the Klein bottle as a bottle (the classic immersion; the formula after Ashley & others, e.g. Wolfram MathWorld
+  // "Klein Bottle"): along the bottle (u 0..pi) is the flat piece's y, round the tube is its x, and the bottle's two
+  // ends meet with the tube's angle mirrored (v -> pi - v), which is the flat piece's flipped seam.
+  const a=Math.PI*v,b=Math.PI/2+2*Math.PI*u,c=Math.cos(a),s=Math.sin(a),cv=Math.cos(b),sv=Math.sin(b),c2=c*c,c4=c2*c2,c6=c4*c2,K=R*0.44;
+  const x=-2/15*c*(3*cv-30*s+90*c4*s-60*c6*s+5*c*cv*s);
+  const y=-1/15*s*(3*cv-3*c2*cv-48*c4*cv+48*c6*cv-60*s+5*c*cv*s-5*c2*c*cv*s-80*c4*c*cv*s+80*c6*c*cv*s);
+  const z=2/15*(3+5*c*s)*sv;
+  return [(x-0.15)*K,-(y-2.1)*K,z*K];}
+// a surface point -> the screen: turned on its axis, leaned toward you, in perspective. [sx, sy, depth (+ = far), scale]
+function impView(n,p){const A=n==='klein'?0.85*Math.sin(IMPV.a)+rot:IMPV.a+rot,ca=Math.cos(A),sa=Math.sin(A);let x,y,z;   // the bottle sways about its face-on view (side-on it is just a capsule); the rest turn right round
+  if(n==='klein'){x=p[0]*ca+p[2]*sa;z=-p[0]*sa+p[2]*ca;y=p[1];const t=0.32,ct=Math.cos(t),st=Math.sin(t);const y2=y*ct-z*st;z=y*st+z*ct;y=y2;}
+  else{const t=n==='torus'?1.0:0.8,ct=Math.cos(t),st=Math.sin(t);x=p[0]*ca-p[1]*sa;const y1=p[0]*sa+p[1]*ca;y=y1*ct-p[2]*st;z=y1*st+p[2]*ct;}
+  const f=CAM/(CAM+z);return [CX+x*f,CY+y*f*IMPV.asp,z,f,x,y];}
+// the stairs, as Penrose drew them (Penrose & Penrose 1958, Brit. J. Psychol. 49:31): four flights in isometric view,
+// the two that come toward you longer than the two going away, which is exactly what lets the climb close on itself
+// on paper. Step i rises i*dh; its block stands on the floor. Returns the blocks in their own iso units.
+let _penIso=null;
+function penIso(){const S2=edges._steps,key=S2+'|'+edges._flights.join(',');if(_penIso&&_penIso.key===key)return _penIso;
+  // flights a step apart in length (5 4 3 2 for 14 steps): the loop closes across the page when the last flight's run
+  // is (c1 + c2 - c0) / c3, and up and down when every step rises dh = (c0 + c1 - c2 - c3 r3) / (2 steps). Of the spreads
+  // that close, the one whose rise is nearest a fifth of a run (stairs, not a ramp or a wall)
+  let c=null,r3=1,dh=0.18,bd=9;const m=S2/4;
+  for(let dl=0.4;dl<=2.01;dl+=0.1){const cc=[0,1,2].map(k=>Math.max(1,Math.round(m+(1.5-k)*dl)));cc.push(S2-cc[0]-cc[1]-cc[2]);if(cc[3]<1)continue;
+    const rr=(cc[1]+cc[2]-cc[0])/cc[3];if(rr<0.6||rr>1.6)continue;const d=(cc[0]+cc[1]-cc[2]-cc[3]*rr)/(2*S2);if(d<=0.04)continue;
+    if(Math.abs(d-0.2)<bd){bd=Math.abs(d-0.2);c=cc;r3=rr;dh=d;}}
+  if(!c){const q=Math.floor(S2/4);c=[S2-3*q,q,q,q];r3=(c[1]+c[2]-c[0])/c[3];dh=(c[0]+c[1]-c[2]-c[3]*r3)/(2*S2);}
+  const r=[1,1,1,r3],D=[[1,0],[0,1],[-1,0],[0,-1]],Wd=1.25;
+  const steps=[];let x=0,y=0,i=0;
+  for(let s=0;s<4;s++)for(let j=0;j<c[s];j++){const d=D[s],run=r[s];steps.push({i,s,x,y,dx:d[0]*run,dy:d[1]*run,h:i*dh});x+=d[0]*run;y+=d[1]*run;i++;}
+  return _penIso={key,steps,dh,Wd,c};}
+function isoP(x,y,h){return [(x-y)*0.866,(x+y)*0.5-h];}
+// the block of step k: its top face's four corners (iso units) and the world frame to put a ball on it
+function penBlock(st,Wd){const L=Math.hypot(st.dx,st.dy)||1,ax=st.dx/L,ay=st.dy/L,nx=-ay,ny=ax;   // across: to the left of the climb (the stairwell side)
+  const ext=st.last?Wd/2:0,ox=st.x-nx*Wd/2,oy=st.y-ny*Wd/2,ex=st.dx+ax*ext,ey=st.dy+ay*ext;
+  return {ox,oy,ex,ey,nx:nx*Wd,ny:ny*Wd};}
+function penFrame(){const P=penIso(),pts=[];
+  P.steps.forEach((st,k)=>{st.last=k===P.steps.length-1||P.steps[k+1].s!==st.s;const B=penBlock(st,P.Wd);
+    for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]])pts.push(isoP(B.ox+B.ex*a+B.nx*b,B.oy+B.ey*a+B.ny*b,st.h));
+    pts.push(isoP(B.ox,B.oy,st.h+PEN_FLOOR));});
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;for(const p of pts){mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mny=Math.min(mny,p[1]);mxy=Math.max(mxy,p[1]);}
+  const A=IMPV.asp,k=Math.min(R*1.95/(mxx-mnx),R*2.15/((mxy-mny)*A)),ky=k*A;return {k,ky,ox:CX-(mnx+mxx)/2*k,oy:CY-(mny+mxy)/2*ky};}
+// a point of the flat stairs -> its step, how far along it and how far across (0 the outer wall, 1 the stairwell)
+function penWhere(x,y){const [x0,y0,x1,y1]=edges._box,hx=(x1-x0)/2,ih=hx*PEN_IN,dx=x-CX,dy=y-CY,cnt=edges._flights;
+  let s,al,ac;   // side, along (-1..1 of the outer side), across (distance in from the outer wall)
+  if(Math.abs(dy)>=Math.abs(dx))s=dy<0?0:2;else s=dx>0?1:3;
+  if(s===0){al=dx;ac=hx+dy;}else if(s===1){al=dy;ac=hx-dx;}else if(s===2){al=-dx;ac=hx-dy;}else{al=-dy;ac=hx+dx;}
+  const w=Math.max(0,Math.min(1,ac/(hx-ih))),half=hx-w*(hx-ih),f=Math.max(0,Math.min(0.9999,(al+half)/(2*half)));
+  let i=0;for(let k=0;k<s;k++)i+=cnt[k];const j=Math.floor(f*cnt[s]);return {i:i+j,f:f*cnt[s]-j,w};}
+function impProj(x,y){const n=_imp,[x0,y0,x1,y1]=edges._box;
+  if(n==='penrose'){const P=penIso(),F=IMPV.pf||(IMPV.pf=penFrame()),q=penWhere(x,y),st=P.steps[Math.min(P.steps.length-1,q.i)],B=penBlock(st,P.Wd);
+    const p=isoP(B.ox+B.ex*q.f+B.nx*q.w,B.oy+B.ey*q.f+B.ny*q.w,st.h);return [F.ox+p[0]*F.k,F.oy+p[1]*F.ky,st.d!=null?st.d:-(st.x+st.y),1,q.i];}   // depth: its step's (see drawImp3D)
+  return impView(n,impSurf(n,(x-x0)/(x1-x0),(y-y0)/(y1-y0)));}
+function drawImp3D(){const n=_imp,now=performance.now(),dt=Math.min(100,IMPV.last?now-IMPV.last:16.7)/1000;IMPV.last=now;
+  wallUpkeep();IMPV.asp=impAsp();
+  if(particles.length&&(++mFrame%10===0||!mMask))measureFill();   // the goo map the balls wade through
+  let secBar=4*60/(S.bpm||80);try{secBar=drumBar()*drumStepDur();}catch(e){}
+  if(!_reduced&&S.playing&&n!=='penrose')IMPV.a+=(2*Math.PI)*dt/(16*Math.max(0.2,secBar));   // a turn every 16 bars
+  const ph=now*0.000012,items=[],[x0,y0,x1,y1]=edges._box;
+  if(n==='penrose'){IMPV.pf=penFrame();const P=penIso(),F=IMPV.pf,lit=new Map();for(const e of edges)lit.set(e.step,Math.max(lit.get(e.step)||0,e.flash||0));
+    const S2=P.steps.length;
+    P.steps.forEach(st=>{const B=penBlock(st,P.Wd),C=[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>[B.ox+B.ex*a+B.nx*b,B.oy+B.ey*a+B.ny*b]);
+      const sc=p=>[F.ox+p[0]*F.k,F.oy+p[1]*F.ky],top=C.map(c=>sc(isoP(c[0],c[1],st.h))),bot=C.map(c=>sc(isoP(c[0],c[1],st.h+PEN_FLOOR)));
+      // far to near BY THE PAGE: the figure is only consistent on paper (in space the last flight runs inside the
+      // first), so a block higher up the page is further away, which is what the eye reads
+      st.d=-(top[0][1]+top[2][1])/2;
+      items.push({d:st.d,kind:'step',st,top,bot,C,lit:lit.get(st.i)||0,hue:st.i/S2});});}
+  else{const lq=LITE?2:1,NU=(n==='mobius'?72:48)/lq,NV=Math.round((n==='mobius'?6:n==='torus'?18:22)/lq),G=[];   // the lighter look: a quarter of the quads (a desktop: Klein 3.5 ms a frame, Mobius 1.6)
+    for(let j=0;j<=NV;j++){const row=[];for(let i=0;i<=NU;i++)row.push(impView(n,impSurf(n,i/NU,j/NV)));G.push(row);}
+    const Lx=-0.35,Ly=-0.6,Lz=-0.72;   // the light: from up-left, toward the viewer
+    for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const a=G[j][i],b=G[j][i+1],c=G[j+1][i+1],d=G[j+1][i];
+      const ux=c[4]-a[4],uy=c[5]-a[5],uz=c[2]-a[2],vx=d[4]-b[4],vy=d[5]-b[5],vz=d[2]-b[2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1,lum=Math.abs(nx*Lx+ny*Ly+nz*Lz)/nl,face=Math.abs(nz)/nl;   // lit from either side
+      items.push({d:(a[2]+b[2]+c[2]+d[2])/4,kind:'quad',pts:[a,b,c,d],hue:i/NU,lum,face,rim:j===0||j===NV-1});}
+    IMPV.pick=[];for(let j=0;j<=NV;j+=1)for(let i=0;i<=NU;i+=1){const g=G[j][i];IMPV.pick.push([g[0],g[1],x0+(x1-x0)*i/NU,y0+(y1-y0)*j/NV,g[2]]);}
+    for(const e of edges){if(e.broken&&!e.reform)continue;const P=[];for(let k=0;k<=6;k++){const t=k/6;P.push(impProj(e.ax+(e.bx-e.ax)*t,e.ay+(e.by-e.ay)*t));}
+      let d=0;for(const p of P)d+=p[2];items.push({d:d/P.length-1,kind:'wall',e,P});}}
+  for(const b of balls){if(b.warp)continue;let bx=lerpX(b),by=lerpY(b);if(b.px!=null&&Math.hypot(b.x-b.px,b.y-b.py)>BR*2.2){bx=b.x;by=b.y;}
+    if(bx<x0-BR*3||bx>x1+BR*3||by<y0-BR*3||by>y1+BR*3)continue;   // out through a gap: gone from the surface
+    const p=impProj(bx,by);items.push({d:p[2]-(n==='penrose'?0.001:2),kind:'ball',b,p});}
+  {const step=Math.max(1,Math.ceil(particles.length/(LITE?90:220)));for(let k=0;k<particles.length;k+=step){const q=particles[k];if(q.fade)continue;
+    const p=impProj(q.x,q.y);items.push({d:p[2]-(n==='penrose'?0.0005:1),kind:'goo',q,p});}}
+  items.sort((a,b)=>b.d-a.d);
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  for(const it of items){
+    if(it.kind==='quad'){const P=it.pts;ctx.beginPath();ctx.moveTo(P[0][0],P[0][1]);for(let k=1;k<4;k++)ctx.lineTo(P[k][0],P[k][1]);ctx.closePath();
+      const h=_auroraFrom(AURORA,(it.hue+ph)%1),edgeOn=1-it.face;   // seen edge-on, glass looks thicker and brighter at its rim
+      ctx.fillStyle=`hsla(${h},${(52+22*it.lum).toFixed(0)}%,${(58+30*it.lum).toFixed(0)}%,${(0.2+0.2*it.lum+0.22*edgeOn).toFixed(3)})`;ctx.fill();
+      ctx.strokeStyle=`rgba(255,255,255,${(0.22+0.35*it.lum).toFixed(3)})`;ctx.lineWidth=1;ctx.stroke();}
+    else if(it.kind==='wall'){const e=it.e,f=Math.min(1,(e.flash||0)*1.4),P=it.P,sc=P[3][3];
+      ctx.globalAlpha=e.broken?(e.reform||0):1;ctx.strokeStyle=glassTint(e.hue+ph,f+formGlow*0.5,0.95,1);ctx.lineWidth=(6+f*6)*sc;
+      ctx.shadowBlur=f>0.02?18*f:0;ctx.shadowColor=aurora(e.hue+ph,72);
+      ctx.beginPath();P.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.shadowBlur=0;ctx.globalAlpha=1;}
+    else if(it.kind==='step'){const st=it.st,T=it.top,Bt=it.bot,f=it.lit,h=_auroraFrom(AURORA,(it.hue+ph)%1);
+      const face=(pts,l,a,hh,sat)=>{ctx.beginPath();pts.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=`hsla(${hh==null?h:hh},${(sat==null?58+30*f:sat).toFixed(0)}%,${l.toFixed(0)}%,${a})`;ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.4;ctx.stroke();};
+      // the block's four sides, the ones facing away first (a side faces you when its outward normal points down the
+      // page: +x+y), each its own shade, then the top, lit when its note plays
+      const C=it.C,mx=(C[0][0]+C[2][0])/2,my=(C[0][1]+C[2][1])/2;
+      [0,1,2,3].map(k=>{const a=C[k],b=C[(k+1)%4];return {k,f:((a[0]+b[0])/2-mx)+((a[1]+b[1])/2-my),nx:(a[0]+b[0])/2-mx};}).sort((p,q)=>p.f-q.f)
+        .forEach(sd=>{const k=sd.k,k2=(k+1)%4;face([T[k],T[k2],Bt[k2],Bt[k]],(sd.nx>0?72:84),0.96,262,28);});   // the building: one pale lilac stone, two shades
+      face(T,70+12*f,0.97);
+      if(f>0.05){ctx.save();ctx.globalAlpha=f;ctx.shadowBlur=22;ctx.shadowColor=`hsl(${h},90%,70%)`;face(T,80,0.5);ctx.restore();}}
+    else if(it.kind==='goo'){const q=it.q,p=it.p,r=Math.max(2,(q.r||3)*1.6*p[3]);ctx.fillStyle=`hsla(${Math.round((q.hue||0)*360)},70%,62%,.32)`;
+      ctx.beginPath();ctx.ellipse(p[0],p[1]-(n==='penrose'?r*0.6:0),r,r*IMPV.asp,0,0,7);ctx.fill();}
+    else{const b=it.b,p=it.p,r=BR*1.45*p[3]*(b.melt==null?1:Math.max(0,b.melt)),R2=r*2.2,lift=n==='penrose'?r*0.9:0;
+      ctx.drawImage(ballSprite(Math.round(b.hue*360),false),p[0]-R2,p[1]-lift-R2*IMPV.asp,R2*2,R2*2*IMPV.asp);}}
+  ctx.restore();
+  if(n==='penrose'){IMPV.pick=[];for(let y=y0+8;y<y1;y+=24)for(let x=x0+8;x<x1;x+=24){const q=penWhere(x,y);if(q.w>=1)continue;const p=impProj(x,y);IMPV.pick.push([p[0],p[1],x,y,p[2]]);}}}
+// a tap on the 3D drawing -> the point of the flat piece under it (the nearest of last frame's grid)
+// (a surface that passes in front of itself has several points under one spot: the nearest to the eye wins)
+function impPick(sx,sy){let bd=1e9,best=null;for(const g of IMPV.pick){const d=(g[0]-sx)*(g[0]-sx)+(g[1]-sy)*(g[1]-sy);if(d<bd){bd=d;best=g;}}
+  if(!best)return [sx,sy];const near=Math.max(bd*2.2,22*22);
+  for(const g of IMPV.pick){const d=(g[0]-sx)*(g[0]-sx)+(g[1]-sy)*(g[1]-sy);if(d<=near&&g[4]<best[4]-1)best=g;}
+  // then walk the chart from there to the exact spot under the finger, never onto a part further away
+  const [x0,y0,x1,y1]=edges._box;let x=best[2],y=best[3],q=impProj(x,y),e=(q[0]-sx)**2+(q[1]-sy)**2,h=(x1-x0)/40;
+  for(let it=0;it<14&&e>1;it++){let moved=false;
+    for(const [dx,dy] of [[h,0],[-h,0],[0,h],[0,-h]]){const nx=Math.max(x0,Math.min(x1,x+dx)),ny=Math.max(y0,Math.min(y1,y+dy)),r=impProj(nx,ny),ne=(r[0]-sx)**2+(r[1]-sy)**2;
+      if(ne<e&&r[2]<=q[2]+R*0.05){x=nx;y=ny;q=r;e=ne;moved=true;}}
+    if(!moved)h*=0.5;}
+  return [x,y];}
 // THE CURVED SPACE'S RIM AND ITS ECHOES. The rim is the circle at infinity. The faint shapes beyond the
 // walls are the tank mirrored in each wall (inversion in that wall's circle), then mirrored once more:
 // what the tank would look like reflected across its own walls, shrinking toward the rim like an Escher
@@ -7032,9 +7312,10 @@ function draw(){
   {const nowD=performance.now(),ticks=Math.min(6,(nowD-(_lastDraw||nowD))/FIXED),fk=Math.pow(0.86,ticks);_lastDraw=nowD;
     for(const e of edges)e.flash*=fk;for(let i=0;i<SOLID.flash.length;i++)SOLID.flash[i]*=fk;_pane.back*=Math.pow(0.88,ticks);_pane.front*=fk;}
   ctx.clearRect(0,0,W,H);
-  const useGL=VIEW.d3&&!!GLV.api&&!_labOn()&&!window.PIX;
+  const useGL=VIEW.d3&&!!GLV.api&&!_labOn()&&!window.PIX&&!_imp;   // an impossible shape: the canvas draws it (see DRAWING THE IMPOSSIBLE SHAPES)
   if(GLV.api)GLV.api.show(useGL);
   if(useGL)glFrame();
+  else if(_imp&&fillState==="fill"&&!_labOn()){if(VIEW.d3){viewTick();drawImp3D();}else drawImp2D();}
   else if(VIEW.d3){glEnsure();draw3D();}   // the glass box on the canvas (see TWO VIEWS OF ONE TANK)
   else{if(fillState==="fill"&&edges._space==='curved')drawHorizon();
     drawParticles();drawShape();drawDebris();drawWorm2D();drawBalls();}  // the flat tank, exactly as it has always been (plus the wormholes)
@@ -7903,7 +8184,7 @@ LAB.nearestWall=function(x,y){
 LAB.strike=function(i,vel){
   const e=edges[i];if(!e)return null;
   e.flash=1;
-  try{_hitPan=((e.ax+e.bx)/2-CX)/stageHalfW();trigger(e.cents,vel==null?0.85:vel,0,true);}catch(err){}   // a struck wall sounds NOW, never quantized
+  try{_hitPan=((e.ax+e.bx)/2-CX)/stageHalfW();_shep=e.shep?1:0;trigger(e.cents,vel==null?0.85:vel,0,true);}catch(err){}   // a struck wall sounds NOW, never quantized
   try{splash((e.ax+e.bx)/2,(e.ay+e.by)/2,e.nx,e.ny,e.hue);}catch(err){}
   if(LAB._hit){try{LAB._hit(e.deg,e.cents);}catch(err){}}
   return e;
@@ -8348,7 +8629,7 @@ window.growBack=growBack;
 // It sits on the tank's bottom-left corner, or the nearest free corner if a control is already there.
 (function(){const chip=$("spaceChip"),btn=$("spaceBtn"),menu=$("spaceMenu"),txt=$("spaceTxt"),note=$("smNote");if(!chip)return;
   document.body.appendChild(chip);   // fixed to the viewport, so no panel's stacking can trap its menu
-  const why={curved:'curved needs a shape with no dents'};   // (portal fits every shape now: two wormholes, nothing glued)
+  const why={curved:'curved needs a shape with no dents',imp:'this shape is its own space'};   // (portal fits every shape now: two wormholes, nothing glued)
   function paint(){
     const sp=edges?edges._space:'normal';
     txt.textContent=(VIEW.d3?'3D':'2D')+' \u00b7 '+(TSPACE.pick==='auto'&&sp==='normal'&&(S.mode==='play'||S.slimeMode)?'auto':sp);
@@ -8356,7 +8637,7 @@ window.growBack=growBack;
     const autoBtn=menu.querySelector('[data-space="auto"]');if(autoBtn)autoBtn.hidden=S.mode!=='play';
     menu.querySelectorAll('[data-space]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.space===TSPACE.pick)));
     const want=TSPACE.pick==='auto'?null:TSPACE.pick;
-    note.textContent=(want&&want!==sp&&why[want])?why[want]:'';note.hidden=!note.textContent;
+    note.textContent=(want&&want!==sp&&_imp)?why.imp:(want&&want!==sp&&why[want])?why[want]:'';note.hidden=!note.textContent;
     const gb=$("growBar"),canGrow=VIEW.d3&&!_labOn()&&!!growBase()&&(S.mode==='play'||S.mode==='studio');
     gb.hidden=!canGrow;
     if(canGrow){const now=growBase(),nw=$("smNow");if(nw&&nw.dataset.n!==now){nw.dataset.n=now;nw.innerHTML=solidPic(now);}
@@ -8631,10 +8912,11 @@ var SEEDS=[];const SEED_MAX=6,HOLD_MS=500;
 var JACK={notes:[],last:-1e9,fill:0};   // fill: 0 none, 1 asked for (this bar), 2 played (crash on the next one)
 function tankPt(cx,cy){const r=cv.getBoundingClientRect();if(!(r.width>0&&r.height>0))return null;
   let x=(cx-r.left)*(W/r.width),y=(cy-r.top)*(H/r.height);
-  let z=0;if(VIEW.d3)[x,y,z]=screenToBox(x,y);   // 3D: the point in the turned box under the finger, at its depth
+  let z=0;if(VIEW.d3&&_imp&&fillState==="fill"){[x,y]=impPick(x,y);z=0.5;}   // an impossible shape: the point of its surface under the finger
+  else if(VIEW.d3)[x,y,z]=screenToBox(x,y);   // 3D: the point in the turned box under the finger, at its depth
   return Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z)?[x,y,Math.max(0.02,Math.min(0.98,z))]:null;}   // a NaN ball never despawns and kills the renderer
 function tankToScreen(x,y,r,z){r=r||cv.getBoundingClientRect();let q=[x,y];   // r: pass the canvas rect when placing many things in one frame; z: depth (0 the front glass)
-  if(VIEW.d3)q=P3(x,y,z||0);
+  if(VIEW.d3&&_imp&&fillState==="fill")q=impProj(x,y);else if(VIEW.d3)q=P3(x,y,z||0);
   return [r.left+q[0]*r.width/W,r.top+q[1]*r.height/H];}
 function handsOn(){return (S.mode==='play'||S.mode==='studio')&&!(LAB&&LAB._on);}
 // ---- the chord jackpot ----
@@ -8706,7 +8988,7 @@ function handSpin(){let u=0;
 // after the shape turns by a step, any wall that swept into a note pushes it back inside and throws it, with
 // the speed that part of the wall was moving at (further from the middle = faster, like a real spinning tray)
 function spinContain(w){
-  if(fillState!=='fill'||!edges||!edges.length||edges._solid||edges._space==='curved')return;   // solids and curved space do this inside their own step
+  if(fillState!=='fill'||!edges||!edges.length||edges._solid||edges._space==='curved'||_imp)return;   // solids and curved space do this inside their own step; an impossible shape turns only in the drawing
   const ts=ballSpeed()||1,open=edges.some(e=>e.broken&&(e.reform||0)<0.55);
   for(const b of balls){if(b.warp)continue;_noFeed=!!b.seed;
     for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue;
