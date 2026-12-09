@@ -1,4 +1,1188 @@
-//! Studio mode as an engine (spec _docs/specs/2026-12-09-vst3-studio). In progress: the instruments are here;
-//! the conductor, mixer and fx chain (the site's initAudio routing) come next.
+//! Studio mode as an engine (spec _docs/specs/2026-12-09-vst3-studio): the site's studio, run on a host's clock.
+//!
+//! One `Studio` holds the tank, the band, the step sequencer, every voice and the whole mix, and `process()` makes one
+//! block of stereo audio. The routing is the site's `initAudio` (index.html), bus for bus:
+//!
+//! ```text
+//!  melody voices -> melBus (triangle x mixer) ----------------------------+-> master (x VOL_REF) -> masterFilt (LP 14k)
+//!        \-> melEcho -> ping-pong delay -> dlyWet ------------------------|      -> masterHP (HP 20)
+//!  bass -> duck (the kick) -> bandEQ (+3.5 dB at 120) -> bandMix --------+                 |
+//!  chords (plucks) -> padBus (mixer) -------------------------------------+                 v
+//!  drums -> drumBus -> glue comp -> body EQ -> presence dip -> kit trim ---------------> slimeEQ -> slimeComp -> tape
+//!  sends: mel .17, band .20, pads .26, drums .09 -> HP 380 -> the room -> x .85 -> masterFilt     -> outVol -> limiter
+//!                                                                                                 -> the .891 ceiling
+//! ```
+//! Times are seconds on the engine's own clock (`now`, which only moves forward); the host's song position maps onto it
+//! every block. Scheduling looks `LOOK` ahead, as the site's conductor does, so a drum played 6 ms early or a hit
+//! nudged before its 16th still starts on time.
 
+pub mod seq;
 pub mod voices;
+
+use crate::band::{self, tables::NKITS, Band, BandBar};
+use crate::music::scales::{Scale, SCALES};
+use crate::rng::Rng;
+use crate::tank::{Clock, Tank, TankSettings, FIXED, CX, R};
+use crate::web::fx::{Compressor, Convolver, DelayLine, Shaper};
+use crate::web::{db_gain, pan_gains, BqType, Biq, NoiseBuf};
+use seq::Seq;
+use voices::{Bass, Drum, Lead, LeadSound, Piece, Pluck, KIT_DB, BASS_TRIM};
+
+pub const LOOK: f64 = 0.06;
+pub const VOL_REF: f64 = 0.4675;
+const MASTER_LIFT_DB: f64 = 5.0;
+const LIM_MAKEUP_DB: f64 = 4.6;
+const BASS_DB: f64 = -7.5;
+const DRUM_LEAD_S: f64 = 0.006;
+const NLEAD: usize = 40;
+const NPLUCK: usize = 64;
+const NBASS: usize = 8;
+const NDRUM: usize = 64;
+/// the most samples one process call renders (the plugin splits bigger host blocks)
+pub const MAXBLOCK: usize = 2048;
+
+/// One mixer strip (the site's MIX): a level, mute and solo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Track {
+    pub v: f64,
+    pub m: bool,
+    pub s: bool,
+}
+impl Default for Track {
+    fn default() -> Self {
+        Track { v: 1.0, m: false, s: false }
+    }
+}
+pub const MEL: usize = 0;
+pub const DRUMS: usize = 1;
+pub const BASS: usize = 2;
+pub const CHORDS: usize = 3;
+
+/// The sound-shaping settings the slime wobbles (MODS): which have been touched by hand this slime session
+pub mod touched {
+    pub const SUB: u32 = 1;
+    pub const CUT: u32 = 2;
+    pub const FENV: u32 = 4;
+    pub const ATK: u32 = 8;
+    pub const DEC: u32 = 16;
+    pub const SUS: u32 = 32;
+    pub const REL: u32 = 64;
+    pub const CHAOS: u32 = 128;
+    pub const SWING: u32 = 256;
+}
+
+/// Everything a person sets in studio (the site's S, MIX, SEQ, CHORD_MODE, the kit). The plugin's parameters and saved
+/// state map onto this.
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// the key, as a MIDI note (the site's S.root, 52..64 after a key move)
+    pub root: f64,
+    pub scale: usize,
+    pub octs: i32,
+    pub walls: usize,
+    pub spin: f64,
+    pub chaos: f64,
+    pub swing: f64,
+    pub quantize: bool,
+    pub div: f64,
+    pub vel_rand: bool,
+    pub vel_fix: u8,
+    pub vel_min: u8,
+    pub vel_max: u8,
+    pub kit: usize,
+    pub drums_on: bool,
+    pub band_on: bool,
+    pub slime: bool,
+    pub auto_notes: bool,
+    pub chord_bars: i32,
+    pub human: bool,
+    pub vol: f64,
+    pub dly: f64,
+    pub dly_fb: f64,
+    pub warm: f64,
+    /// the triangle mixer: melody, drums, band (they sum to 1)
+    pub w_m: f64,
+    pub w_d: f64,
+    pub w_k: f64,
+    pub bp_mix: f64,
+    pub mix: [Track; 4],
+    pub lead: LeadSound,
+    /// a progression a person picked: -1 none, else a chart index for the scale (chart_for)
+    pub chart: i32,
+    /// a person's drum pattern: on, and a bit per 16th per lane (band::PLANES lanes)
+    pub pat_on: bool,
+    pub pat: [u16; band::PLANES],
+    pub seq: Seq,
+    /// MODS: settings a hand has moved this slime session (the slime leaves them alone)
+    pub touched: u32,
+}
+
+impl Default for Settings {
+    /// studio as it opens, with the slime on (the site's S, studio's defaults)
+    fn default() -> Self {
+        let lead = LeadSound { atk: 0.0, dec: 0.15, sus: 0.18, rel: 0.28, fenv: 0.30, ..LeadSound::default() };
+        Settings {
+            root: 60.0,
+            scale: scale_index("major"),
+            octs: 2,
+            walls: 6,
+            spin: 0.0,
+            chaos: 0.12,
+            swing: 0.15,
+            quantize: true,
+            div: 0.0625,
+            vel_rand: true,
+            vel_fix: 100,
+            vel_min: 12,
+            vel_max: 94,
+            kit: 0,
+            drums_on: true,
+            band_on: true,
+            slime: true,
+            auto_notes: true,
+            chord_bars: 2,
+            human: true,
+            vol: VOL_REF,
+            dly: 0.0,
+            dly_fb: 0.2,
+            warm: 0.3,
+            w_m: 0.34,
+            w_d: 0.33,
+            w_k: 0.33,
+            bp_mix: 0.5,
+            mix: [Track::default(); 4],
+            lead,
+            chart: -1,
+            pat_on: false,
+            pat: [0; band::PLANES],
+            seq: Seq::default(),
+            touched: 0,
+        }
+    }
+}
+
+pub fn scale_index(id: &str) -> usize {
+    SCALES.iter().position(|s| s.id == id).unwrap_or(1)
+}
+
+/// The host's clock for one block.
+#[derive(Debug, Clone, Copy)]
+pub struct Transport {
+    pub playing: bool,
+    pub bpm: f64,
+    /// the song position at the block's first sample, in quarter notes
+    pub beat: f64,
+    pub tsig_num: u32,
+    pub tsig_den: u32,
+}
+impl Default for Transport {
+    fn default() -> Self {
+        Transport { playing: false, bpm: 80.0, beat: 0.0, tsig_num: 4, tsig_den: 4 }
+    }
+}
+
+/// A note from the host's MIDI in, at a sample inside the block.
+#[derive(Debug, Clone, Copy)]
+pub enum InEv {
+    NoteOn { at: usize, key: u8, vel: f32 },
+    NoteOff { at: usize, key: u8 },
+}
+
+/// A note for the host's MIDI out (each part on its own channel: melody 1, drums 2, bass 3, chords 4)
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OutEv {
+    pub at: usize,
+    pub ch: u8,
+    pub key: u8,
+    pub vel: u8,
+    pub on: bool,
+}
+
+pub const CH_MEL: u8 = 1;
+pub const CH_DRUM: u8 = 2;
+pub const CH_BASS: u8 = 3;
+pub const CH_CHORD: u8 = 4;
+
+/// What the window draws: the engine's state after a block (copied out by the plugin, never on the audio path's lock)
+#[derive(Debug, Clone, Default)]
+pub struct View {
+    pub walls: Vec<[f32; 6]>, // ax ay bx by flash broken(0/1)
+    pub balls: Vec<[f32; 3]>, // x y z
+    pub drops: Vec<[f32; 3]>,
+    pub fill: f32,
+    pub rot: f32,
+    pub root: f32,
+    pub chord: i32,
+    pub next: i32,
+    pub bar: i64,
+    pub step: i64,
+    pub playing: bool,
+    pub seq_lit: i32,
+    pub level: [f32; 4],
+}
+
+struct Stereo {
+    l: Biq,
+    r: Biq,
+}
+impl Stereo {
+    fn new(sr: f64, k: BqType, f: f64, q: f64, db: f64) -> Stereo {
+        Stereo { l: Biq::new(sr, k, f, q).with_gain(db), r: Biq::new(sr, k, f, q).with_gain(db) }
+    }
+    #[inline]
+    fn tick(&mut self, l: f64, r: f64, now: f64) -> (f64, f64) {
+        (self.l.tick(l, now), self.r.tick(r, now))
+    }
+}
+
+/// a one-pole glide toward a target (setTargetAtTime with a fixed time constant)
+#[derive(Clone, Copy)]
+struct Glide {
+    v: f64,
+    k: f64,
+}
+impl Glide {
+    fn new(v: f64, tau: f64, sr: f64) -> Glide {
+        Glide { v, k: 1.0 - (-1.0 / (tau * sr)).exp() }
+    }
+    #[inline]
+    fn to(&mut self, t: f64) -> f64 {
+        self.v += (t - self.v) * self.k;
+        self.v
+    }
+}
+
+/// The site's makeRoomIR: each octave of noise decaying at its own rate (a 1.3 s room, the top dying first), 16 ms
+/// of pre-delay, eight early reflections, independent left and right.
+pub fn room_ir(sr: f64, seed: u64) -> [Vec<f32>; 2] {
+    const RT: [(f64, f64); 8] = [(125.0, 1.6), (250.0, 1.5), (500.0, 1.4), (1000.0, 1.3), (2000.0, 1.0), (4000.0, 0.75), (8000.0, 0.5), (16000.0, 0.35)];
+    let mut rng = Rng::new(seed);
+    let pre = 0.016;
+    let len = (sr * (pre + 1.05 * 1.6)).round() as usize;
+    let p0 = (sr * pre).round() as usize;
+    let fade = sr * 0.004;
+    let mut out = [vec![0f32; len], vec![0f32; len]];
+    for d in out.iter_mut() {
+        for &(fc, rt) in RT.iter() {
+            if fc >= sr * 0.45 {
+                continue;
+            }
+            let w = 2.0 * std::f64::consts::PI * fc / sr;
+            let al = w.sin() / (2.0 * 1.41);
+            let a0 = 1.0 + al;
+            let (b0, b2, a1, a2) = (al / a0, -al / a0, -2.0 * w.cos() / a0, (1.0 - al) / a0);
+            let (mut x1, mut x2, mut y1, mut y2, mut u1, mut u2, mut v1, mut v2) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+            let mut bd = vec![0f64; len];
+            for i in p0..len {
+                let t = (i - p0) as f64 / sr;
+                let x = rng.next_f32() as f64 * 2.0 - 1.0;
+                let y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1;
+                x1 = x;
+                y2 = y1;
+                y1 = y;
+                let v = b0 * y + b2 * u2 - a1 * v1 - a2 * v2;
+                u2 = u1;
+                u1 = y;
+                v2 = v1;
+                v1 = v;
+                bd[i] = v * (-6.908 * t / rt).exp() * ((i - p0) as f64 / fade).min(1.0);
+            }
+            let e: f64 = bd.iter().map(|q| q * q).sum();
+            let sc = (rt * fc / 1000.0 / (e / sr + 1e-20)).sqrt() * 0.01;
+            for i in p0..len {
+                d[i] += (bd[i] * sc) as f32;
+            }
+        }
+        for _ in 0..8 {
+            let t = 0.005 + rng.next_f32() as f64 * 0.055;
+            let i = p0 + (t * sr).round() as usize;
+            if i < len {
+                let s = if rng.next_f32() < 0.5 { -1.0 } else { 1.0 };
+                d[i] += (s * 0.5 * (-t / 0.05).exp() * 0.35) as f32;
+            }
+        }
+    }
+    out
+}
+
+/// keyJourneyBars: a key move about every 90 s, on an 8-bar phrase, 16..64 bars
+pub fn key_journey_bars(bpm: f64, steps_per_bar: f64) -> u32 {
+    let mut sec = steps_per_bar * 60.0 / bpm.max(1.0) / 4.0;
+    if !(sec > 0.05 && sec < 30.0) {
+        sec = 4.0 * 60.0 / bpm.max(1.0);
+    }
+    let want = ((90.0 / sec / 8.0).round() * 8.0) as i64;
+    want.clamp(16, 64) as u32
+}
+
+fn c3(x: f64) -> f64 {
+    (x * 3.0).min(1.0)
+}
+
+/// the odd meters' skeletons (the site's PATTERNS): lo = kick, mid = snare, hi = the pulse; steps a bar
+fn odd_pattern(spb: i64) -> Option<(&'static [i64], &'static [i64], &'static [i64], &'static [i64])> {
+    // (lo, mid, hi, accents)
+    match spb {
+        12 => Some((&[0], &[4, 8], &[0, 2, 4, 6, 8, 10], &[0])),
+        20 => Some((&[0, 12], &[8, 16], &[0, 2, 4, 6, 8, 10, 12, 14, 16, 18], &[0])),
+        14 => Some((&[0, 4], &[8], &[0, 2, 4, 6, 8, 10, 12], &[0, 4, 8])),
+        18 => Some((&[0, 4, 8], &[12], &[0, 2, 4, 6, 8, 10, 12, 14, 16], &[0, 4, 8, 12])),
+        _ => None,
+    }
+}
+
+pub struct Studio {
+    sr: f64,
+    /// studio's settings; after changing them, set `dirty` (or call `changed()`)
+    pub s: Settings,
+    pub dirty: bool,
+    hit_buf: Vec<(crate::tank::Hit, f64)>,
+    applied: Settings,
+    rng: Rng,
+    seed: u64,
+    noise1: NoiseBuf,
+    noise2: NoiseBuf,
+    leads: Vec<Lead>,
+    plucks: Vec<Pluck>,
+    basses: Vec<Bass>,
+    drums: Vec<Drum>,
+    pub band: Band,
+    plan: BandBar,
+    plan_bar: i64,
+    pub tank: Tank,
+    // the clock
+    now: f64,
+    playing: bool,
+    beat0: f64,
+    t_block: f64,
+    bpm: f64,
+    next_step: i64,
+    next_tick: f64,
+    steps_per_bar: i64,
+    last_bass_f: Option<f64>,
+    root_now: f64,
+    key_pinned: bool,
+    slime_was: bool,
+    held: Vec<(u8, f64)>,
+    hand: Vec<(u8, f64)>,
+    midi_q: Vec<(f64, u8, u8, u8, bool)>,
+    mods_t: f64,
+    lead_eff: LeadSound,
+    chaos_eff: f64,
+    swing_eff: f64,
+    // the mix
+    duck: crate::web::Param,
+    band_eq: Biq,
+    g_mel: Glide,
+    g_echo: Glide,
+    g_bass: Glide,
+    g_pad: Glide,
+    g_drum: Glide,
+    g_trim: Glide,
+    g_out: Glide,
+    g_dly: Glide,
+    g_tdry: Glide,
+    g_twet: Glide,
+    g_tdrive: Glide,
+    g_hiss: Glide,
+    g_seq: Glide,
+    g_sratio: Glide,
+    g_seq_eq: Glide,
+    drum_comp: Compressor,
+    drum_eq: Stereo,
+    drum_pres: Stereo,
+    dly_l: DelayLine,
+    dly_r: DelayLine,
+    dly_lp: Biq,
+    rvb_pre: Stereo,
+    room: Convolver,
+    master_filt: Stereo,
+    master_hp: Stereo,
+    slime_eq: Stereo,
+    slime_comp: Compressor,
+    tape_sh: [Shaper; 2],
+    tape_tone: Stereo,
+    /// the dry side waits for the saturator's oversampling filters (the site's dry/wet split is in phase)
+    tape_dry: [DelayLine; 2],
+    hiss_lp: Biq,
+    hiss_pos: usize,
+    lim: Compressor,
+    clip: [Shaper; 2],
+    pub level: [f32; 4],
+    seq_lit: i32,
+    /// time spent (seconds, summed): scheduling, voices, buses and effects (benchmarks read it)
+    pub prof: [f64; 3],
+    bus: [Vec<f64>; 7],
+}
+
+impl Studio {
+    pub fn new(sr: f64, seed: u64) -> Studio {
+        let s = Settings::default();
+        let ir = room_ir(sr, seed ^ 0x2007);
+        let ts = Self::tank_settings(&s, s.swing, s.chaos);
+        let mut st = Studio {
+            sr,
+            dirty: false,
+            hit_buf: Vec::with_capacity(128),
+            applied: s.clone(),
+            rng: Rng::new(seed ^ 0x51),
+            seed,
+            noise1: NoiseBuf::new(sr, 1.0, seed ^ 0x11),
+            noise2: NoiseBuf::new(sr, 2.0, seed ^ 0x22),
+            leads: (0..NLEAD).map(|_| Lead::idle(sr)).collect(),
+            plucks: (0..NPLUCK).map(|_| Pluck::idle(sr)).collect(),
+            basses: (0..NBASS).map(|_| Bass::idle(sr)).collect(),
+            drums: (0..NDRUM).map(|_| Drum::idle(sr)).collect(),
+            band: Band::new(s.kit, (seed as u32) ^ 0x5EED),
+            plan: BandBar::default(),
+            plan_bar: -1,
+            tank: Tank::new(ts, seed),
+            now: 0.0,
+            playing: false,
+            beat0: 0.0,
+            t_block: 0.0,
+            bpm: 80.0,
+            next_step: 0,
+            next_tick: 0.0,
+            steps_per_bar: 16,
+            last_bass_f: None,
+            root_now: s.root,
+            key_pinned: false,
+            slime_was: s.slime,
+            held: Vec::with_capacity(32),
+            hand: Vec::with_capacity(32),
+            midi_q: Vec::with_capacity(512),
+            mods_t: 0.0,
+            lead_eff: s.lead,
+            chaos_eff: s.chaos,
+            swing_eff: s.swing,
+            duck: crate::web::Param::new(1.0),
+            band_eq: Biq::new(sr, BqType::Peaking, 120.0, 0.8).with_gain(3.5),
+            g_mel: Glide::new(1.0, 0.09, sr),
+            g_echo: Glide::new(1.0, 0.09, sr),
+            g_bass: Glide::new(1.0, 0.09, sr),
+            g_pad: Glide::new(1.0, 0.09, sr),
+            g_drum: Glide::new(1.0, 0.09, sr),
+            g_trim: Glide::new(1.0, 0.09, sr),
+            g_out: Glide::new(1.0, 0.05, sr),
+            g_dly: Glide::new(0.0, 0.09, sr),
+            g_tdry: Glide::new(1.0, 0.12, sr),
+            g_twet: Glide::new(0.3, 0.12, sr),
+            g_tdrive: Glide::new(1.5, 0.12, sr),
+            g_hiss: Glide::new(0.0, 0.6, sr),
+            g_seq: Glide::new(0.0, 0.2, sr),
+            g_sratio: Glide::new(1.0, 0.2, sr),
+            g_seq_eq: Glide::new(0.0, 0.2, sr),
+            drum_comp: Compressor::new(sr, -16.0, 8.0, 3.2, 0.004, 0.12),
+            drum_eq: Stereo::new(sr, BqType::Peaking, 180.0, 0.7, 2.2),
+            drum_pres: Stereo::new(sr, BqType::Peaking, 3800.0, 0.8, -8.5),
+            dly_l: DelayLine::new(sr, 2.0),
+            dly_r: DelayLine::new(sr, 2.0),
+            dly_lp: Biq::new(sr, BqType::Lowpass, 3500.0, 0.5),
+            rvb_pre: Stereo::new(sr, BqType::Highpass, 380.0, 1.0, 0.0),
+            room: Convolver::new([&ir[0], &ir[1]], sr),
+            master_filt: Stereo::new(sr, BqType::Lowpass, 14000.0, 0.5, 0.0),
+            master_hp: Stereo::new(sr, BqType::Highpass, 20.0, 0.6, 0.0),
+            slime_eq: Stereo::new(sr, BqType::Highshelf, 3800.0, 1.0, 0.0),
+            slime_comp: Compressor::new(sr, 0.0, 6.0, 1.0, 0.012, 0.25),
+            tape_sh: [Shaper::new(Shaper::tanh_curve(2.2)), Shaper::new(Shaper::tanh_curve(2.2))],
+            tape_tone: Stereo::new(sr, BqType::Lowpass, 18000.0, 0.7, 0.0),
+            tape_dry: [DelayLine::new(sr, 0.01), DelayLine::new(sr, 0.01)],
+            hiss_lp: Biq::new(sr, BqType::Lowpass, 3200.0, 0.5),
+            hiss_pos: 0,
+            lim: Compressor::new(sr, -8.5, 0.0, 16.0, 0.003, 0.25),
+            clip: [Shaper::new(Shaper::clamp_curve(0.891)), Shaper::new(Shaper::clamp_curve(0.891))],
+            level: [0.0; 4],
+            seq_lit: -1,
+            prof: [0.0; 3],
+            bus: [vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK]],
+            s,
+        };
+        st.apply_settings(true);
+        st
+    }
+
+    /// Samples between a note's time and its sound at the output (report to the host): the slime compressor's and the
+    /// limiter's look-ahead (as in the browser) and the tape and the ceiling's oversampling.
+    pub fn latency(&self) -> usize {
+        (self.slime_comp.latency() + self.lim.latency()) + (self.tape_sh[0].latency() + self.clip[0].latency()).round() as usize
+    }
+    /// the settings were changed: carry them in at the next block
+    pub fn changed(&mut self) {
+        self.dirty = true;
+    }
+    pub fn sample_rate(&self) -> f64 {
+        self.sr
+    }
+    /// the key as it is now (the key journey moves it)
+    pub fn root(&self) -> f64 {
+        self.root_now
+    }
+    pub fn scale(&self) -> &'static Scale {
+        &SCALES[self.s.scale.min(SCALES.len() - 1)]
+    }
+    /// A key picked by hand: it stays (the journey stops until the slime is switched off and on again).
+    pub fn pin_key(&mut self, root: f64) {
+        self.s.root = root;
+        self.root_now = root;
+        self.key_pinned = true;
+    }
+
+    fn tank_settings(s: &Settings, swing: f64, chaos: f64) -> TankSettings {
+        TankSettings {
+            walls: s.walls,
+            scale: &SCALES[s.scale.min(SCALES.len() - 1)],
+            octs: s.octs.clamp(1, 4),
+            div: s.div,
+            swing,
+            quantize: s.quantize,
+            spin: s.spin,
+            chaos,
+            vel_rand: s.vel_rand,
+            vel_fix: s.vel_fix,
+            vel_min: s.vel_min,
+            vel_max: s.vel_max,
+            auto_notes: s.auto_notes && s.slime,
+        }
+    }
+
+    /// Settings changed since the last block: carry them into the tank, the band and the mix.
+    fn apply_settings(&mut self, force: bool) {
+        let s = self.s.clone();
+        let a = &self.applied;
+        if force || s.root != a.root {
+            self.root_now = s.root;
+        }
+        if s.slime && !self.slime_was {
+            self.key_pinned = false;
+            self.s.touched = 0;
+        }
+        self.slime_was = s.slime;
+        let ts = Self::tank_settings(&s, self.swing_eff, self.chaos_eff);
+        self.tank.set_settings(ts);
+        if force || s.kit != a.kit {
+            self.band.set_kit(s.kit % NKITS);
+        }
+        self.band.chord_bars = s.chord_bars.clamp(1, 8);
+        self.band.human = s.human;
+        if force || s.chart != a.chart || s.scale != a.scale {
+            if s.chart >= 0 {
+                let sc = self.scale();
+                let k = band::chart_for(sc, s.chart);
+                self.band.cm_chart(k, sc, 1);
+            } else {
+                self.band.cm_clear();
+            }
+        }
+        self.band.pat_on = s.pat_on;
+        self.band.pat = s.pat;
+        self.applied = s;
+    }
+
+    fn free<T>(pool: &mut [T], busy: impl Fn(&T) -> bool, start_of: impl Fn(&T) -> f64) -> usize {
+        // a free voice, else the one that started longest ago
+        let mut best = 0;
+        let mut bt = f64::INFINITY;
+        for (i, v) in pool.iter().enumerate() {
+            if !busy(v) {
+                return i;
+            }
+            let t = start_of(v);
+            if t < bt {
+                bt = t;
+                best = i;
+            }
+        }
+        best
+    }
+
+    fn freq(&self, cents: f64) -> f64 {
+        440.0 * 2f64.powf((self.root_now + cents / 100.0 - 69.0) / 12.0)
+    }
+    fn track_gain(&self, k: usize) -> f64 {
+        let m = &self.s.mix;
+        let any_solo = m.iter().any(|t| t.s);
+        let t = m[k];
+        if any_solo && !t.s {
+            return 0.0;
+        }
+        if t.m && !t.s {
+            return 0.0;
+        }
+        t.v
+    }
+    fn mod_level(&self) -> f64 {
+        (self.tank.goo().fill() / 0.9).min(1.0)
+    }
+    fn midi_at(&mut self, t: f64, ch: u8, key: f64, vel: f64, dur: f64) {
+        let k = key.round().clamp(0.0, 127.0) as u8;
+        let v = vel.round().clamp(1.0, 127.0) as u8;
+        if self.midi_q.len() + 2 <= self.midi_q.capacity() {
+            self.midi_q.push((t, ch, k, v, true));
+            self.midi_q.push((t + dur.max(0.01), ch, k, 0, false));
+        }
+    }
+
+    /// playSynth for a note the tank, the sequencer or a hand made
+    pub fn play_lead(&mut self, cents: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64) {
+        let busy = self.leads.iter().filter(|v| v.sounding(self.now)).count();
+        if busy > 32 {
+            return;
+        }
+        let i = Self::free(&mut self.leads, |v| v.sounding(at.min(self.now)), |_| 0.0);
+        let f = self.freq(cents);
+        let ff = self.mod_level();
+        let nl = self.noise1.d.len();
+        let sound = self.lead_eff;
+        self.leads[i].start(self.sr, &sound, f, vel, imp, hold, firm, at, pan, ff, busy, &mut self.rng, nl);
+        self.midi_at(at, CH_MEL, self.root_now + cents / 100.0, vel, hold.unwrap_or(0.18).max(0.1));
+    }
+
+    fn play_drum(&mut self, p: Piece, t: f64, a: f64) {
+        let kit = self.s.kit % NKITS;
+        // the MIDI says the hit you hear, at the true time; the sound goes DRUM_LEAD_S early (the glue's look-ahead)
+        self.midi_at(t, CH_DRUM, p.gm() as f64, (90.0 * a).min(127.0), 0.15);
+        let a = a * db_gain(voices::piece_db(kit, p));
+        let ts = if t - DRUM_LEAD_S >= self.now { t - DRUM_LEAD_S } else { t };
+        if p == Piece::H || p == Piece::O {
+            for d in self.drums.iter_mut() {
+                d.choke(ts);
+            }
+        }
+        let i = Self::free(&mut self.drums, |d| d.on, |d| d.t);
+        let nl = self.noise2.d.len();
+        let root = self.root_now;
+        self.drums[i].start(p, ts, a, kit, root, &mut self.rng, nl);
+        if p == Piece::K && self.s.band_on && self.s.w_d > 0.02 && self.track_gain(DRUMS) > 0.0 {
+            self.duck.restart_at(ts);
+            self.duck.set(0.7, ts).lin(1.0, ts + 0.12);
+        }
+    }
+
+    fn bass_root_midi(&self) -> f64 {
+        let mut r = self.root_now - 12.0;
+        while r > 51.0 {
+            r -= 12.0;
+        }
+        while r < 40.0 {
+            r += 12.0;
+        }
+        r
+    }
+    fn play_bass(&mut self, cents: f64, t: f64, hum: f64, dur: f64) {
+        let f = 440.0 * 2f64.powf((self.bass_root_midi() + cents / 100.0 - 69.0) / 12.0);
+        let v = 0.17 * BASS_TRIM * hum * ((1.0 - self.s.bp_mix) * 2.0).min(1.0);
+        let i = Self::free(&mut self.basses, |b| b.on, |_| 0.0);
+        let last = self.last_bass_f;
+        self.basses[i].start(self.sr, f, v.max(1e-6), t, dur, last);
+        self.last_bass_f = Some(f);
+        self.midi_at(t, CH_BASS, self.bass_root_midi() + cents / 100.0, 96.0, (dur * 0.95).max(0.2));
+    }
+    fn play_pluck(&mut self, cents: f64, t: f64, vel: f64) {
+        let i = Self::free(&mut self.plucks, |p| p.on, |_| 0.0);
+        let f0 = self.freq(cents);
+        self.plucks[i].start(self.sr, f0, t, vel, true);
+        self.midi_at(t, CH_CHORD, self.root_now + cents / 100.0, 70.0 * vel, 0.13 * 0.9);
+    }
+
+    /// step `k` of the song (a 16th from beat 0) at time `t`: the conductor (the site's drumSchedule)
+    fn conduct(&mut self, k: i64, t: f64) {
+        let spb = self.steps_per_bar;
+        let bar = k.div_euclid(spb);
+        let in_bar = k.rem_euclid(spb);
+        let sd = 60.0 / self.bpm / 4.0;
+        let sc = self.scale();
+        if in_bar == 0 || self.plan_bar != bar {
+            // the harmony brain, always (even with the band off): one plan a bar
+            self.band.step_ms = sd * 1000.0;
+            self.band.bpm = self.bpm;
+            self.band.swmod = if self.s.slime { 0.5 + 0.5 * (self.now * 0.08).sin() } else { 0.6 };
+            self.band.journey = if self.s.slime && !self.key_pinned && self.band.cm_n == 0 { key_journey_bars(self.bpm, spb as f64) } else { 0 };
+            self.band.hand_deg = self.hand_deg();
+            let mut plan = std::mem::take(&mut self.plan);
+            self.band.next_bar(sc, &mut plan);
+            self.plan = plan;
+            self.plan_bar = bar;
+            if self.plan.key_moved {
+                let step = if self.rng.next_f32() < 0.5 { 7.0 } else { -7.0 };
+                let mut nr = self.root_now + step;
+                while nr < 52.0 {
+                    nr += 12.0;
+                }
+                while nr > 64.0 {
+                    nr -= 12.0;
+                }
+                self.root_now = nr;
+            }
+            self.tank.set_root_deg(self.plan.chord);
+            self.tank.on_bar();
+        }
+        let s16 = spb == 16;
+        // the band and the drums for this 16th
+        if s16 {
+            let plan = std::mem::take(&mut self.plan);
+            if self.s.drums_on {
+                for d in plan.drums().iter().filter(|d| d.step as i64 == in_bar) {
+                    if let Some(p) = Piece::from_gm(d.note) {
+                        self.play_drum(p, t + d.nudge / 1000.0, d.vel as f64 / 96.0);
+                    }
+                }
+            }
+            if self.s.band_on {
+                for b in plan.bass().iter().filter(|b| b.step as i64 == in_bar) {
+                    let anchor = in_bar == 0 || in_bar == 8;
+                    let hum = if anchor { 1.0 } else { 1.0 + (self.rng.next_f32() as f64 * 2.0 - 1.0) * 0.08 };
+                    let dur = if b.len >= 16 { 16.0 * sd * 1.06 } else { b.len as f64 * sd * b.gate };
+                    self.play_bass(b.cents, t + b.nudge / 1000.0, hum * b.vel as f64 / 112.0, dur);
+                }
+                for c in plan.comp().iter().filter(|c| c.step as i64 == in_bar) {
+                    self.play_pluck(c.cents, t + c.nudge / 1000.0, c.vel as f64 / 127.0);
+                }
+            }
+            self.plan = plan;
+        } else if let Some((lo, mid, hi, acc)) = odd_pattern(spb) {
+            // odd meters: the signature skeleton on the kit's own voices, the bass on the meter's own figure
+            let hum = 1.0 + (self.rng.next_f32() as f64 * 2.0 - 1.0) * 0.08;
+            if self.s.drums_on {
+                let (vl, vm, vh) = kit_lmh(self.s.kit);
+                if lo.contains(&in_bar) {
+                    self.play_drum(vl, t, (if in_bar == 0 { 1.3 } else { 1.05 }) * hum);
+                }
+                if mid.contains(&in_bar) {
+                    self.play_drum(vm, t, hum);
+                }
+                if hi.contains(&in_bar) {
+                    self.play_drum(vh, t, (if acc.contains(&in_bar) { 1.1 } else { 0.8 }) * hum);
+                }
+                if bar % 4 == 3 && in_bar > spb - 4 {
+                    self.play_drum(vm, t, (0.5 + (in_bar - (spb - 3)) as f64 * 0.15) * hum);
+                }
+            }
+            if self.s.band_on {
+                let tok = match (spb, in_bar) {
+                    (12, 0) | (20, 0) | (20, 8) | (14, 0) | (18, 0) => Some(0),
+                    (12, 4) | (20, 12) | (14, 8) | (18, 12) => Some(4),
+                    (12, 8) | (20, 16) => Some(7),
+                    _ => None,
+                };
+                if let Some(off) = tok {
+                    let deg = self.plan.chord + if off == 7 { 0 } else { off };
+                    let c = sc.cents_for_degree(deg) as f64 + if off == 7 { 1200.0 } else { 0.0 };
+                    self.play_bass(c, t, hum, 4.0 * sd);
+                }
+            }
+        }
+        // the step sequencer rides the same clock
+        if self.s.seq.on && in_bar.rem_euclid(self.s.seq.rate.max(1) as i64) == 0 {
+            let chord = self.plan.chord;
+            let mut seq = std::mem::take(&mut self.s.seq);
+            let hits = seq.tick(chord, sd, &mut self.rng);
+            self.seq_lit = seq.lit;
+            for h in hits.iter().flatten() {
+                let th = t + h.off;
+                match h.what {
+                    seq::What::Note(deg) => {
+                        let c = seq::deg_cents(sc, deg);
+                        self.play_lead(c, (h.vel * 127.0).round().max(1.0), 0.7, Some((h.len * 0.5).max(0.03)), true, th, 0.0);
+                    }
+                    seq::What::Drum(p) => self.play_drum(p, th, h.vel * 1.25),
+                }
+            }
+            self.s.seq = seq;
+        }
+    }
+
+    fn hand_deg(&mut self) -> i32 {
+        // the chord of the notes a hand played in the last 1.6 s holds while it plays (the site's manualRoot)
+        let now = self.now;
+        self.hand.retain(|(_, t)| now - *t < 1.6);
+        if self.hand.is_empty() {
+            return -1;
+        }
+        let root = self.root_now.round() as i64;
+        let mut pcs = [0u8; 32];
+        let n = self.hand.len().min(32);
+        for (i, (k, _)) in self.hand.iter().take(n).enumerate() {
+            pcs[i] = ((*k as i64 - root).rem_euclid(12)) as u8;
+        }
+        band::hand_root(self.scale(), &pcs[..n])
+    }
+
+    /// the slime's MODS: the sound's knobs drift on slow sines (seconds a swing); a knob touched by hand is left alone
+    fn mods(&mut self) {
+        let base = self.s.lead;
+        let mut l = base;
+        let (mut chaos, mut swing) = (self.s.chaos, self.s.swing);
+        if self.s.slime {
+            let t = self.mods_t;
+            let tg = |i: usize, rate: f64, c: f64, d: f64| c + (t * rate * std::f64::consts::TAU + i as f64 * 1.7).sin() * d;
+            let tc = self.s.touched;
+            let pick = |bit: u32, own: f64, target: f64, map: f64| if tc & bit != 0 { own } else { target * map };
+            l.sub = pick(touched::SUB, base.sub, tg(0, 0.025, 35.0, 22.0), 0.01);
+            l.cut = pick(touched::CUT, base.cut, tg(1, 0.035, 62.0, 20.0), 0.01);
+            l.fenv = pick(touched::FENV, base.fenv, tg(2, 0.03, 42.0, 24.0), 0.01);
+            l.atk = pick(touched::ATK, base.atk, tg(3, 0.02, 4.0, 4.0), 0.015);
+            l.dec = pick(touched::DEC, base.dec, tg(4, 0.025, 14.0, 8.0), 0.015);
+            l.sus = pick(touched::SUS, base.sus, tg(5, 0.022, 22.0, 10.0), 0.01);
+            l.rel = pick(touched::REL, base.rel, tg(6, 0.025, 18.0, 9.0), 0.02);
+            chaos = pick(touched::CHAOS, chaos, tg(7, 0.02, 22.0, 14.0), 0.01);
+            swing = pick(touched::SWING, swing, tg(8, 0.016, 22.0, 9.0), 0.01);
+        }
+        // a glide, as the site's sliders move toward their targets
+        let k = 0.05;
+        let g = |a: f64, b: f64| a + (b - a) * k;
+        let e = &mut self.lead_eff;
+        *e = LeadSound { sub: g(e.sub, l.sub), cut: g(e.cut, l.cut), fenv: g(e.fenv, l.fenv), atk: g(e.atk, l.atk), dec: g(e.dec, l.dec),
+            sus: g(e.sus, l.sus), rel: g(e.rel, l.rel), ..l };
+        self.chaos_eff = g(self.chaos_eff, chaos);
+        self.swing_eff = g(self.swing_eff, swing);
+    }
+
+    /// The DAW jumped, stopped or started: forget what was scheduled ahead, restart the grid here.
+    fn relocate(&mut self, beat: f64) {
+        let now = self.now;
+        for v in self.leads.iter_mut() {
+            if v.on && v.start_time() > now {
+                v.on = false;
+            }
+        }
+        for v in self.plucks.iter_mut() {
+            if v.on && v.start_time() > now {
+                v.on = false;
+            }
+        }
+        for v in self.basses.iter_mut() {
+            if v.on && v.start_time() > now {
+                v.on = false;
+            }
+        }
+        for v in self.drums.iter_mut() {
+            if v.on && v.t > now {
+                v.on = false;
+            }
+        }
+        self.midi_q.retain(|e| !e.4 || e.0 <= now);
+        self.next_step = (beat * 4.0 - 1e-6).ceil() as i64;
+        self.plan_bar = -1;
+        if beat.abs() < 1e-6 {
+            // position 0: everything from the seed again, so a song renders the same twice
+            let seed = self.seed;
+            self.rng = Rng::new(seed ^ 0x51);
+            self.band = Band::new(self.s.kit % NKITS, (seed as u32) ^ 0x5EED);
+            self.tank = Tank::new(Self::tank_settings(&self.s, self.s.swing, self.s.chaos), seed);
+            self.lead_eff = self.s.lead;
+            self.chaos_eff = self.s.chaos;
+            self.swing_eff = self.s.swing;
+            self.root_now = self.s.root;
+            self.last_bass_f = None;
+            self.s.seq.reset();
+            self.apply_settings(true);
+            self.next_step = 0;
+        }
+        // the tank's grid starts on the 16th line at or before here
+        let sd_ms = 60000.0 / self.bpm / 4.0;
+        let since = (beat * 4.0 - (beat * 4.0).floor()) * sd_ms;
+        self.tank.relocate(self.now * 1000.0 - since);
+        self.next_tick = self.now;
+    }
+
+    /// One block. `l` and `r` are written (not added to).
+    pub fn process(&mut self, tr: &Transport, input: &[InEv], l: &mut [f32], r: &mut [f32], midi_out: &mut Vec<OutEv>) {
+        let n = l.len().min(r.len()).min(MAXBLOCK);
+        let sr = self.sr;
+        let t0 = self.now;
+        let t1 = t0 + n as f64 / sr;
+        if self.dirty {
+            self.dirty = false;
+            self.apply_settings(false);
+        }
+        let bpm = if tr.bpm.is_finite() && tr.bpm > 1.0 { tr.bpm.clamp(20.0, 400.0) } else { 120.0 };
+        let spb = match (tr.tsig_num, tr.tsig_den) {
+            (n, 4) if n > 0 => (n as i64) * 4,
+            (n, 8) if n > 0 => (n as i64) * 2,
+            (n, 2) if n > 0 => (n as i64) * 8,
+            _ => 16,
+        };
+        // where we are: a stop, a start, a jump?
+        let expected = if self.playing { self.beat0 + (t0 - self.t_block) * self.bpm / 60.0 } else { f64::NAN };
+        self.steps_per_bar = spb;
+        if tr.playing {
+            let jumped = !self.playing || (tr.beat - expected).abs() > 0.05;
+            self.bpm = bpm;
+            if jumped {
+                self.playing = true;
+                self.relocate(tr.beat);
+            }
+            self.beat0 = tr.beat;
+            self.t_block = t0;
+        } else if self.playing {
+            self.playing = false;
+            // stopped: what was scheduled ahead goes, the notes ringing now ring out; held MIDI notes end
+            self.relocate(tr.beat);
+            for e in self.midi_q.iter_mut() {
+                if !e.4 {
+                    e.0 = t0;
+                }
+            }
+        }
+        self.mods_t = t0;
+        self.mods();
+        // MIDI in: a hand's notes sound now (never quantized) and steer the chords
+        for ev in input {
+            match *ev {
+                InEv::NoteOn { at, key, vel } => {
+                    let t = t0 + at.min(n) as f64 / sr;
+                    let cents = (key as f64 - self.root_now) * 100.0;
+                    let v = ((vel as f64) * 127.0).round().clamp(1.0, 127.0);
+                    let i = Self::free(&mut self.leads, |v| v.sounding(t0), |_| 0.0);
+                    let f = 440.0 * 2f64.powf((key as f64 - 69.0) / 12.0);
+                    let ff = self.mod_level();
+                    let nl = self.noise1.d.len();
+                    let busy = self.leads.iter().filter(|v| v.sounding(t0)).count();
+                    let sound = self.lead_eff;
+                    self.leads[i].start(sr, &sound, f, v, 0.5, None, true, t, 0.0, ff, busy, &mut self.rng, nl);
+                    let _ = cents;
+                    self.held.push((key, t));
+                    if self.hand.len() < 32 {
+                        self.hand.push((key, t));
+                    }
+                }
+                InEv::NoteOff { key, .. } => {
+                    self.held.retain(|(k, _)| *k != key);
+                }
+            }
+        }
+        let pt0 = std::time::Instant::now();
+        if self.playing {
+            // the conductor, LOOK ahead
+            loop {
+                let tk = self.t_block + (self.next_step as f64 / 4.0 - self.beat0) * 60.0 / self.bpm;
+                if tk >= t1 + LOOK {
+                    break;
+                }
+                self.conduct(self.next_step, tk);
+                self.next_step += 1;
+            }
+            // the tank, a 60 Hz tick at a time
+            while self.next_tick < t1 {
+                let clock = Clock { now_ms: self.next_tick * 1000.0, bpm: self.bpm, playing: true };
+                self.hit_buf.clear();
+                {
+                    let hits = self.tank.tick(&clock);
+                    for h in hits {
+                        if self.hit_buf.len() < self.hit_buf.capacity() {
+                            self.hit_buf.push((*h, 0.0));
+                        }
+                    }
+                }
+                let walls = self.tank.walls();
+                for (h, pan) in self.hit_buf.iter_mut() {
+                    *pan = match h.wall {
+                        Some(w) if w < walls.len() => (((walls[w].ax + walls[w].bx) / 2.0 - CX) / R).clamp(-1.0, 1.0),
+                        _ => 0.0,
+                    };
+                }
+                for j in 0..self.hit_buf.len() {
+                    let (h, pan) = self.hit_buf[j];
+                    self.play_lead(h.cents, h.vel as f64, h.imp, None, false, (h.sound_ms / 1000.0).max(self.next_tick), pan);
+                }
+                self.next_tick += FIXED / 1000.0;
+            }
+        }
+        self.prof[0] += pt0.elapsed().as_secs_f64();
+        // the mix's targets for this block
+        let tg_mel = c3(self.s.w_m) * self.track_gain(MEL);
+        let tg_echo = self.track_gain(MEL);
+        let bass_focus = ((self.s.w_k - 1.0 / 3.0) / (2.0 / 3.0)).clamp(0.0, 1.0);
+        let tg_bass = c3(self.s.w_k) * self.track_gain(BASS) * db_gain(BASS_DB * (1.0 - bass_focus));
+        let tg_pad = self.track_gain(CHORDS);
+        let tg_drum = 0.88 * c3(self.s.w_d) * self.track_gain(DRUMS);
+        let tg_trim = db_gain(KIT_DB[self.s.kit % NKITS]);
+        let tg_out = self.s.vol / VOL_REF * db_gain(MASTER_LIFT_DB - LIM_MAKEUP_DB);
+        let w = self.s.warm;
+        let (tg_tdry, tg_twet, tg_tdrive) = (1.0 - w * 0.55, 0.12 + w * 0.9, 1.0 + w * 1.7);
+        let tone = 18000.0 - w * 13000.0;
+        self.tape_tone.l.freq.value(tone);
+        self.tape_tone.r.freq.value(tone);
+        let tg_hiss = if self.playing { w * 0.0004 } else { 0.0 };
+        let (tg_sthr, tg_sratio, tg_seq) = if self.s.slime { (-18.0, 3.0, -3.5) } else { (0.0, 1.0, 0.0) };
+        let dly_t = 60.0 / self.bpm * 0.75;
+        let fb = self.s.dly_fb;
+        let wet = self.s.dly;
+        let mut peaks = [0f32; 4];
+        let noise1 = std::mem::take(&mut self.noise1);
+        let noise2 = std::mem::take(&mut self.noise2);
+        let pt1 = std::time::Instant::now();
+        // pass 1: the voices, into the bus buffers
+        for i in 0..n.min(MAXBLOCK) {
+            let now = t0 + i as f64 / sr;
+            let (mut ml, mut mr, mut echo) = (0.0, 0.0, 0.0);
+            for v in self.leads.iter_mut() {
+                if v.on {
+                    let (a, b, e) = v.tick(now, &noise1);
+                    ml += a;
+                    mr += b;
+                    echo += e;
+                }
+            }
+            let mut bass = 0.0;
+            for v in self.basses.iter_mut() {
+                if v.on {
+                    bass += v.tick(now);
+                }
+            }
+            let mut pad = 0.0;
+            for v in self.plucks.iter_mut() {
+                if v.on {
+                    pad += v.tick(now);
+                }
+            }
+            let (mut dl, mut dr) = (0.0, 0.0);
+            for v in self.drums.iter_mut() {
+                if v.on {
+                    let (a, b) = v.tick(now, &noise2);
+                    dl += a;
+                    dr += b;
+                }
+            }
+            self.bus[0][i] = ml;
+            self.bus[1][i] = mr;
+            self.bus[2][i] = echo;
+            self.bus[3][i] = bass;
+            self.bus[4][i] = pad;
+            self.bus[5][i] = dl;
+            self.bus[6][i] = dr;
+        }
+        self.prof[1] += pt1.elapsed().as_secs_f64();
+        let pt2 = std::time::Instant::now();
+        // pass 2: the buses and the effects
+        for i in 0..n.min(MAXBLOCK) {
+            let now = t0 + i as f64 / sr;
+            let (ml, mr, echo, bass, pad, dl, dr) = (self.bus[0][i], self.bus[1][i], self.bus[2][i], self.bus[3][i], self.bus[4][i], self.bus[5][i], self.bus[6][i]);
+            // the buses
+            let gm = self.g_mel.to(tg_mel);
+
+            let (ml, mr) = (ml * gm, mr * gm);
+            let echo = echo * self.g_echo.to(tg_echo);
+            let b = self.band_eq.tick(bass * self.duck.at(now), now) * self.g_bass.to(tg_bass);
+            let p = pad * self.g_pad.to(tg_pad);
+            let gd = self.g_drum.to(tg_drum);
+            let (cl, cr) = self.drum_comp.tick((dl * gd) as f32, (dr * gd) as f32);
+            let (el, er) = self.drum_eq.tick(cl as f64, cr as f64, now);
+            let (pl, pr) = self.drum_pres.tick(el, er, now);
+            let trim = self.g_trim.to(tg_trim);
+            let (dl, dr) = (pl * trim, pr * trim);
+            peaks[MEL] = peaks[MEL].max(ml.abs().max(mr.abs()) as f32);
+            peaks[DRUMS] = peaks[DRUMS].max(dl.abs().max(dr.abs()) as f32);
+            peaks[BASS] = peaks[BASS].max(b.abs() as f32);
+            peaks[CHORDS] = peaks[CHORDS].max(p.abs() as f32);
+            // the ping-pong echo: left, then right, every hop through the feedback, each a little darker
+            let yl = self.dly_l.read(dly_t);
+            let yr = self.dly_r.read(dly_t);
+            let lp = self.dly_lp.tick(yl, now);
+            self.dly_l.write(echo + yr * fb);
+            self.dly_r.write(lp * fb);
+            let gw = self.g_dly.to(wet);
+            let (al, ar) = pan_gains(-0.8);
+            let (bl, br) = pan_gains(0.8);
+            let s2 = std::f64::consts::SQRT_2;
+            let (wl, wr) = ((yl * s2 * al + yr * s2 * bl) * gw, (yl * s2 * ar + yr * s2 * br) * gw);
+            // the room
+            let sl = ml * 0.17 + b * 0.20 + p * 0.26 + dl * 0.09;
+            let srr = mr * 0.17 + b * 0.20 + p * 0.26 + dr * 0.09;
+            let (rl, rr) = self.rvb_pre.tick(sl, srr, now);
+            let (vl, vr) = self.room.tick(rl, rr);
+            // master
+            let ms_l = (ml + b + p) * VOL_REF + wl + vl * 0.85;
+            let ms_r = (mr + b + p) * VOL_REF + wr + vr * 0.85;
+            let (fl, fr) = self.master_filt.tick(ms_l, ms_r, now);
+            let (hl, hr) = self.master_hp.tick(fl, fr, now);
+            let seq_g = self.g_seq_eq.to(tg_seq);
+            self.slime_eq.l.set_gain(seq_g);
+            self.slime_eq.r.set_gain(seq_g);
+            let (ql, qr) = self.slime_eq.tick(hl + dl, hr + dr, now);
+            self.slime_comp.threshold = self.g_seq.to(tg_sthr) as f32;
+            self.slime_comp.ratio = self.g_sratio.to(tg_sratio) as f32;
+            let (xl, xr) = self.slime_comp.tick(ql as f32, qr as f32);
+            // tape
+            let (dry, wetg, drive) = (self.g_tdry.to(tg_tdry), self.g_twet.to(tg_twet), self.g_tdrive.to(tg_tdrive));
+            let lag = self.tape_sh[0].latency() / sr;
+            let tl = self.tape_dry[0].tick(xl as f64, lag) * dry + self.tape_sh[0].tick((xl as f64 * drive) as f32) as f64 * wetg;
+            let trr = self.tape_dry[1].tick(xr as f64, lag) * dry + self.tape_sh[1].tick((xr as f64 * drive) as f32) as f64 * wetg;
+            let (ol, or) = self.tape_tone.tick(tl, trr, now);
+            let hz = self.hiss_lp.tick(noise1.at(self.hiss_pos), now) * self.g_hiss.to(tg_hiss);
+            self.hiss_pos = self.hiss_pos.wrapping_add(1);
+            let go = self.g_out.to(tg_out);
+            let (zl, zr) = self.lim.tick(((ol + hz) * go) as f32, ((or + hz) * go) as f32);
+            let out_l = self.clip[0].tick(zl);
+            let out_r = self.clip[1].tick(zr);
+            l[i] = if out_l.is_finite() { out_l } else { 0.0 };
+            r[i] = if out_r.is_finite() { out_r } else { 0.0 };
+        }
+        self.prof[2] += pt2.elapsed().as_secs_f64();
+        self.noise1 = noise1;
+        self.noise2 = noise2;
+        for (k, p) in peaks.iter().enumerate() {
+            self.level[k] = (self.level[k] * 0.8).max(*p);
+        }
+        // MIDI out for this block
+        self.midi_q.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        let mut keep = 0;
+        for j in 0..self.midi_q.len() {
+            let e = self.midi_q[j];
+            if e.0 < t1 {
+                let at = (((e.0 - t0) * sr).floor().max(0.0) as usize).min(n.saturating_sub(1));
+                midi_out.push(OutEv { at, ch: e.1, key: e.2, vel: e.3, on: e.4 });
+            } else {
+                self.midi_q[keep] = e;
+                keep += 1;
+            }
+        }
+        self.midi_q.truncate(keep);
+        self.now = t1;
+    }
+
+    /// The window's picture of the engine now.
+    pub fn view(&self, v: &mut View) {
+        v.walls.clear();
+        for e in self.tank.walls() {
+            v.walls.push([e.ax as f32, e.ay as f32, e.bx as f32, e.by as f32, e.flash as f32, if e.broken { 1.0 - e.reform as f32 } else { 0.0 }]);
+        }
+        v.balls.clear();
+        for b in self.tank.balls() {
+            v.balls.push([b.x as f32, b.y as f32, b.z as f32]);
+        }
+        v.drops.clear();
+        for d in self.tank.goo().drops() {
+            v.drops.push([d.x as f32, d.y as f32, d.z as f32]);
+        }
+        v.fill = self.tank.goo().fill() as f32;
+        v.rot = self.tank.rot() as f32;
+        v.root = self.root_now as f32;
+        v.chord = self.plan.chord;
+        v.next = self.plan.next;
+        v.bar = self.plan_bar;
+        v.step = self.next_step;
+        v.playing = self.playing;
+        v.seq_lit = self.seq_lit;
+        v.level = self.level;
+    }
+
+    /// A hand drops a ball into the tank (the window's tap), in the tank's own pixels.
+    pub fn tap(&mut self, x: f64, y: f64) -> bool {
+        self.tank.drop_ball(x, y)
+    }
+    pub fn clear_tank(&mut self) {
+        self.tank.clear();
+    }
+}
+
+fn kit_lmh(kit: usize) -> (Piece, Piece, Piece) {
+    let lmh = band::tables::KIT_LMH[kit % NKITS];
+    let p = |i: u8| Piece::from_gm(band::tables::DV_NOTE[i as usize]).unwrap_or(Piece::K);
+    (p(lmh[0]), p(lmh[1]), p(lmh[2]))
+}
+
+#[cfg(test)]
+mod tests;

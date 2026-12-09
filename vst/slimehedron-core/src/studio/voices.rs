@@ -65,6 +65,9 @@ pub struct Lead {
 }
 
 impl Lead {
+    pub fn start_time(&self) -> f64 {
+        self.t
+    }
     pub fn idle(sr: f64) -> Lead {
         Lead { on: false, t: 0.0, tr: 0.0, end: 0.0, tick: false, nz_pos: 0, nz_end: 0.0, nz_bp: Biq::new(sr, BqType::Bandpass, 1000.0, 1.1),
             nz_g: Param::new(0.0), o: Osc::new(sr, Wave::Triangle, 440.0), sub: None, sub_g: 0.0,
@@ -188,6 +191,9 @@ pub struct Pluck {
 }
 
 impl Pluck {
+    pub fn start_time(&self) -> f64 {
+        self.t
+    }
     pub fn idle(sr: f64) -> Pluck {
         Pluck { on: false, t: 0.0, end: 0.0, o: Osc::new(sr, Wave::Triangle, 440.0), o2: Osc::new(sr, Wave::Square, 440.0),
             lp: Biq::new(sr, BqType::Lowpass, 1000.0, 1.1), g: Param::new(0.0) }
@@ -243,6 +249,9 @@ pub const BASS_TRIM: f64 = 0.42;
 pub const BASS_PRESENCE: f64 = 1.3;
 
 impl Bass {
+    pub fn start_time(&self) -> f64 {
+        self.t
+    }
     pub fn idle(sr: f64) -> Bass {
         Bass { on: false, t: 0.0, end: 0.0, o: Osc::new(sr, Wave::Sine, 100.0), sub: None, lp: Biq::new(sr, BqType::Lowpass, 420.0, 0.5),
             g: Param::new(0.0), har: Osc::new(sr, Wave::Sawtooth, 100.0), hp: Biq::new(sr, BqType::Highpass, 180.0, 0.6),

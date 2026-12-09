@@ -88,6 +88,12 @@ impl Param {
         self.push(Ev { k: Kind::CosCurve, t, v: peak, x: dur.max(1e-6) });
         self
     }
+    /// cancelScheduledValues(t) and forget the past: the value at `t` becomes the starting value and every event goes.
+    /// For a param re-automated again and again (the kick's duck), so its events never pile up.
+    pub fn restart_at(&mut self, t: f64) {
+        self.init = self.at(t);
+        self.n = 0;
+    }
     /// cancelScheduledValues(t): drop every event at or after t
     pub fn cancel(&mut self, t: f64) {
         let mut m = 0;
@@ -541,7 +547,7 @@ impl Biq {
 // ---- noise, panning, levels -------------------------------------------------------------------------------------
 
 /// The site's noise buffers (Math.random()*2-1), made once from a seed. `len` seconds long.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct NoiseBuf {
     pub d: Vec<f32>,
 }

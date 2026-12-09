@@ -1,0 +1,198 @@
+use super::*;
+
+const SR: f64 = 48000.0;
+const BLOCK: usize = 512;
+
+/// Render `secs` of the engine on a host clock (playing from `beat`), returning (left, right, midi out)
+fn render(st: &mut Studio, secs: f64, playing: bool, bpm: f64, beat: &mut f64, input: &[(usize, InEv)]) -> (Vec<f32>, Vec<f32>, Vec<(usize, OutEv)>) {
+    let n = (secs * SR) as usize / BLOCK;
+    let (mut l, mut r, mut m) = (vec![], vec![], vec![]);
+    let mut bl = vec![0f32; BLOCK];
+    let mut br = vec![0f32; BLOCK];
+    let mut out = Vec::with_capacity(256);
+    for b in 0..n {
+        let ev: Vec<InEv> = input.iter().filter(|(blk, _)| *blk == b).map(|(_, e)| *e).collect();
+        let tr = Transport { playing, bpm, beat: *beat, tsig_num: 4, tsig_den: 4 };
+        out.clear();
+        st.process(&tr, &ev, &mut bl, &mut br, &mut out);
+        for e in &out {
+            m.push((b * BLOCK + e.at, *e));
+        }
+        l.extend_from_slice(&bl);
+        r.extend_from_slice(&br);
+        if playing {
+            *beat += BLOCK as f64 / SR * bpm / 60.0;
+        }
+    }
+    (l, r, m)
+}
+
+fn peak(x: &[f32]) -> f32 {
+    x.iter().fold(0f32, |a, v| a.max(v.abs()))
+}
+fn rms(x: &[f32]) -> f64 {
+    (x.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>() / x.len().max(1) as f64).sqrt()
+}
+
+#[test]
+fn stopped_and_untouched_is_silent() {
+    let mut st = Studio::new(SR, 1);
+    let mut beat = 0.0;
+    let (l, r, m) = render(&mut st, 1.0, false, 100.0, &mut beat, &[]);
+    assert_eq!(peak(&l), 0.0);
+    assert_eq!(peak(&r), 0.0);
+    assert!(m.is_empty());
+}
+
+#[test]
+fn playing_studio_sounds_every_part_under_the_ceiling() {
+    let mut st = Studio::new(SR, 2);
+    let mut beat = 0.0;
+    let mut lv = [0f32; 4];
+    let (mut l, mut r) = (vec![], vec![]);
+    for _ in 0..16 {
+        let (a, b, _) = render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+        for k in 0..4 {
+            lv[k] = lv[k].max(st.level[k]);
+        }
+        l.extend(a);
+        r.extend(b);
+    }
+    assert!(l.iter().chain(r.iter()).all(|v| v.is_finite()));
+    let pk = peak(&l).max(peak(&r));
+    assert!(pk > 0.05, "too quiet: {}", pk);
+    assert!(pk <= 0.8915, "over the ceiling: {}", pk);
+    for (k, name) in ["melody", "drums", "bass", "chords"].iter().enumerate() {
+        assert!(lv[k] > 0.003, "{} silent: {:?}", name, lv);
+    }
+    // left and right differ (the stage: pans, the ping-pong, the room)
+    let d: f64 = l.iter().zip(&r).map(|(a, b)| ((a - b) as f64).abs()).sum();
+    assert!(d > 1.0, "mono");
+}
+
+#[test]
+fn the_same_song_renders_the_same_twice() {
+    let go = || {
+        let mut st = Studio::new(SR, 7);
+        let mut beat = 0.0;
+        render(&mut st, 6.0, true, 110.0, &mut beat, &[]).0
+    };
+    let (a, b) = (go(), go());
+    assert_eq!(a.len(), b.len());
+    assert!(a.iter().zip(&b).all(|(x, y)| x == y), "two renders differ");
+    // and playing from 0 again after a while resets to the seed
+    let mut st = Studio::new(SR, 7);
+    let mut beat = 0.0;
+    render(&mut st, 3.0, true, 110.0, &mut beat, &[]);
+    render(&mut st, 0.5, false, 110.0, &mut beat, &[]);
+    render(&mut st, 4.0, false, 110.0, &mut beat, &[]); // let every tail die
+    let mut beat = 0.0;
+    let (c, _, _) = render(&mut st, 6.0, true, 110.0, &mut beat, &[]);
+    // the first 2 s of drums and band match the fresh render (the tank's own clock differs, so compare loosely: rms)
+    let (ra, rc) = (rms(&a[..96000]), rms(&c[..96000]));
+    assert!((ra - rc).abs() / ra < 0.35, "{} vs {}", ra, rc);
+}
+
+#[test]
+fn stop_lets_the_tails_ring_out_then_silence() {
+    let mut st = Studio::new(SR, 3);
+    let mut beat = 0.0;
+    render(&mut st, 4.0, true, 100.0, &mut beat, &[]);
+    let (l, _, m) = render(&mut st, 5.0, false, 100.0, &mut beat, &[]);
+    assert!(peak(&l[..4800]) > 0.0, "cut dead at stop");
+    assert!(peak(&l[l.len() - 4800..]) < 1e-4, "still sounding 5 s after stop: {}", peak(&l[l.len() - 4800..]));
+    // every note that went out came back off
+    let on = m.iter().filter(|(_, e)| e.on).count();
+    assert_eq!(on, 0, "notes started after stop");
+}
+
+#[test]
+fn a_midi_key_plays_its_pitch_at_once() {
+    let mut st = Studio::new(SR, 4);
+    st.s.slime = false;
+    st.s.auto_notes = false;
+    st.changed();
+    let mut beat = 0.0;
+    let at = 100;
+    let (l, _, _) = render(&mut st, 1.0, false, 100.0, &mut beat, &[(2, InEv::NoteOn { at, key: 69, vel: 0.8 })]);
+    let start = 2 * BLOCK + at;
+    assert!(peak(&l[..start]) == 0.0, "sound before the key");
+    let first = l.iter().position(|v| v.abs() > 1e-5).unwrap_or(usize::MAX);
+    // the site's own path: two compressors' 6 ms look-ahead (slime, limiter) and the ceiling's oversampling; the plugin
+    // reports exactly this to the host as latency, so the DAW lines it up
+    let lat = st.latency();
+    assert!(first >= start + lat - 2 && first < start + lat + (0.004 * SR) as usize, "starts {} samples after the key (latency {})", first as i64 - start as i64, lat);
+    // count rising zero crossings over 150 ms after the pitch settles
+    let a = start + 4800;
+    let zc = l[a..a + 7200].windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count() as f64 / 0.15;
+    assert!((zc - 440.0).abs() < 20.0, "{} Hz", zc);
+}
+
+#[test]
+fn midi_out_puts_each_part_on_its_channel() {
+    let mut st = Studio::new(SR, 5);
+    let mut beat = 0.0;
+    let (_, _, m) = render(&mut st, 8.0, true, 100.0, &mut beat, &[]);
+    for ch in [CH_MEL, CH_DRUM, CH_BASS, CH_CHORD] {
+        assert!(m.iter().any(|(_, e)| e.ch == ch && e.on), "nothing on channel {}", ch);
+    }
+    // drums: a kick on the first downbeat, at sample 0
+    assert!(m.iter().any(|(t, e)| e.ch == CH_DRUM && e.on && e.key == 36 && *t < 48), "no kick on the 1");
+    // every on has its off
+    for ch in [CH_DRUM, CH_BASS, CH_CHORD] {
+        let on = m.iter().filter(|(_, e)| e.ch == ch && e.on).count() as i64;
+        let off = m.iter().filter(|(_, e)| e.ch == ch && !e.on).count() as i64;
+        assert!((on - off).abs() <= 6, "ch {} on {} off {}", ch, on, off);
+    }
+}
+
+#[test]
+fn the_key_travels_with_the_slime_and_stays_when_picked() {
+    let mut st = Studio::new(SR, 6);
+    let mut beat = 0.0;
+    let r0 = st.root();
+    // 80 bars at 240 bpm is 80 s
+    render(&mut st, 82.0, true, 240.0, &mut beat, &[]);
+    assert_ne!(st.root(), r0, "the key never moved");
+    assert!((52.0..=64.0).contains(&st.root()));
+    let mut st = Studio::new(SR, 6);
+    st.pin_key(62.0);
+    let mut beat = 0.0;
+    render(&mut st, 82.0, true, 240.0, &mut beat, &[]);
+    assert_eq!(st.root(), 62.0, "a picked key moved");
+}
+
+#[test]
+fn solo_and_mute_follow_the_mixer() {
+    let mut st = Studio::new(SR, 8);
+    st.s.mix[DRUMS].s = true;
+    st.changed();
+    let mut beat = 0.0;
+    let mut lv = [0f32; 4];
+    for _ in 0..6 {
+        render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+        for k in 0..4 {
+            lv[k] = lv[k].max(st.level[k]);
+        }
+    }
+    assert!(lv[DRUMS] > 0.01, "{:?}", lv);
+    assert!(lv[BASS] < 1e-4 && lv[CHORDS] < 1e-4, "soloed drums let others through: {:?}", lv);
+}
+
+#[test]
+fn the_sequencer_plays_its_steps() {
+    let mut st = Studio::new(SR, 9);
+    st.s.slime = false;
+    st.s.auto_notes = false;
+    st.s.band_on = false;
+    st.s.drums_on = false;
+    st.s.seq.on = true;
+    st.changed();
+    let mut beat = 0.0;
+    let (l, _, m) = render(&mut st, 4.0, true, 120.0, &mut beat, &[]);
+    let notes: Vec<u8> = m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).map(|(_, e)| e.key).collect();
+    // 120 bpm, a step every 8th: 8 steps in 2 s, so ~16 in 4 s; the pattern climbs from the key note (60) to 67
+    assert!(notes.len() >= 14, "{} notes", notes.len());
+    assert_eq!(&notes[..5], &[60, 64, 67, 64, 69], "the default pattern A (degrees 7 9 11 9 12 in C major: C E G E A): {:?}", &notes[..notes.len().min(12)]);
+    assert!(peak(&l) > 0.01);
+}

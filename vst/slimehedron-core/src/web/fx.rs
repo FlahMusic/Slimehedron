@@ -193,6 +193,10 @@ impl Compressor {
     }
     /// One stereo frame through the compressor.
     #[inline]
+    /// samples of look-ahead (the signal comes out this late)
+    pub fn latency(&self) -> usize {
+        (self.wr + self.buf[0].len() - self.rd) % self.buf[0].len()
+    }
     pub fn tick(&mut self, l: f32, r: f32) -> (f32, f32) {
         if self.frame == 0 {
             self.division();
@@ -319,9 +323,9 @@ impl Shaper {
         }
         y
     }
-    /// samples this adds (the two filters' group delay, in original samples)
-    pub fn latency(&self) -> usize {
-        (TAPS * OS - 1) / OS
+    /// samples this adds: the two filters' group delay ((n-1)/2 at the high rate each), in original samples
+    pub fn latency(&self) -> f64 {
+        (TAPS * OS - 1) as f64 / OS as f64
     }
 }
 
