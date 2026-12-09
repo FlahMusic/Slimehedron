@@ -151,6 +151,14 @@ function lerpBalls(){if(!ST)return [];const b=ST.balls;if(!PREV||PREV.balls.leng
   const t=Math.min(1,(performance.now()-STT)/Math.max(16,STT-PREVT));return b.map((q,i)=>{const p=PREV.balls[i];
     if(Math.hypot(q[0]-p[0],q[1]-p[1])>60)return q;return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];});}
 // the seeds: a little pulsing ring where a hand held, beating on the beat
+// the wormholes: a swirl lying on its wall, its mouth turned into the tank
+function drawWorms(){if(!ST||!ST.worms)return;const s=VIEW.s,t=performance.now()/1000;
+  for(const w of ST.worms){const [x,y]=P(w[0],w[1],0.5),r=w[2]*s,a=Math.atan2(w[4],w[3]);
+    cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(0.42,1);
+    const g=cx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba(60,40,110,.95)');g.addColorStop(0.6,'rgba(120,80,200,.55)');g.addColorStop(1,'rgba(179,136,240,0)');
+    cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();
+    cx.strokeStyle='rgba(220,200,255,.8)';cx.lineWidth=2*s/0.42;for(let k=0;k<3;k++){cx.beginPath();cx.arc(0,0,r*(0.35+0.2*k),t*2+k*2.1,t*2+k*2.1+2.2);cx.stroke();}
+    cx.restore();}}
 function drawSeeds(){if(!ST||!ST.seeds)return;const s=VIEW.s,t=performance.now()/1000;
   for(const q of ST.seeds){const [x,y]=P(q[0],q[1],0.5),r=(12+3*Math.sin(t*6))*s;
     cx.beginPath();cx.arc(x,y,r,0,7);cx.strokeStyle='rgba(179,136,240,.9)';cx.lineWidth=3*s;cx.stroke();
@@ -188,7 +196,7 @@ function draw(){
   for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),r=11*s*(1-0.26*b[2]);
     const g=cx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(0.55,`hsl(${hue},70%,84%)`);g.addColorStop(1,`hsl(${hue},55%,62%)`);
     cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();}
-  drawSeeds();
+  drawSeeds();drawWorms();
   if(faces.length){for(const f of faces)if(f.z<=0.5)face(f,true);return;}
   // the front pane: every wall its note's colour, bright while it rings, faded while it is open
   walls.forEach((w,i)=>{const a=P(w[0],w[1],0),b=P(w[2],w[3],0),h=aur(i/n),lit=Math.min(1,w[4]*1.6),open=w[5];
@@ -366,7 +374,7 @@ async function build(){
     const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;
     b.onclick=()=>{[...tabs.children].forEach(x=>x.classList.remove('on'));[...pages.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');pg.classList.add('on');
       try{localStorage.setItem('slime-tab',mod);}catch(e){}};});
-  const order={song:[1,2,3,5,4,6,7],tank:[9,10,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,46,47,48,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
+  const order={song:[1,2,3,5,4,6,7],tank:[9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,46,47,48,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
   for(const mod in order){const pg=pageOf[mod];for(const id of order[mod]){const p=BYID[id];if(p&&!SKIP.has(id))pg.appendChild(control(p));}}
   pageOf.band.insertBefore(kitsWidget(),pageOf.band.firstChild);pageOf.band.appendChild(patternWidget());
   pageOf.mix.appendChild(triWidget());pageOf.mix.appendChild(stripsWidget());

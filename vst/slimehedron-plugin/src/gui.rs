@@ -138,6 +138,13 @@ pub fn state_json(sh: &Shared) -> String {
             }
             o.push_str("]]");
         }
+        o.push_str("],\"worms\":[");
+        for (i, q) in v.worms.iter().enumerate() {
+            if i > 0 {
+                o.push(',');
+            }
+            let _ = write!(o, "[{},{},{:.1},{:.3},{:.3}]", f(q[0]), f(q[1]), q[2], q[3], q[4]);
+        }
         let _ = write!(o, "],\"td\":{},\"seeds\":[", v.td);
         for (i, q) in v.seeds.iter().enumerate() {
             if i > 0 {

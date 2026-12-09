@@ -310,3 +310,40 @@ fn a_seed_rings_its_spot_once_a_bar() {
     }
     assert_eq!(st.seeds.len(), SEED_MAX);
 }
+
+#[test]
+fn portal_space_carries_balls_through_its_wormholes() {
+    let mut st = Studio::new(SR, 51);
+    st.s.space = 2;
+    st.changed();
+    let mut beat = 0.0;
+    let mut went_in = 0;
+    let mut v = View::default();
+    let mut worm_moved = false;
+    let mut first: Option<(f32, f32)> = None;
+    for _ in 0..20 {
+        render(&mut st, 0.5, true, 100.0, &mut beat, &[]);
+        went_in += st.tank.balls().iter().filter(|b| b.warp).count();
+        st.view(&mut v);
+        assert_eq!(v.worms.len(), 2, "two wormholes");
+        if let Some(f) = first {
+            if (f.0 - v.worms[0][0]).abs() > 5.0 || (f.1 - v.worms[0][1]).abs() > 5.0 { worm_moved = true; }
+        } else {
+            first = Some((v.worms[0][0], v.worms[0][1]));
+        }
+        for w in &v.worms {
+            assert!(w[2] > 5.0 && w[2] < 90.0, "a hole's radius {}", w[2]);
+        }
+    }
+    assert!(worm_moved, "the holes never glided");
+    assert!(went_in >= 1, "no ball ever went through a wormhole in 10 s");
+    // normal space: no holes, nothing ever in one
+    let mut st = Studio::new(SR, 51);
+    st.s.space = 1;
+    st.changed();
+    let mut beat = 0.0;
+    render(&mut st, 5.0, true, 100.0, &mut beat, &[]);
+    st.view(&mut v);
+    assert!(v.worms.is_empty());
+    assert!(st.tank.balls().iter().all(|b| !b.warp));
+}

@@ -67,6 +67,28 @@ pub struct TankSettings {
     pub auto_notes: bool,
     /// A solid instead of the polygon prism: 0 none, then SOLIDS[i - 1] (the orb has a face for every note)
     pub solid: u8,
+    /// PORTAL SPACE: two wormholes glide round the walls (a flat shape only)
+    pub portal: bool,
+}
+
+/// A wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every beat (the web's WORM.P).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Worm {
+    /// where, box-local px (the middle of the tank is 0, z across the box)
+    pub x: f64, pub y: f64, pub z: f64,
+    pub n: [f64; 3],
+    t1: [f64; 3],
+    pub rad: f64,
+    want: f64,
+    pub suck: f64,
+    pub spit: f64,
+    wall: i32,
+    cents: f64,
+    from: usize,
+    at: usize,
+    dir: i32,
+    za: f64,
+    zb: f64,
 }
 
 /// The solids studio offers, by `TankSettings::solid` - 1.
@@ -76,7 +98,7 @@ impl Default for TankSettings {
     /// Studio with the slime on, at the spec's start state.
     fn default() -> Self {
         TankSettings { walls: 6, scale: by_id("major").unwrap(), octs: 2, div: 0.0625, swing: 0.15, quantize: true,
-            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0 }
+            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0, portal: false }
     }
 }
 
@@ -146,6 +168,17 @@ pub struct Ball {
     visc: f64,
     /// It has had its first tick inside a solid (a real 3D heading)
     s3: bool,
+    /// in a wormhole: which hole it went into and comes out of, when, for how long, and the frame carried across
+    pub warp: bool,
+    wa: usize,
+    wb: usize,
+    wt0: f64,
+    wdur: f64,
+    wc: [f64; 3],
+    wn: [f64; 3],
+    wt1: [f64; 3],
+    wv: [f64; 3],
+    wspd: f64,
 }
 
 pub struct Tank {
@@ -188,6 +221,12 @@ pub struct Tank {
     phi: f64,
     /// a hand's flick: spin momentum (radians a tick) that a little friction slows (the web's SPINU)
     spin_u: f64,
+    /// portal space: on, the shape the holes were laid out for, the beat they last moved on, how open (0..1)
+    worm_on: bool,
+    worm_key: i64,
+    worm_beat: i64,
+    worm_open: f64,
+    worm: [Worm; 2],
 }
 
 impl Tank {
@@ -197,7 +236,8 @@ impl Tank {
             bpm: 80.0, playing: true, now: 0.0, last_tick: 0.0, tick_count: 0, broken_order: [0; MAX_WALLS], broken_n: 0,
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
-            goo: Goo::new(0.0, 0.0), phi: 0.0, spin_u: 0.0 };
+            goo: Goo::new(0.0, 0.0), phi: 0.0, spin_u: 0.0,
+            worm_on: false, worm_key: -1, worm_beat: 0, worm_open: 0.0, worm: [Worm::default(); 2] };
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
         t.make_solid();
         t.rebuild(false);
@@ -258,6 +298,197 @@ impl Tank {
         let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
         self.goo = Goo::new(area, room);
     }
+    /// The wormholes now, when portal space is on (for drawing): position, radius, wall normal.
+    pub fn worms(&self) -> Option<&[Worm; 2]> {
+        if self.worm_on || self.worm_open > 0.0 { Some(&self.worm) } else { None }
+    }
+
+    // ---- PORTAL SPACE (the web's wormPlace, wormTick, wormAt, wormEnter, wormExit, wormPull; fm1/core/tank.c's port) ----
+    fn worm_dur(&self) -> f64 { (30000.0 / self.bpm).clamp(240.0, 520.0) }
+    fn worm_next(&mut self, i: usize, other: usize) -> usize {
+        let n = self.n;
+        let p = self.worm[i];
+        if n < 2 { return p.at; }
+        let nb = [(p.at + 1) % n, (p.at + n - 1) % n];
+        let mut pick = [0usize; 2];
+        let mut np = 0;
+        for &q in nb.iter() { if q != other { pick[np] = q; np += 1; } }
+        if np == 0 { pick = nb; np = 2; }
+        let fwd = ((p.at as i64 + p.dir as i64).rem_euclid(n as i64)) as usize;
+        if pick[..np].contains(&fwd) && self.rand() < 0.75 { return fwd; }
+        self.worm[i].dir = -p.dir;
+        let back = ((p.at as i64 + self.worm[i].dir as i64).rem_euclid(n as i64)) as usize;
+        if pick[..np].contains(&back) { return back; }
+        pick[0]
+    }
+    fn worm_place(&mut self, i: usize, k: f64) {
+        let n = self.n;
+        let p = self.worm[i];
+        let (a, b) = (p.from % n, p.at % n);
+        let fwd = (a + 1) % n == b;
+        let back = (a + n - 1) % n == b;
+        let (e, tt) = if a == b || (!fwd && !back) { (b, 0.5) }
+            else if k < 0.5 { (a, if fwd { 0.5 + k } else { 0.5 - k }) }
+            else { (b, if fwd { k - 0.5 } else { 1.5 - k }) };
+        let w = self.walls[e];
+        let l = { let l = (w.bx - w.ax).hypot(w.by - w.ay); if l == 0.0 { 1.0 } else { l } };
+        let q = &mut self.worm[i];
+        q.x = w.ax + (w.bx - w.ax) * tt - CX;
+        q.y = w.ay + (w.by - w.ay) * tt - CY;
+        q.z = q.za + (q.zb - q.za) * k;
+        q.n = [w.nx, w.ny, 0.0];
+        q.t1 = [(w.bx - w.ax) / l, (w.by - w.ay) / l, 0.0];
+        q.wall = e as i32;
+        q.cents = w.cents;
+        let lim = (tt * l).min((1.0 - tt) * l).min(BOXD / 2.0 - q.z.abs());
+        let room = (84.0f64).min(BOXD * 0.24).min(lim * 0.92 + 0.001);
+        let sm = { let x = (lim / (room * 1.2)).clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
+        q.want = if w.broken { 0.0 } else { room * sm };
+    }
+    fn worm_tick(&mut self, now: f64) {
+        let on = self.s.portal && self.planes.is_empty();
+        self.worm_on = on;
+        self.worm_open += ((if on { 1.0 } else { 0.0 }) - self.worm_open) * 0.06;
+        if !on && self.worm_open < 0.01 { self.worm_open = 0.0; }
+        if !on && self.worm_open == 0.0 {
+            for q in self.worm.iter_mut() { q.rad = 0.0; q.suck *= 0.9; q.spit *= 0.9; }
+            return;
+        }
+        let b = now / 60000.0 * self.bpm;
+        let fb = b.floor() as i64;
+        let n = self.n;
+        if self.worm_key != n as i64 {
+            // a new shape: the two holes start on opposite sides
+            self.worm_key = n as i64;
+            self.worm_beat = fb;
+            for i in 0..2 {
+                let q = &mut self.worm[i];
+                q.at = if i == 0 { 0 } else { (n / 2).min(n - 1) };
+                q.from = q.at;
+                q.dir = if i == 1 { -1 } else { 1 };
+                q.za = (if i == 1 { -0.12 } else { 0.12 }) * BOXD;
+                q.zb = q.za;
+            }
+        }
+        if fb != self.worm_beat {
+            let steps = (fb - self.worm_beat).unsigned_abs().min(4);
+            self.worm_beat = fb;
+            for _ in 0..steps {
+                for i in 0..2 {
+                    // a new beat: each sets off for a neighbour
+                    self.worm[i].from = self.worm[i].at;
+                    self.worm[i].za = self.worm[i].zb;
+                    let other = self.worm[1 - i].at;
+                    let nx = self.worm_next(i, other);
+                    self.worm[i].at = nx;
+                    let r = self.rand();
+                    self.worm[i].zb = (r * 2.0 - 1.0) * 0.26 * BOXD;
+                }
+            }
+        }
+        let f = b - b.floor();
+        let k = { let k = (f / 0.6).min(1.0); k * k * (3.0 - 2.0 * k) };
+        for i in 0..2 {
+            if on { self.worm_place(i, k); } else { self.worm[i].want = 0.0; }
+        }
+        // the two never overlap: on the same wall they make room
+        let (a, bb) = (self.worm[0], self.worm[1]);
+        let d = (a.x - bb.x).hypot(a.y - bb.y).hypot(a.z - bb.z);
+        if d < a.want + bb.want + 6.0 {
+            let s = a.want + bb.want;
+            let kk = ((d - 6.0) / if s != 0.0 { s } else { 1.0 }).max(0.0);
+            self.worm[0].want *= kk;
+            self.worm[1].want *= kk;
+        }
+        let open = self.worm_open;
+        for q in self.worm.iter_mut() {
+            q.rad += (q.want * open - q.rad) * 0.25;
+            q.suck *= 0.9;
+            q.spit *= 0.93;
+        }
+    }
+    /// is a ball touching wall `idx` at box-local (x, y, z) inside a hole on it?
+    fn worm_at(&self, idx: usize, x: f64, y: f64, z: f64) -> Option<usize> {
+        if !self.worm_on { return None; }
+        for (i, p) in self.worm.iter().enumerate() {
+            if p.rad < BR * 1.2 || p.wall != idx as i32 { continue; }
+            let (dx, dy, dz) = (x - p.x, y - p.y, z - p.z);
+            let dn = dx * p.n[0] + dy * p.n[1] + dz * p.n[2];
+            let (ax, ay, az) = (dx - dn * p.n[0], dy - dn * p.n[1], dz - dn * p.n[2]);
+            let m = p.rad - BR * 0.3;
+            if ax * ax + ay * ay + az * az < m * m { return Some(i); }
+        }
+        None
+    }
+    fn worm_enter(&mut self, b: &mut Ball, i: usize, vx: f64, vy: f64, vz: f64, now: f64) {
+        let p = self.worm[i];
+        b.warp = true;
+        b.wa = i;
+        b.wb = 1 - i;
+        b.wt0 = now;
+        b.wdur = self.worm_dur();
+        b.wc = [p.x, p.y, p.z];
+        b.wn = p.n;
+        b.wt1 = p.t1;
+        b.wv = [vx, vy, vz];
+        b.wspd = { let s = (vx * vx + vy * vy + vz * vz).sqrt(); if s == 0.0 { self.ball_speed() } else { s } };
+        self.worm[i].suck = 1.0;
+        if p.wall >= 0 { let w = &mut self.walls[p.wall as usize]; w.flash = w.flash.max(0.5); }
+    }
+    /// out: carried across, A's frame to B's, and spat out of B along its wall's inward normal, ringing that wall
+    fn worm_exit(&mut self, b: &mut Ball, force: bool, now: f64) {
+        let mut q = self.worm[b.wb.min(1)];
+        if !force && self.worm_on && q.rad < BR * 1.6 && now - b.wt0 < b.wdur + 700.0 { return; } // B squeezing round a corner
+        if !self.worm_on || q.rad < BR * 1.2 {
+            // no other hole: back out of the one it went in
+            q = Worm { x: b.wc[0], y: b.wc[1], z: b.wc[2], n: b.wn, t1: b.wt1, rad: BR * 2.0, wall: -1, cents: f64::NAN, ..Worm::default() };
+        }
+        let (v0, v1) = (b.wv[0], b.wv[1]);
+        let spd = { let s = v0.hypot(v1); if s == 0.0 { b.wspd } else { s } };
+        let a = -(v0 * b.wn[0] + v1 * b.wn[1]);
+        let c1 = v0 * b.wt1[0] + v1 * b.wt1[1];
+        let a2 = a.max(0.55 * spd);
+        let off = BR + 1.5;
+        let o = [a2 * q.n[0] + c1 * q.t1[0], a2 * q.n[1] + c1 * q.t1[1], a2 * q.n[2] + c1 * q.t1[2]];
+        let ol = { let l = (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]).sqrt(); if l == 0.0 { 1.0 } else { l } };
+        b.x = CX + q.x + q.n[0] * off;
+        b.y = CY + q.y + q.n[1] * off;
+        b.z = ((q.z + q.n[2] * off) / BOXD + 0.5).clamp(0.03, 0.97);
+        b.vx = o[0] / ol * spd;
+        b.vy = o[1] / ol * spd;
+        b.vz = b.wv[2] / BOXD;
+        b.warp = false;
+        b.last_hit = now;
+        if q.wall >= 0 {
+            self.worm[b.wb.min(1)].spit = 1.0;
+            self.walls[q.wall as usize].flash = 1.0;
+            if !q.cents.is_nan() {
+                self.trigger(q.cents, 0.85, 0.0, false, Some(q.wall as usize), now);
+            }
+        }
+        self.goo.splash(b.x, b.y, b.z, q.n[0], q.n[1], &mut self.rng);
+    }
+    /// a hole pulls: within a couple of its radii a ball heading for its wall bends toward it
+    fn worm_pull(&self, b: &mut Ball, ts: f64) {
+        if !self.worm_on { return; }
+        let (x, y, z) = (b.x - CX, b.y - CY, (b.z - 0.5) * BOXD);
+        for p in self.worm.iter() {
+            if p.rad < BR * 1.2 { continue; }
+            let reach = p.rad * 2.6;
+            let (dx, dy, dz) = (p.x - x, p.y - y, p.z - z);
+            let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            if d >= reach || d < 1.0 { continue; }
+            let vz = b.vz * BOXD;
+            let sp = { let s = (b.vx * b.vx + b.vy * b.vy + vz * vz).sqrt(); if s == 0.0 { 1.0 } else { s } };
+            let head = -(b.vx * p.n[0] + b.vy * p.n[1] + vz * p.n[2]) / sp;
+            if head <= 0.0 { continue; }
+            let f = (1.0 - d / reach) * (1.0 - d / reach) * head * ts * 0.16;
+            b.vx += dx / d * f;
+            b.vy += dy / d * f;
+            b.vz = (vz + dz / d * f) / BOXD;
+        }
+    }
+
     /// A hand flicks the shape round: `w` radians a tick of momentum (capped), easing off by itself.
     pub fn flick(&mut self, w: f64) {
         if w.is_finite() {
@@ -599,7 +830,7 @@ impl Tank {
     /// A new ball where the web's `zInit` puts one: at the front glass, drifting back.
     pub fn add_ball_at(&mut self, x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64) -> bool {
         if self.balls.len() >= self.balls.capacity() { return false; }
-        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false });
+        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false, warp: false, wa: 0, wb: 1, wt0: 0.0, wdur: 0.0, wc: [0.0; 3], wn: [0.0; 3], wt1: [0.0; 3], wv: [0.0; 3], wspd: 0.0 });
         true
     }
 
@@ -693,6 +924,7 @@ impl Tank {
             self.rot_v = d;
         } else { self.rot_v = 0.0; }
         if self.s.auto_notes { self.auto_notes(now); }
+        self.worm_tick(now);
         self.step(now);
         self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng);
         // the view leans round once every 16 bars (the web's `viewTick`, which the balls' gravity reads)
@@ -754,6 +986,15 @@ impl Tank {
         while bi > 0 {
             bi -= 1;
             let mut b = self.balls[bi];
+            if b.warp {
+                // in the other dimension: no physics until the far hole spits it out
+                if !self.worm_on || now - b.wt0 >= b.wdur {
+                    let force = !self.worm_on;
+                    self.worm_exit(&mut b, force, now);
+                }
+                self.balls[bi] = b;
+                continue;
+            }
             b.vy += gy;
             if b.vy > ts * 1.6 { b.vy = ts * 1.6; }
             // substep so a fast ball can never leap past a wall: at most half a radius per micro-step
@@ -800,6 +1041,15 @@ impl Tank {
                     let t = ((b.x - e.ax) * ex + (b.y - e.ay) * ey) / l2;
                     if !(-0.05..=1.05).contains(&t) { continue; } // past a corner: corners stay open to escape
                     let vn = b.vx * e.nx + b.vy * e.ny;
+                    if vn < 0.0 && self.worm_on {
+                        // a wormhole on this wall: in it goes
+                        if let Some(wi2) = self.worm_at(wi, b.x - CX - dist * e.nx, b.y - CY - dist * e.ny, (b.z - 0.5) * BOXD) {
+                            let (vx, vy, vz) = (b.vx, b.vy, b.vz * BOXD);
+                            self.worm_enter(&mut b, wi2, vx, vy, vz, now);
+                            hit_wall = true;
+                            break;
+                        }
+                    }
                     if vn < 0.0 {
                         hit_wall = true;
                         b.vx -= 2.0 * vn * e.nx;
@@ -829,6 +1079,7 @@ impl Tank {
                 }
             }
             if killed { self.balls.remove(bi); continue; }
+            if b.warp { self.balls[bi] = b; continue; }
             // the third dimension: between the front and the back pane
             if b.vz != 0.0 {
                 if g > 0.0 { let gv = self.gravity(); b.vx += gv[0] * gy; b.vz += gv[2] * gy / BOXD; } // the tilted box leans balls toward a pane
@@ -839,6 +1090,7 @@ impl Tank {
                 else if b.z > 1.0 { b.z = 2.0 - b.z; b.vz = -b.vz; self.hit_pane(&mut b, true, now); }
             }
             // steady tempo speed, give or take beat lock's little steer onto the grid
+            self.worm_pull(&mut b, ts);
             self.beat_lock(&mut b, now);
             let tsb = ts * b.tq;
             let sp = { let s = (b.vx * b.vx + b.vy * b.vy).sqrt(); if s == 0.0 { 1.0 } else { s } };
