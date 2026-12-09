@@ -29,7 +29,7 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   the goo that fills it, walls that open every 8 bars and heal every 24, a burst when it brims (or every 128 bars with the
   slime on) and a new shape after; flat shapes of 3 to 12 walls or a solid (tetrahedron, cube, octahedron, dodecahedron,
   icosahedron, the orb with a face for every note). In the window: tap to drop a note, drag from the edge to strum the
-  walls, flick inside to spin the shape.
+  walls, flick inside to spin the shape, hold a spot to plant a seed that rings it once a bar (up to 6; tap it to remove).
 - **The band** (the site's, note for note: `band_golden.txt`): 11 rhythms with fills, ghost notes and the human feel,
   the seven feels (human, straight, swing, shuffle, backbeat, late, early), the performance pad (simple..busy,
   soft..loud), a bass player and a keyboard player, auto chords, the 24 chord charts, the key journey (about every
@@ -46,7 +46,7 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
 - **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
   so the DAW lines the plugin up with the grid.
 
-Not yet (in the tracker): portal / curved / impossible spaces, hold to loop (seeds), the 4-bar drum grid with per-step
+Not yet (in the tracker): portal / curved / impossible spaces, the 4-bar drum grid with per-step
 loudness and chance, triplets and half/double feel, microtonal MIDI out (notes go out rounded).
 
 ## How it is put together

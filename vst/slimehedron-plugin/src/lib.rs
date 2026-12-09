@@ -295,6 +295,9 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
                 st.strum(a, b, c, d);
             }
             Cmd::Flick(w) => st.flick(w),
+            Cmd::Seed(x, y) => {
+                st.seed(x, y);
+            }
             Cmd::Note(k) => {
                 if i.inev.len() < 1024 {
                     i.inev.push(InEv::NoteOn { at: 0, key: k, vel: 0.8 });

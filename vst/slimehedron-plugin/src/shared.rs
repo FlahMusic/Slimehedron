@@ -37,6 +37,8 @@ pub enum Cmd {
     Strum(f64, f64, f64, f64),
     /// a flick: spin momentum, radians a tick
     Flick(f64),
+    /// hold to loop: a seed here (or away, if one is here)
+    Seed(f64, f64),
 }
 
 pub struct Shared {

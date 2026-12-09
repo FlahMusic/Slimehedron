@@ -40,6 +40,7 @@ const NBASS: usize = 8;
 const NDRUM: usize = 64;
 /// how long the wreckage stays after a burst (the site's BURST_MS)
 const BURST_S: f64 = 6.0;
+pub const SEED_MAX: usize = 6;
 /// the most samples one process call renders (the plugin splits bigger host blocks)
 pub const MAXBLOCK: usize = 2048;
 
@@ -239,6 +240,8 @@ pub struct View {
     pub playing: bool,
     /// 0..1: how far through the burst's wreckage (0 when the shape is whole)
     pub burst: f32,
+    /// the seeds' places (tank pixels)
+    pub seeds: Vec<[f32; 2]>,
     pub seq_lit: i32,
     pub level: [f32; 4],
 }
@@ -434,6 +437,8 @@ pub struct Studio {
     pub level: [f32; 4],
     seq_lit: i32,
     /// the shape the tank has now (a burst reforms it into a new one; a shape picked by hand stays)
+    /// seeds a hand planted (hold to loop): where, and where in the bar (beats, to the half beat); at most SEED_MAX
+    seeds: Vec<(f64, f64, f64)>,
     cur_walls: usize,
     cur_solid: u8,
     shape_pinned: bool,
@@ -526,6 +531,7 @@ impl Studio {
             clip: [Shaper::new(Shaper::clamp_curve(0.891)), Shaper::new(Shaper::clamp_curve(0.891))],
             level: [0.0; 4],
             seq_lit: -1,
+            seeds: Vec::with_capacity(8),
             cur_walls: s.walls,
             cur_solid: s.solid,
             shape_pinned: false,
@@ -836,6 +842,33 @@ impl Studio {
                     let deg = self.plan.chord + if off == 7 { 0 } else { off };
                     let c = sc.cents_for_degree(deg) as f64 + if off == 7 { 1200.0 } else { 0.0 };
                     self.play_bass(c, t, hum, 4.0 * sd);
+                }
+            }
+        }
+        // the seeds: each rings its spot once a bar, on the half beat it was planted on (the site's seedTick): the nearest
+        // wall struck (it does not steer the band) and a ball dropped there
+        if !self.seeds.is_empty() && in_bar % 2 == 0 {
+            let here = in_bar as f64 / 4.0;
+            for j in 0..self.seeds.len() {
+                let (x, y, ph) = self.seeds[j];
+                if (ph - here).abs() < 1e-6 {
+                    let walls = self.tank.walls();
+                    let mut best = (f64::INFINITY, usize::MAX);
+                    for (i, w) in walls.iter().enumerate() {
+                        let (ex, ey) = (w.bx - w.ax, w.by - w.ay);
+                        let l2 = (ex * ex + ey * ey).max(1e-9);
+                        let tt = (((x - w.ax) * ex + (y - w.ay) * ey) / l2).clamp(0.0, 1.0);
+                        let d = (x - (w.ax + ex * tt)).hypot(y - (w.ay + ey * tt));
+                        if d < best.0 {
+                            best = (d, i);
+                        }
+                    }
+                    if best.1 != usize::MAX {
+                        let w = walls[best.1];
+                        let pan = (((w.ax + w.bx) / 2.0 - CX) / R).clamp(-1.0, 1.0);
+                        self.play_lead(w.cents, 0.7 * 127.0, 0.5, None, true, t, pan);
+                    }
+                    self.tank.drop_ball(x, y);
                 }
             }
         }
@@ -1313,6 +1346,10 @@ impl Studio {
         v.bar = self.plan_bar;
         v.step = self.next_step;
         v.playing = self.playing;
+        v.seeds.clear();
+        for s in self.seeds.iter() {
+            v.seeds.push([s.0 as f32, s.1 as f32]);
+        }
         v.burst = self.burst_at.map_or(0.0, |a| (((self.now - a) / BURST_S).clamp(0.0, 1.0)) as f32);
         v.seq_lit = self.seq_lit;
         v.level = self.level;
@@ -1335,6 +1372,28 @@ impl Studio {
         }
         n
     }
+    /// HOLD TO LOOP: a seed at this spot, on the half beat of the bar it is now (the oldest goes past SEED_MAX).
+    /// A seed already there (within 24 px) is taken away instead. True: planted.
+    pub fn seed(&mut self, x: f64, y: f64) -> bool {
+        if let Some(i) = self.seeds.iter().position(|s| (s.0 - x).hypot(s.1 - y) < 24.0) {
+            self.seeds.remove(i);
+            return false;
+        }
+        if !self.tank.inside(x, y) {
+            return false;
+        }
+        let bpb = self.steps_per_bar as f64 / 4.0;
+        let beat = if self.playing { self.beat0 + (self.now - self.t_block) * self.bpm / 60.0 } else { 0.0 };
+        let ph = ((beat * 2.0).round() / 2.0).rem_euclid(bpb);
+        if self.seeds.len() >= SEED_MAX {
+            self.seeds.remove(0);
+        }
+        self.seeds.push((x, y, ph));
+        true
+    }
+    pub fn clear_seeds(&mut self) {
+        self.seeds.clear();
+    }
     /// A hand flicks the shape round (radians a tick).
     pub fn flick(&mut self, w: f64) {
         self.tank.flick(w);
@@ -1345,6 +1404,7 @@ impl Studio {
     }
     pub fn clear_tank(&mut self) {
         self.tank.clear();
+        self.seeds.clear();
     }
 }
 

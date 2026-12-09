@@ -283,3 +283,30 @@ fn a_strum_rings_the_walls_it_crosses_in_order_and_a_flick_turns_the_shape() {
     render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
     assert!((st.tank.rot() - r2).abs() < 0.01, "it never slowed down");
 }
+
+#[test]
+fn a_seed_rings_its_spot_once_a_bar() {
+    let mut st = Studio::new(SR, 33);
+    st.s.auto_notes = false;
+    st.s.drums_on = false;
+    st.s.band_on = false;
+    st.changed();
+    let mut beat = 0.0;
+    render(&mut st, 0.6, true, 120.0, &mut beat, &[]);   // a little past beat 1 (beat 1.2)
+    assert!(st.seed(360.0, 250.0), "not planted");
+    assert_eq!(st.seeds[0].2, 1.0, "planted on the half beat it was held on");
+    // 8 bars at 120 bpm: 16 s; one note a bar from the seed
+    let (_, _, m) = render(&mut st, 16.0, true, 120.0, &mut beat, &[]);
+    let notes: Vec<usize> = m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).map(|(t, _)| *t).collect();
+    // each bar: the seed's strike, then the ball it drops rings walls too: count only the strikes, 2 s apart
+    let strikes = notes.iter().filter(|t| ((**t as f64 / SR + 0.6 - 0.5) / 2.0).fract().abs() < 0.01).count();
+    assert!(strikes >= 7, "{} strikes on the seed's beat in 8 bars ({} notes)", strikes, notes.len());
+    // tapping it again takes it away
+    assert!(!st.seed(362.0, 252.0));
+    assert!(st.seeds.is_empty());
+    // six at most: the oldest goes
+    for i in 0..8 {
+        st.seed(300.0 + i as f64 * 30.0, 360.0);
+    }
+    assert_eq!(st.seeds.len(), SEED_MAX);
+}

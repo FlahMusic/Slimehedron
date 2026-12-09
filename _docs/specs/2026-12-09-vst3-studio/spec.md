@@ -41,8 +41,8 @@ Three ways to put an existing web audio app in a DAW:
 - [x] 04 band: band.c in Rust (identical to the C: band_golden.txt, 35k lines, sabotaged red), bass, pluck.
 - [x] 05 harmony: auto chords, the 24 charts, the hand's chord from MIDI in, the key journey (+-7 in 52..64) and pinning.
 - [~] 06 tank: on the clock, auto-notes on the band's chord, walls open/heal, MODS, the burst and the reform into a new
-  shape, the solids and the orb (solidSub, the middle slice), the hands (strum, flick, tap). Left: portal / curved /
-  impossible spaces, hold to loop (seeds); the goo spread over blocks is not needed (the tank is ~0.1 ms a tick).
+  shape, the solids and the orb (solidSub, the middle slice), the hands (strum, flick, tap, hold to loop). Left: portal /
+  curved / impossible spaces; the goo spread over blocks is not needed (the tank is ~0.1 ms a tick).
 - [x] 07 sequencer: SEQ (rows, direction, rate, notes/drums, arp, the four macros) on the conductor.
 - [x] 08 plugin: transport, 67 params (ids fixed), state (text, bounded, garbage refused), MIDI in and out per part,
   latency, tail. 7 host-API tests.

@@ -138,7 +138,14 @@ pub fn state_json(sh: &Shared) -> String {
             }
             o.push_str("]]");
         }
-        let _ = write!(o, "],\"td\":{},", v.td);
+        let _ = write!(o, "],\"td\":{},\"seeds\":[", v.td);
+        for (i, q) in v.seeds.iter().enumerate() {
+            if i > 0 {
+                o.push(',');
+            }
+            let _ = write!(o, "[{},{}]", f(q[0]), f(q[1]));
+        }
+        o.push_str("],");
         o.push_str("\"balls\":[");
         for (i, b) in v.balls.iter().enumerate() {
             if i > 0 {
@@ -210,6 +217,17 @@ pub fn command(sh: &Shared, line: &str) {
                     if let Ok(mut q) = sh.cmds.lock() {
                         if q.len() < 64 {
                             q.push(Cmd::Strum(a, b, c, d));
+                        }
+                    }
+                }
+            }
+        }
+        ["seed", x, y] => {
+            if let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) {
+                if x.is_finite() && y.is_finite() {
+                    if let Ok(mut q) = sh.cmds.lock() {
+                        if q.len() < 64 {
+                            q.push(Cmd::Seed(x, y));
                         }
                     }
                 }
