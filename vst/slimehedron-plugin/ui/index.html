@@ -37,7 +37,7 @@ button.on{background:linear-gradient(180deg,#d9c6fb,#c4a9f5);}
 #main{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,470px);gap:10px;min-height:0}
 #tankWrap{position:relative;background:var(--card);border:1px solid var(--card-brd);border-radius:var(--radius);box-shadow:var(--depth);min-height:0;overflow:hidden}
 #tank{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-#tankHint{position:absolute;left:12px;top:10px;font-weight:700;color:var(--ink-soft);font-size:13px;pointer-events:none}
+#tankHint{position:absolute;left:12px;right:12px;top:10px;line-height:1.3;font-weight:700;color:var(--ink-soft);font-size:13px;pointer-events:none}
 #meters{position:absolute;right:10px;bottom:8px;display:flex;gap:6px;align-items:flex-end;pointer-events:none}
 .meter{width:42px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:700;color:var(--ink-soft)}
 .meter i{display:block;width:10px;height:60px;border-radius:6px;background:rgba(110,80,170,.14);position:relative;overflow:hidden}
@@ -111,7 +111,7 @@ h3:first-child{margin-top:2px}
   <div id="main">
     <div id="tankWrap">
       <canvas id="tank"></canvas>
-      <div id="tankHint">tap the tank to drop a note</div>
+      <div id="tankHint">tap to drop a note · drag from the edge to strum · flick to spin</div>
       <div id="meters"></div>
     </div>
     <div id="panel">
@@ -193,8 +193,22 @@ function draw(){
     if(lit>0.05){cx.shadowColor=`hsl(${h},90%,70%)`;cx.shadowBlur=18*s*lit;}
     cx.stroke();cx.shadowBlur=0;cx.setLineDash([]);});
 }
-cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;
-  const x=((e.clientX-r.left)*d-VIEW.ox)/VIEW.s,y=((e.clientY-r.top)*d-VIEW.oy)/VIEW.s;send('tap '+x.toFixed(1)+' '+y.toFixed(1));});
+// THE HANDS (the site's): a tap drops a note; a drag that starts at the edge strums the walls it crosses; a drag inside
+// flicks the shape round (its speed when the finger lets go is the spin)
+const tpt=e=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;return [((e.clientX-r.left)*d-VIEW.ox)/VIEW.s,((e.clientY-r.top)*d-VIEW.oy)/VIEW.s];};
+let G=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const [x,y]=tpt(e),rr=Math.hypot(x-360,y-360);
+  G={x0:x,y0:y,x,y,moved:0,strum:rr>230,hist:[[performance.now(),Math.atan2(y-360,x-360)]]};});
+cv.addEventListener('pointermove',e=>{if(!G)return;const [x,y]=tpt(e);G.moved+=Math.hypot(x-G.x,y-G.y);
+  if(G.strum){send(`strum ${G.x.toFixed(1)} ${G.y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`);}
+  else{G.hist.push([performance.now(),Math.atan2(y-360,x-360)]);if(G.hist.length>6)G.hist.shift();}
+  G.x=x;G.y=y;});
+const gEnd=()=>{if(!G)return;
+  if(G.moved<8)send('tap '+G.x0.toFixed(1)+' '+G.y0.toFixed(1));
+  else if(!G.strum&&G.hist.length>1){const a=G.hist[0],b=G.hist[G.hist.length-1];let da=b[1]-a[1];if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+    const dt=Math.max(16,b[0]-a[0]);send('flick '+(da/dt*1000/60).toFixed(4));}
+  G=null;};
+cv.addEventListener('pointerup',gEnd);cv.addEventListener('lostpointercapture',gEnd);
 document.getElementById('clearBtn').onclick=()=>send('clear');
 // ---- the header ----------------------------------------------------------------------------------------------------
 function paintTop(){

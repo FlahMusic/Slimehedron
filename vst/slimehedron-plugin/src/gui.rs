@@ -204,6 +204,26 @@ pub fn command(sh: &Shared, line: &str) {
                 }
             }
         }
+        ["strum", a, b, c, d] => {
+            if let (Ok(a), Ok(b), Ok(c), Ok(d)) = (a.parse::<f64>(), b.parse::<f64>(), c.parse::<f64>(), d.parse::<f64>()) {
+                if a.is_finite() && b.is_finite() && c.is_finite() && d.is_finite() {
+                    if let Ok(mut q) = sh.cmds.lock() {
+                        if q.len() < 64 {
+                            q.push(Cmd::Strum(a, b, c, d));
+                        }
+                    }
+                }
+            }
+        }
+        ["flick", w] => {
+            if let Ok(w) = w.parse::<f64>() {
+                if w.is_finite() {
+                    if let Ok(mut q) = sh.cmds.lock() {
+                        q.push(Cmd::Flick(w.clamp(-0.08, 0.08)));
+                    }
+                }
+            }
+        }
         ["clear"] => {
             if let Ok(mut c) = sh.cmds.lock() {
                 c.push(Cmd::Clear);

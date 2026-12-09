@@ -1318,6 +1318,27 @@ impl Studio {
         v.level = self.level;
     }
 
+    /// A hand strums across the walls: each wall it crosses rings now, firm (a hand's note), from its side of the stage.
+    pub fn strum(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) -> usize {
+        let mut out = [(0usize, 0.0f64); 16];
+        let n = self.tank.strum(x0, y0, x1, y1, &mut out);
+        let now = self.now;
+        for (k, &(i, cents)) in out[..n].iter().enumerate() {
+            let w = self.tank.walls()[i];
+            let pan = (((w.ax + w.bx) / 2.0 - CX) / R).clamp(-1.0, 1.0);
+            // a strum's notes follow each other by 12 ms, like a finger crossing strings
+            self.play_lead(cents, 96.0, 0.6, None, true, now + k as f64 * 0.012, pan);
+            if self.hand.len() < 32 {
+                let key = (self.root_now + cents / 100.0).round().clamp(0.0, 127.0) as u8;
+                self.hand.push((key, now));
+            }
+        }
+        n
+    }
+    /// A hand flicks the shape round (radians a tick).
+    pub fn flick(&mut self, w: f64) {
+        self.tank.flick(w);
+    }
     /// A hand drops a ball into the tank (the window's tap), in the tank's own pixels.
     pub fn tap(&mut self, x: f64, y: f64) -> bool {
         self.tank.drop_ball(x, y)

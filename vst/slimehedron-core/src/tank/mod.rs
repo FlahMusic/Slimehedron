@@ -186,6 +186,8 @@ pub struct Tank {
     goo: Goo,
     /// The view's slow lean (the web's `_phi`): the balls fall toward its "down" as the goo grows heavy.
     phi: f64,
+    /// a hand's flick: spin momentum (radians a tick) that a little friction slows (the web's SPINU)
+    spin_u: f64,
 }
 
 impl Tank {
@@ -195,7 +197,7 @@ impl Tank {
             bpm: 80.0, playing: true, now: 0.0, last_tick: 0.0, tick_count: 0, broken_order: [0; MAX_WALLS], broken_n: 0,
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
-            goo: Goo::new(0.0, 0.0), phi: 0.0 };
+            goo: Goo::new(0.0, 0.0), phi: 0.0, spin_u: 0.0 };
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
         t.make_solid();
         t.rebuild(false);
@@ -255,6 +257,43 @@ impl Tank {
         let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
         let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
         self.goo = Goo::new(area, room);
+    }
+    /// A hand flicks the shape round: `w` radians a tick of momentum (capped), easing off by itself.
+    pub fn flick(&mut self, w: f64) {
+        if w.is_finite() {
+            self.spin_u = (self.spin_u + w).clamp(-0.08, 0.08);
+        }
+    }
+    /// A hand strums from (x0, y0) to (x1, y1): every whole wall the stroke crosses, in the order it crosses them,
+    /// as (wall index, its cents). The caller plays them (a hand's notes sound now, never on the grid).
+    pub fn strum(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, out: &mut [(usize, f64); 16]) -> usize {
+        let mut n = 0;
+        let mut hits: [(f64, usize); 48] = [(0.0, 0); 48];
+        let mut m = 0;
+        for i in 0..self.n {
+            let e = self.walls[i];
+            if e.broken && e.reform < 0.55 { continue; }
+            // the stroke's segment against the wall's: where along the stroke they cross (0..1)
+            let (rx, ry) = (x1 - x0, y1 - y0);
+            let (sx, sy) = (e.bx - e.ax, e.by - e.ay);
+            let den = rx * sy - ry * sx;
+            if den.abs() < 1e-9 { continue; }
+            let t = ((e.ax - x0) * sy - (e.ay - y0) * sx) / den;
+            let u = ((e.ax - x0) * ry - (e.ay - y0) * rx) / den;
+            if (0.0..=1.0).contains(&t) && (-0.02..=1.02).contains(&u) && m < 48 {
+                hits[m] = (t, i);
+                m += 1;
+            }
+        }
+        hits[..m].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        for &(_, i) in hits[..m].iter() {
+            if n < 16 {
+                self.walls[i].flash = 1.0;
+                out[n] = (i, self.walls[i].cents);
+                n += 1;
+            }
+        }
+        n
     }
     /// Empty the tank (studio's clear button).
     pub fn clear(&mut self) { self.balls.clear(); }
@@ -644,9 +683,11 @@ impl Tank {
             self.last_tick = if now - self.last_tick > ti * 3.0 { now } else { self.last_tick + ti };
             self.tick_count += 1;
         }
-        // base spin (studio): the same walls, turned; a struck one keeps its flash
-        if self.s.spin != 0.0 {
-            let d = self.s.spin * 0.0003;
+        // base spin (studio): the same walls, turned; a struck one keeps its flash. A flick adds momentum that eases off
+        self.spin_u *= 0.985;
+        if self.spin_u.abs() < 1e-5 { self.spin_u = 0.0; }
+        if self.s.spin != 0.0 || self.spin_u != 0.0 {
+            let d = self.s.spin * 0.0003 + self.spin_u;
             self.rot += d;
             self.rebuild(true);
             self.rot_v = d;

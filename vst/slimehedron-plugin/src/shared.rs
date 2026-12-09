@@ -33,6 +33,10 @@ pub enum Cmd {
     Clear,
     /// play a note now, as a hand (a key on the window's keyboard)
     Note(u8),
+    /// a stroke across the walls, from one point to the next (tank pixels)
+    Strum(f64, f64, f64, f64),
+    /// a flick: spin momentum, radians a tick
+    Flick(f64),
 }
 
 pub struct Shared {

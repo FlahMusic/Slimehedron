@@ -254,3 +254,32 @@ fn every_solid_holds_its_balls_and_plays_its_faces() {
         assert!(worst < SOLID_R * 1.1, "{}: a ball {} px out (the solid is {})", SOLIDS[k as usize - 1], worst, SOLID_R);
     }
 }
+
+#[test]
+fn a_strum_rings_the_walls_it_crosses_in_order_and_a_flick_turns_the_shape() {
+    let mut st = Studio::new(SR, 21);
+    st.s.auto_notes = false;
+    st.changed();
+    let mut beat = 0.0;
+    render(&mut st, 0.2, false, 100.0, &mut beat, &[]);
+    // straight across the hexagon, left to right through the middle: two walls (left side, right side)
+    let n = st.strum(20.0, 360.0, 700.0, 360.0);
+    assert_eq!(n, 2, "a stroke through the middle crosses two walls");
+    let (_, _, m) = render(&mut st, 0.5, false, 100.0, &mut beat, &[]);
+    let on: Vec<_> = m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).collect();
+    assert_eq!(on.len(), 2, "both walls sound");
+    assert!(on[1].0 > on[0].0, "in the order the stroke crossed them");
+    // a stroke inside the shape that crosses nothing plays nothing
+    assert_eq!(st.strum(340.0, 340.0, 380.0, 380.0), 0);
+    // a flick turns the shape, then eases off (while playing: play from bar 1 resets everything to the seed)
+    render(&mut st, 0.2, true, 100.0, &mut beat, &[]);
+    let r0 = st.tank.rot();
+    st.flick(0.05);
+    render(&mut st, 0.5, true, 100.0, &mut beat, &[]);
+    let r1 = st.tank.rot();
+    assert!(r1 - r0 > 0.5, "the flick did not turn it: {}", r1 - r0);
+    render(&mut st, 8.0, true, 100.0, &mut beat, &[]);
+    let r2 = st.tank.rot();
+    render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+    assert!((st.tank.rot() - r2).abs() < 0.01, "it never slowed down");
+}
