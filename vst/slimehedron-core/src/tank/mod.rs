@@ -43,7 +43,7 @@ pub const QLATE: f64 = 40.0;
 /// The most a held note ever waits for the next grid line (ms).
 pub const QWAIT: f64 = 45.0;
 /// Most walls a shape has (the web's polygons run 3..12).
-pub const MAX_WALLS: usize = 48;
+pub const MAX_WALLS: usize = 80;
 const MAX_HITS: usize = 64;
 
 #[derive(Debug, Clone, Copy)]
@@ -71,6 +71,8 @@ pub struct TankSettings {
     pub portal: bool,
     /// CURVED SPACE: the hyperbolic plane in the Poincare disk; the walls are its straight lines (a flat shape only)
     pub curved: bool,
+    /// an impossible shape instead (0 none, else IMPS[i - 1]): its own space, a flat chart with glued sides
+    pub imp: u8,
 }
 
 /// The curved space's disk on screen (the web's HYP): its radius, and how far out the corners sit in it
@@ -125,7 +127,7 @@ impl Default for TankSettings {
     /// Studio with the slime on, at the spec's start state.
     fn default() -> Self {
         TankSettings { walls: 6, scale: by_id("major").unwrap(), octs: 2, div: 0.0625, swing: 0.15, quantize: true,
-            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0, portal: false, curved: false }
+            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0, portal: false, curved: false, imp: 0 }
     }
 }
 
@@ -180,6 +182,40 @@ pub struct Wall {
     pub hn: [f64; 3],
     pub mx: f64,
     pub my: f64,
+    /// IMPOSSIBLE SHAPES: a floating bar (struck from either side); a Penrose step (sounds as a Shepard tone)
+    pub two: bool,
+    pub shep: bool,
+}
+
+/// An impossible shape's seam: a ball out through it comes in through its partner (`to`), mirrored when `flip`
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Seam {
+    pub ax: f64, pub ay: f64, pub bx: f64, pub by: f64,
+    pub nx: f64, pub ny: f64,
+    pub to: usize,
+    pub flip: bool,
+}
+/// The impossible shapes, by `TankSettings::imp` - 1
+pub const IMPS: [&str; 4] = ["mobius", "klein", "torus", "penrose"];
+const PEN_IN: f64 = 0.5;
+/// THE SHEPARD TONE (Shepard 1964): one pitch class in every octave at once under a fixed bell over the range; cents in,
+/// (cents, weight 0..1) out, the loudest first (the web's shepPartials). At most 8.
+pub fn shep_partials(c: f64, octs: i32, out: &mut [(f64, f64); 8]) -> usize {
+    let span = 1200.0 * octs.max(1) as f64;
+    let mid = span / 2.0;
+    let sg = 0.36 * (span + 1200.0);
+    let base = c.rem_euclid(1200.0);
+    let mut n = 0;
+    let mut p = base - 1200.0;
+    while p <= span + 1200.0 && n < 8 {
+        let w = (-((p - mid) / sg).powi(2)).exp();
+        if w > 0.12 { out[n] = (p, w); n += 1; }
+        p += 1200.0;
+    }
+    out[..n].sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let m = if n > 0 { out[0].1 } else { 1.0 };
+    for q in out[..n].iter_mut() { q.1 /= m; }
+    n
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -253,6 +289,10 @@ pub struct Tank {
     phi: f64,
     /// a hand's flick: spin momentum (radians a tick) that a little friction slows (the web's SPINU)
     spin_u: f64,
+    /// an impossible shape's seams and its box
+    seams: [Seam; 4],
+    nseams: usize,
+    imp_box: [f64; 4],
     /// portal space: on, the shape the holes were laid out for, the beat they last moved on, how open (0..1)
     worm_on: bool,
     worm_key: i64,
@@ -269,6 +309,7 @@ impl Tank {
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
             goo: Goo::new(0.0, 0.0), phi: 0.0, spin_u: 0.0,
+            seams: [Seam::default(); 4], nseams: 0, imp_box: [0.0; 4],
             worm_on: false, worm_key: -1, worm_beat: 0, worm_open: 0.0, worm: [Worm::default(); 2] };
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
         t.make_solid();
@@ -295,7 +336,7 @@ impl Tank {
     /// New settings, live (studio's controls). A new shape, scale or range rebuilds the walls (the web's `rebuild()`);
     /// the balls keep flying.
     pub fn set_settings(&mut self, s: TankSettings) {
-        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid || s.curved != self.s.curved;
+        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid || s.curved != self.s.curved || s.imp != self.s.imp;
         let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid;
         self.s = s;
         self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
@@ -661,6 +702,11 @@ impl Tank {
     /// The web's `buildEdges` for a plain polygon, turned by `rot`. Rebuilding keeps each wall's flash (and, as in
     /// the web app, a spinning rebuild closes any open wall: `buildEdges` makes fresh walls).
     fn rebuild(&mut self, keep_flash: bool) {
+        if self.s.imp > 0 {
+            self.rebuild_imp(keep_flash);
+            return;
+        }
+        self.nseams = 0;
         if !self.planes.is_empty() {
             self.rebuild_slice(keep_flash);
             return;
@@ -712,11 +758,153 @@ impl Tank {
                     my = ccy + am.sin() * cr;
                 }
             }
-            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg: degs[i], cents: self.cents_for_degree(degs[i]), flash, broken: false, reform: 0.0, hn, mx, my };
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg: degs[i], cents: self.cents_for_degree(degs[i]), flash, broken: false, reform: 0.0, hn, mx, my, two: false, shep: false };
         }
         self.n = n;
         self.broken_n = 0;
     }
+
+    /// THE IMPOSSIBLE SHAPES (the web's impEdges): a flat chart (impBox) with its sides glued by seams.
+    /// Mobius: notes along the top and the bottom (one edge, round the twist), left and right glued with a flip.
+    /// Klein / torus: a ring of 8 floating bars, both pairs of sides glued (Klein: top and bottom flipped).
+    /// Penrose: the stairs, each step a piece of the outer wall and the stairwell's, a whole number of octaves a lap.
+    fn rebuild_imp(&mut self, keep_flash: bool) {
+        let name = IMPS[(self.s.imp as usize - 1).min(3)];
+        let h = match name { "mobius" => R * 0.4, "penrose" => R * 0.95, _ => R * 0.8 };
+        let w = if name == "mobius" { R * 1.02 } else { h };
+        let (x0, y0, x1, y1) = (CX - w, CY - h, CX + w, CY + h);
+        self.imp_box = [x0, y0, x1, y1];
+        let td = self.total_degrees().max(1);
+        let mut n = 0usize;
+        let mut walls = [Wall::default(); MAX_WALLS];
+        let mut push = |ax: f64, ay: f64, bx: f64, by: f64, deg: i32, nx: f64, ny: f64, two: bool, shep: bool, cents: f64| {
+            if n < MAX_WALLS {
+                walls[n] = Wall { ax, ay, bx, by, nx, ny, deg, cents, flash: 0.0, broken: false, reform: 0.0, hn: [0.0; 3],
+                    mx: (ax + bx) / 2.0, my: (ay + by) / 2.0, two, shep };
+                n += 1;
+            }
+        };
+        let mut seams = [Seam::default(); 4];
+        let mut ns = 0;
+        let mut seam = |ax: f64, ay: f64, bx: f64, by: f64, nx: f64, ny: f64| { seams[ns] = Seam { ax, ay, bx, by, nx, ny, to: 0, flip: false }; ns += 1; ns - 1 };
+        let mut glues: [(usize, usize, bool); 2] = [(0, 0, false); 2];
+        let mut ng = 0;
+        match name {
+            "mobius" => {
+                let k = 6;
+                let mut d = [0i32; MAX_WALLS];
+                self.wall_degrees(2 * k, td, &mut d);
+                let ww = (x1 - x0) / k as f64;
+                for i in 0..k { push(x0 + i as f64 * ww, y0, x0 + (i + 1) as f64 * ww, y0, d[i], 0.0, 1.0, false, false, self.cents_for_degree(d[i])); }
+                for i in 0..k { push(x0 + i as f64 * ww, y1, x0 + (i + 1) as f64 * ww, y1, d[k + i], 0.0, -1.0, false, false, self.cents_for_degree(d[k + i])); }
+                let a = seam(x1, y0, x1, y1, -1.0, 0.0);
+                let b = seam(x0, y0, x0, y1, 1.0, 0.0);
+                glues[ng] = (a, b, true); ng += 1;
+            }
+            "klein" | "torus" => {
+                let k = 8;
+                let mut d = [0i32; MAX_WALLS];
+                self.wall_degrees(k, td, &mut d);
+                let rr = (x1 - x0) * 0.27;
+                let hl = rr * (std::f64::consts::PI / k as f64).sin() * 0.8;
+                for i in 0..k {
+                    let a = -std::f64::consts::FRAC_PI_2 + i as f64 * std::f64::consts::TAU / k as f64;
+                    let (cx, cy, tx, ty) = (CX + a.cos() * rr, CY + a.sin() * rr, -a.sin(), a.cos());
+                    push(cx - tx * hl, cy - ty * hl, cx + tx * hl, cy + ty * hl, d[i], a.cos(), a.sin(), true, false, self.cents_for_degree(d[i]));
+                }
+                let a = seam(x1, y0, x1, y1, -1.0, 0.0);
+                let b = seam(x0, y0, x0, y1, 1.0, 0.0);
+                glues[ng] = (a, b, false); ng += 1;
+                let c = seam(x0, y0, x1, y0, 0.0, 1.0);
+                let e = seam(x0, y1, x1, y1, 0.0, -1.0);
+                glues[ng] = (c, e, name == "klein"); ng += 1;
+            }
+            _ => {
+                // the stairs: a whole number of octaves a lap, one step a degree
+                let len = self.s.scale.degrees();
+                let s2 = (len * ((20.0 / len as f64).round().max(1.0) as usize)).min(36);
+                let q = s2 / 4;
+                let rem = s2 - 4 * q;
+                let ih = (x1 - x0) / 2.0 * PEN_IN;
+                let o = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+                let ii = [(CX - ih, CY - ih), (CX + ih, CY - ih), (CX + ih, CY + ih), (CX - ih, CY + ih)];
+                let ni = [(0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)];
+                let mut st = 0i32;
+                for side in 0..4 {
+                    let cnt = q + if side < rem { 1 } else { 0 };
+                    let (oa, ob, ia, ib) = (o[side], o[(side + 1) % 4], ii[side], ii[(side + 1) % 4]);
+                    for j in 0..cnt {
+                        let (f0, f1) = (j as f64 / cnt as f64, (j + 1) as f64 / cnt as f64);
+                        let l = |a: (f64, f64), b: (f64, f64), f: f64| (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+                        let (p0, p1, i0, i1) = (l(oa, ob, f0), l(oa, ob, f1), l(ia, ib, f0), l(ia, ib, f1));
+                        let c = self.cents_for_degree(st);
+                        push(p0.0, p0.1, p1.0, p1.1, st, ni[side].0, ni[side].1, false, true, c);
+                        push(i0.0, i0.1, i1.0, i1.1, st, -ni[side].0, -ni[side].1, true, true, c);
+                        st += 1;
+                    }
+                }
+            }
+        }
+        for &(a, b, flip) in glues[..ng].iter() {
+            seams[a].to = b;
+            seams[b].to = a;
+            seams[a].flip = flip;
+            seams[b].flip = flip;
+        }
+        for i in 0..n {
+            if keep_flash && i < self.n { walls[i].flash = self.walls[i].flash; }
+        }
+        self.walls[..n].copy_from_slice(&walls[..n]);
+        self.n = n;
+        self.seams = seams;
+        self.nseams = ns;
+        self.verts[0] = (x0, y0);
+        self.verts[1] = (x1, y0);
+        self.verts[2] = (x1, y1);
+        self.verts[3] = (x0, y1);
+        self.broken_n = 0;
+    }
+
+    /// a ball out through a seam comes in through its partner: the same place along it (mirrored when the glue flips),
+    /// as far in as it had gone out, the same speed, turned to match (the web's impSeam)
+    fn imp_seam(&self, b: &mut Ball) -> bool {
+        for k in 0..self.nseams {
+            let s = self.seams[k];
+            let d = (b.x - s.ax) * s.nx + (b.y - s.ay) * s.ny;
+            if d >= 0.0 { continue; }
+            let (ex, ey) = (s.bx - s.ax, s.by - s.ay);
+            let l = { let l = ex.hypot(ey); if l == 0.0 { 1.0 } else { l } };
+            let (tx, ty) = (ex / l, ey / l);
+            let mut t = ((b.x - s.ax) * tx + (b.y - s.ay) * ty) / l;
+            if !(-0.15..=1.15).contains(&t) { continue; }
+            t = t.clamp(0.0, 1.0);
+            let p = self.seams[s.to];
+            let (px, py) = (p.bx - p.ax, p.by - p.ay);
+            let pl = { let l = px.hypot(py); if l == 0.0 { 1.0 } else { l } };
+            let t2 = if s.flip { 1.0 - t } else { t };
+            let dd = (-d).min(BR);
+            let vt = b.vx * tx + b.vy * ty;
+            let vn = b.vx * s.nx + b.vy * s.ny;
+            let vt2 = if s.flip { -vt } else { vt };
+            b.x = p.ax + px * t2 + p.nx * dd;
+            b.y = p.ay + py * t2 + p.ny * dd;
+            b.vx = vt2 * px / pl - vn * p.nx;
+            b.vy = vt2 * py / pl - vn * p.ny;
+            return true;
+        }
+        false
+    }
+    /// never in the stairwell: out onto the nearest flight (the web's penOut)
+    fn pen_out(&self, b: &mut Ball) {
+        let ih = (self.imp_box[2] - self.imp_box[0]) / 2.0 * PEN_IN;
+        let (dx, dy) = (b.x - CX, b.y - CY);
+        if dx.abs() < ih && dy.abs() < ih {
+            if dx.abs() > dy.abs() { b.x = CX + if dx < 0.0 { -1.0 } else { 1.0 } * (ih + BR + 1.0); }
+            else { b.y = CY + if dy < 0.0 { -1.0 } else { 1.0 } * (ih + BR + 1.0); }
+        }
+    }
+    /// an impossible shape's seams and box, for drawing
+    pub fn imp_seams(&self) -> &[Seam] { &self.seams[..self.nseams] }
 
     /// A solid's planes and notes, for the settings now (the web's `solidSet`): a face per plane, its degree the
     /// web's (an orb plays every note once, low to high; the others ascend round like walls, on the home chord).
@@ -837,7 +1025,7 @@ impl Tank {
             let deg = if face >= 0 { self.face_deg.get(face as usize).copied().unwrap_or(0) } else { 0 };
             let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
             let (broken, reform) = if keep_flash { (self.walls[i].broken, self.walls[i].reform) } else { (false, 0.0) };
-            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform, hn: [0.0; 3], mx: (ax + bx) / 2.0, my: (ay + by) / 2.0 };
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform, hn: [0.0; 3], mx: (ax + bx) / 2.0, my: (ay + by) / 2.0, two: false, shep: false };
             self.wall_face[i] = face;
         }
         self.n = n;
@@ -955,6 +1143,10 @@ impl Tank {
 
     /// Is a point inside the shape? (ray casting, the web's `inPoly`)
     pub fn inside(&self, x: f64, y: f64) -> bool {
+        if self.s.imp > 0 {
+            let b = self.imp_box;
+            return x > b[0] && x < b[2] && y > b[1] && y < b[3];
+        }
         let vs = &self.verts[..self.n];
         let mut inside = false;
         let mut j = vs.len() - 1;
@@ -997,6 +1189,7 @@ impl Tank {
     /// One bar has passed (the host's bar line). A wall opens every 8 bars and the oldest gap heals every 24, so the
     /// oldest notes drift out and the tank never jams (the web's `advanceHarmony`, slime on).
     pub fn on_bar(&mut self) {
+        if self.s.imp > 0 { return; } // its own space: nothing opens
         self.wall_bars += 1;
         if self.wall_bars % 8 == 0 { self.break_wall(); }
         if self.wall_bars % 24 == 0 { self.repair_wall(); }
@@ -1057,7 +1250,7 @@ impl Tank {
         // base spin (studio): the same walls, turned; a struck one keeps its flash. A flick adds momentum that eases off
         self.spin_u *= 0.985;
         if self.spin_u.abs() < 1e-5 { self.spin_u = 0.0; }
-        if self.s.spin != 0.0 || self.spin_u != 0.0 {
+        if self.s.imp == 0 && (self.s.spin != 0.0 || self.spin_u != 0.0) {
             let d = self.s.spin * 0.0003 + self.spin_u;
             self.rot += d;
             self.rebuild(true);
@@ -1066,7 +1259,7 @@ impl Tank {
         if self.s.auto_notes { self.auto_notes(now); }
         self.worm_tick(now);
         self.step(now);
-        self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng);
+        if self.s.imp == 0 { self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng); }
         // the view leans round once every 16 bars (the web's `viewTick`, which the balls' gravity reads)
         self.phi += std::f64::consts::TAU * (FIXED / 1000.0) / (16.0 * (4.0 * 60.0 / self.bpm).max(0.2));
         // a healing wall fades back in (the web does this in the 3D draw, wallUpkeep)
@@ -1117,7 +1310,8 @@ impl Tank {
 
     fn step(&mut self, now: f64) {
         self.balls.retain(|b| b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite());
-        if self.balls.len() > MAXBALLS && !self.walls[..self.n].iter().any(|e| e.broken) { self.break_wall(); }
+        if self.s.imp > 1 && self.balls.len() > 9 { self.balls.remove(0); } // a closed impossible shape has no gap: the oldest melts
+        if self.s.imp == 0 && self.balls.len() > MAXBALLS && !self.walls[..self.n].iter().any(|e| e.broken) { self.break_wall(); }
         // AUTO gravity: a whisper, just enough drift that a full tank feels a touch heavier, never a fall
         let g = self.goo.settle() * 0.09;
         let ts = self.ball_speed();
@@ -1179,16 +1373,19 @@ impl Tank {
                 for wi in 0..self.n {
                     let e = self.walls[wi];
                     if e.broken && e.reform < 0.55 { continue; }
-                    let dist = (b.x - e.ax) * e.nx + (b.y - e.ay) * e.ny;
+                    // a floating bar (an impossible shape's) is struck from either side
+                    let (mut nx, mut ny) = (e.nx, e.ny);
+                    let mut dist = (b.x - e.ax) * nx + (b.y - e.ay) * ny;
+                    if e.two && dist < 0.0 { dist = -dist; nx = -nx; ny = -ny; }
                     if dist >= BR { continue; }
                     let (ex, ey) = (e.bx - e.ax, e.by - e.ay);
                     let l2 = { let l = ex * ex + ey * ey; if l == 0.0 { 1.0 } else { l } };
                     let t = ((b.x - e.ax) * ex + (b.y - e.ay) * ey) / l2;
                     if !(-0.05..=1.05).contains(&t) { continue; } // past a corner: corners stay open to escape
-                    let vn = b.vx * e.nx + b.vy * e.ny;
+                    let vn = b.vx * nx + b.vy * ny;
                     if vn < 0.0 && self.worm_on {
                         // a wormhole on this wall: in it goes
-                        if let Some(wi2) = self.worm_at(wi, b.x - CX - dist * e.nx, b.y - CY - dist * e.ny, (b.z - 0.5) * BOXD) {
+                        if let Some(wi2) = self.worm_at(wi, b.x - CX - dist * nx, b.y - CY - dist * ny, (b.z - 0.5) * BOXD) {
                             let (vx, vy, vz) = (b.vx, b.vy, b.vz * BOXD);
                             self.worm_enter(&mut b, wi2, vx, vy, vz, now);
                             hit_wall = true;
@@ -1197,11 +1394,11 @@ impl Tank {
                     }
                     if vn < 0.0 {
                         hit_wall = true;
-                        b.vx -= 2.0 * vn * e.nx;
-                        b.vy -= 2.0 * vn * e.ny;
+                        b.vx -= 2.0 * vn * nx;
+                        b.vy -= 2.0 * vn * ny;
                         self.jitter(&mut b);
-                        b.x += (BR - dist) * e.nx;
-                        b.y += (BR - dist) * e.ny;
+                        b.x += (BR - dist) * nx;
+                        b.y += (BR - dist) * ny;
                         self.walls[wi].flash = 1.0;
                         if now - b.last_hit > 60.0 {
                             b.last_hit = now;
@@ -1213,9 +1410,17 @@ impl Tank {
                             let goo = if under { ((0.35 + 0.65 * depth) * ((1.0 - b.visc) / 0.2)).min(1.0) } else { 0.0 };
                             let imp = (vn.abs() / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
                             self.trigger(e.cents, imp, goo, false, Some(wi), now);
-                            self.goo.splash(b.x, b.y, b.z, e.nx, e.ny, &mut self.rng); // the note's drops join the pool
+                            if self.s.imp == 0 { self.goo.splash(b.x, b.y, b.z, nx, ny, &mut self.rng); } // the note's drops join the pool
                         }
                     }
+                }
+                if self.s.imp > 0 {
+                    self.imp_seam(&mut b);
+                    if self.s.imp == 4 { self.pen_out(&mut b); }
+                    // (a chart: nothing leaves; a ball pushed past a side without a seam is put back on it)
+                    let bx = self.imp_box;
+                    b.x = b.x.clamp(bx[0] + 1.0, bx[2] - 1.0);
+                    b.y = b.y.clamp(bx[1] + 1.0, bx[3] - 1.0);
                 }
                 // a ball that truly left through an open gap and wandered off is gone
                 if !hit_wall && !self.inside(b.x, b.y) && (b.x < -80.0 || b.x > W + 80.0 || b.y < -80.0 || b.y > H + 80.0) {
@@ -1226,6 +1431,7 @@ impl Tank {
             }
             if killed { self.balls.remove(bi); continue; }
             if b.warp { self.balls[bi] = b; continue; }
+            if self.s.imp > 0 { b.z = 0.5; b.vz = 0.0; }
             // the third dimension: between the front and the back pane
             if b.vz != 0.0 {
                 if g > 0.0 { let gv = self.gravity(); b.vx += gv[0] * gy; b.vz += gv[2] * gy / BOXD; } // the tilted box leans balls toward a pane
@@ -1320,7 +1526,7 @@ impl Tank {
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
     fn hit_ticks(&self, b: &Ball) -> f64 {
         let mut best = f64::INFINITY;
-        if self.s.curved && self.planes.is_empty() {
+        if (self.s.curved && self.planes.is_empty()) || self.s.imp > 0 {
             return best; // a curved path: not steered (the note still waits at most QWAIT for the grid)
         }
         if !self.planes.is_empty() {

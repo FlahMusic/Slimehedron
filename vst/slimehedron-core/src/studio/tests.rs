@@ -202,7 +202,7 @@ fn a_brimming_tank_bursts_and_reforms_into_a_new_shape() {
     let mut st = Studio::new(SR, 12);
     let mut beat = 0.0;
     render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
-    let w0 = st.walls_now();
+    let w0 = (st.walls_now(), st.solid_now(), st.cur_imp);
     st.start_burst(st.now);
     assert!(st.tank.walls().iter().all(|w| w.broken), "the walls did not open");
     let mut v = View::default();
@@ -211,11 +211,13 @@ fn a_brimming_tank_bursts_and_reforms_into_a_new_shape() {
     assert!(v.burst > 0.3 && v.burst < 0.8, "wreckage {}", v.burst);
     render(&mut st, 3.5, true, 100.0, &mut beat, &[]);
     assert!(st.burst_at.is_none(), "never reformed");
-    assert_ne!(st.walls_now(), w0, "the same shape came back with the slime on");
+    assert_ne!((st.walls_now(), st.solid_now(), st.cur_imp), w0, "the same shape came back with the slime on");
     assert!(st.tank.walls().iter().all(|w| !w.broken));
     assert!(st.tank.goo().fill() < 0.05, "the goo stayed");
     // a shape picked by hand stays through a burst
     st.s.walls = 5;
+    st.s.solid = 0;
+    st.s.imp = 0;
     st.changed();
     render(&mut st, 0.2, true, 100.0, &mut beat, &[]);
     st.start_burst(st.now);
@@ -403,4 +405,66 @@ fn curved_space_bends_the_walls_and_keeps_the_balls_in_the_disk() {
     }
     assert!(notes >= 8, "{} notes in 10 s", notes);
     assert!(worst < HYP_RD, "a ball outside the disk: {}", worst);
+}
+
+#[test]
+fn the_impossible_shapes_glue_their_sides_and_the_stairs_climb_in_shepard_tones() {
+    use crate::tank::IMPS;
+    for k in 1..=4u8 {
+        let mut st = Studio::new(SR, 80 + k as u64);
+        st.s.imp = k;
+        st.changed();
+        let mut beat = 0.0;
+        let mut notes = std::collections::BTreeSet::new();
+        let mut count = 0;
+        let mut chords = 0;
+        for _ in 0..12 {
+            let (_, _, m) = render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+            let on: Vec<_> = m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).collect();
+            count += on.len();
+            for (_, e) in &on { notes.insert(e.key); }
+            // a Shepard tone: several melody notes at the same moment, octaves apart
+            for w in on.windows(2) { if w[0].0 == w[1].0 && (w[1].1.key as i32 - w[0].1.key as i32).abs() % 12 == 0 { chords += 1; } }
+            let bx = st.tank.walls().iter().fold((f64::MAX, f64::MIN), |a, w| (a.0.min(w.ax.min(w.bx)), a.1.max(w.ax.max(w.bx))));
+            for b in st.tank.balls() {
+                assert!(b.x.is_finite() && b.y.is_finite());
+                assert!(b.x > bx.0 - 40.0 && b.x < bx.1 + 40.0 || IMPS[k as usize - 1] != "mobius", "{} ball at {}", IMPS[k as usize - 1], b.x);
+            }
+        }
+        assert!(count >= 8 && notes.len() >= 3, "{}: {} notes on {} keys", IMPS[k as usize - 1], count, notes.len());
+        if IMPS[k as usize - 1] == "penrose" {
+            assert!(chords >= 3, "the stairs never sounded a Shepard tone ({} octave stacks)", chords);
+        }
+        let mut v = View::default();
+        st.view(&mut v);
+        assert_eq!(v.imp, k);
+        let want = match IMPS[k as usize - 1] { "mobius" => 2, "penrose" => 0, _ => 4 };
+        assert_eq!(v.seams.len(), want, "{} seams", IMPS[k as usize - 1]);
+    }
+}
+
+#[test]
+fn the_mobius_seam_mirrors_and_the_torus_does_not() {
+    use crate::tank::{Clock, Tank, TankSettings, CX, CY, R};
+    for (imp, mirrored) in [(1u8, true), (3u8, false)] {
+        let ts = TankSettings { imp, auto_notes: false, quantize: false, chaos: 0.0, ..TankSettings::default() };
+        let mut t = Tank::new(ts, 1);
+        t.start(0.0);
+        let w = if imp == 1 { R * 1.02 } else { R * 0.8 };
+        // just inside the right side, 50 px above the middle, flying right
+        t.add_ball_at(CX + w - 12.0, CY - 50.0, 0.5, 3.0, 0.0, 0.0);
+        let mut now = 0.0;
+        for _ in 0..12 {
+            now += 1000.0 / 60.0;
+            t.tick(&Clock { now_ms: now, bpm: 80.0, playing: true });
+        }
+        let b = t.balls()[0];
+        assert!(b.x < CX - w + 60.0, "imp {}: did not come in on the left ({})", imp, b.x);
+        if mirrored {
+            assert!((b.y - (CY + 50.0)).abs() < 6.0, "Mobius: not upside down: y {}", b.y);
+        } else {
+            assert!((b.y - (CY - 50.0)).abs() < 6.0, "torus: moved off its line: y {}", b.y);
+        }
+        assert!(b.vx > 0.0, "it keeps going right");
+    }
 }

@@ -186,8 +186,19 @@ function draw(){
     cx.fillStyle=`hsla(${h},75%,${78-10*lit}%,${(front?0.10:0.16)+0.45*lit})`;cx.fill();
     cx.strokeStyle=`hsla(${h},60%,${front?58:66}%,${front?0.75:0.45})`;cx.lineWidth=(front?2.4:1.6)*s;cx.stroke();};
   if(faces.length){for(const f of faces)if(f.z>0.5)face(f,false);}
+  // AN IMPOSSIBLE SHAPE: the chart (its own space): a soft sheet, the glued sides marked with the textbook's arrows
+  // (one arrow pair the same way, a flipped pair against each other)
+  if(ST.imp){const sm=ST.seams||[];
+    if(walls.length){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const w of walls){x0=Math.min(x0,w[0],w[2]);x1=Math.max(x1,w[0],w[2]);y0=Math.min(y0,w[1],w[3]);y1=Math.max(y1,w[1],w[3]);}
+      for(const q of sm){x0=Math.min(x0,q[0],q[2]);x1=Math.max(x1,q[0],q[2]);y0=Math.min(y0,q[1],q[3]);y1=Math.max(y1,q[1],q[3]);}
+      const a=P(x0,y0,0.5),b=P(x1,y1,0.5);cx.fillStyle='rgba(255,255,255,.35)';cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
+    sm.forEach((q,i)=>{const pair=Math.min(i,q[4]),flipB=q[5]&&i>q[4];const a=P(q[0],q[1],0.5),b=P(q[2],q[3],0.5);
+      cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.setLineDash([8*s,7*s]);cx.strokeStyle=pair===0?'rgba(255,140,120,.9)':'rgba(110,150,255,.9)';cx.lineWidth=3*s;cx.stroke();cx.setLineDash([]);
+      const [sx,sy,ex,ey]=flipB?[b[0],b[1],a[0],a[1]]:[a[0],a[1],b[0],b[1]],mx=(sx+ex)/2,my=(sy+ey)/2,an=Math.atan2(ey-sy,ex-sx);
+      for(const k of (pair===0?[0]:[-1,1])){const ox=mx+Math.cos(an)*k*9*s,oy=my+Math.sin(an)*k*9*s;
+        cx.beginPath();cx.moveTo(ox+Math.cos(an)*9*s,oy+Math.sin(an)*9*s);cx.lineTo(ox+Math.cos(an+2.5)*9*s,oy+Math.sin(an+2.5)*9*s);cx.lineTo(ox+Math.cos(an-2.5)*9*s,oy+Math.sin(an-2.5)*9*s);cx.closePath();cx.fillStyle=cx.strokeStyle;cx.fill();}});}
   // the back pane and the side edges
-  if(!faces.length){
+  if(!faces.length&&!ST.imp){
   cx.beginPath();walls.forEach((w,i)=>{const [x,y]=P(w[0],w[1],1);i?cx.lineTo(x,y):cx.moveTo(x,y);});cx.closePath();
   cx.fillStyle='rgba(255,255,255,.18)';cx.fill();cx.strokeStyle='rgba(120,100,180,.28)';cx.lineWidth=2*s;cx.stroke();
   for(const w of walls){const a=P(w[0],w[1],0),b=P(w[0],w[1],1);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.strokeStyle='rgba(120,100,180,.22)';cx.stroke();}}
@@ -200,8 +211,10 @@ function draw(){
     cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();}
   drawSeeds();drawWorms();
   if(faces.length){for(const f of faces)if(f.z<=0.5)face(f,true);return;}
-  // the front pane: every wall its note's colour, bright while it rings, faded while it is open
-  walls.forEach((w,i)=>{const a=P(w[0],w[1],0),b=P(w[2],w[3],0),h=aur(i/n),lit=Math.min(1,w[4]*1.6),open=w[5];
+  // the front pane: every wall its note's colour, bright while it rings, faded while it is open (an impossible shape's
+  // walls lie on its chart, mid-depth)
+  const wz=ST.imp?0.5:0;
+  walls.forEach((w,i)=>{const a=P(w[0],w[1],wz),b=P(w[2],w[3],wz),h=aur(i/n),lit=Math.min(1,w[4]*1.6),open=w[5];
     cx.beginPath();cx.moveTo(a[0],a[1]);
     const m=disk&&ST.mids&&ST.mids[i];
     if(m){const q=P(m[0],m[1],0),c=[2*q[0]-(a[0]+b[0])/2,2*q[1]-(a[1]+b[1])/2];cx.quadraticCurveTo(c[0],c[1],b[0],b[1]);}else cx.lineTo(b[0],b[1]);
@@ -409,7 +422,7 @@ async function build(){
     const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;
     b.onclick=()=>{[...tabs.children].forEach(x=>x.classList.remove('on'));[...pages.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');pg.classList.add('on');
       try{localStorage.setItem('slime-tab',mod);}catch(e){}};});
-  const order={song:[1,2,3,5,4,6,7],tank:[9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,46,49,39,47,48,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
+  const order={song:[1,2,3,5,4,6,7],tank:[80,9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,46,49,39,47,48,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
   for(const mod in order){const pg=pageOf[mod];for(const id of order[mod]){const p=BYID[id];if(p&&!SKIP.has(id))pg.appendChild(control(p));}}
   pageOf.band.insertBefore(kitsWidget(),pageOf.band.firstChild);pageOf.band.appendChild(gridWidget());
   pageOf.mix.appendChild(triWidget());pageOf.mix.appendChild(stripsWidget());

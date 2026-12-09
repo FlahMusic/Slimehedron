@@ -36,6 +36,7 @@ pub const DIRS: &[&str] = &["forward", "reverse", "bounce", "random"];
 pub const RATES: &[&str] = &["16ths", "8ths", "quarters"];
 pub const DIVS: &[&str] = &["1/4", "1/8", "1/16", "1/32"];
 pub const BARS: &[&str] = &["1 bar", "2 bars", "4 bars"];
+pub const IMP_NAMES: &[&str] = &["none", "Mobius strip", "Klein bottle", "torus", "Penrose stairs"];
 pub const SPEEDS: &[&str] = &["normal", "double time", "half time"];
 pub const SPACES: &[&str] = &["auto", "normal", "portal", "curved"];
 pub const SOLID_NAMES: &[&str] = &["flat shape", "tetrahedron", "cube", "octahedron", "dodecahedron", "icosahedron", "orb"];
@@ -88,6 +89,7 @@ pub fn table() -> &'static [P] {
             // ---- the tank
             p!(10, "walls", "tank", 3.0, 12.0, 6.0, Kind::Int, 0, |s| s.walls as f64, |s, v| s.walls = v.round() as usize),
             p!(8, "space", "tank", 0.0, 3.0, 0.0, Kind::Enum(SPACES), 0, |s| s.space as f64, |s, v| s.space = v.round() as u8),
+            p!(80, "impossible", "tank", 0.0, 4.0, 0.0, Kind::Enum(IMP_NAMES), 0, |s| s.imp as f64, |s, v| s.imp = v.round() as u8),
             p!(9, "solid", "tank", 0.0, 6.0, 0.0, Kind::Enum(SOLID_NAMES), 0, |s| s.solid as f64, |s, v| s.solid = v.round() as u8),
             p!(11, "spin", "tank", -100.0, 100.0, 0.0, Kind::Int, 0, |s| s.spin, |s, v| s.spin = v.round()),
             p!(12, "randomness", "tank", 0.0, 1.0, 0.12, Kind::Float, touched::CHAOS, |s| s.chaos, |s, v| s.chaos = v),

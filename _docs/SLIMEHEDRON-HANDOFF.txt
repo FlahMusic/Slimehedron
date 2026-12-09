@@ -1893,9 +1893,11 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       automation events piled up and stopped after 5 kicks (restart_at); the C band's velocity clip.
     NOT CHECKED BY A MACHINE: Studio One (scan, play, automation lanes, a saved song reopening, the window at its DPI);
     how it sounds next to the site (the voices are the site's graphs, not measured side by side yet). NOT DONE: portal /
-    the impossible shapes, curved solids, microtonal MIDI out (rounded, as the site's default). DONE after the
+    the impossible shapes' 3D surfaces (the window draws the charts), curved solids, MPE (MIDI out rounds, as the site's
+    default). DONE after the
     first entry: hold to loop (seeds), portal space (the site's two gliding wormholes), the step grid (12 drums, 1/2/4 bars,
-    per-step loudness and chance, played by the rhythm's drummer), triplets (the shuffle), double / half time, curved space (hypSub).
+    per-step loudness and chance, played by the rhythm's drummer), triplets (the shuffle), double / half time, curved space (hypSub), the impossible shapes (charts, seams, bars,
+    Shepard stairs; in the reform pool). Final checks: core 112, plugin 7, VST3 host 26, validator 537/0.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

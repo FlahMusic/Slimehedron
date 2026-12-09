@@ -131,7 +131,14 @@ pub fn state_json(sh: &Shared) -> String {
             }
             let _ = write!(o, "[{},{}]", f(m[0]), f(m[1]));
         }
-        let _ = write!(o, "],\"disk\":{},", f(v.disk));
+        let _ = write!(o, "],\"disk\":{},\"imp\":{},\"seams\":[", f(v.disk), v.imp);
+        for (i, q) in v.seams.iter().enumerate() {
+            if i > 0 {
+                o.push(',');
+            }
+            let _ = write!(o, "[{},{},{},{},{},{}]", f(q[0]), f(q[1]), f(q[2]), f(q[3]), q[4], q[5]);
+        }
+        o.push_str("],");
         o.push_str("\"faces\":[");
         for (i, (pts, deg, fl)) in v.faces.iter().enumerate() {
             if i > 0 {
