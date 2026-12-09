@@ -156,6 +156,9 @@ function draw(){
   if(!ST)return;
   const s=VIEW.s,walls=ST.walls,n=walls.length;if(!n)return;
   const hue=chordHue(ST.pc);
+  // a burst: the slime bursts out in a flash of its colour, which fades over the wreckage
+  if(ST.burst>0){const k=Math.max(0,1-ST.burst*3),[bx,by]=P(360,360,0.5);const g=cx.createRadialGradient(bx,by,0,bx,by,420*s);
+    g.addColorStop(0,`hsla(${hue},85%,80%,${0.55*k})`);g.addColorStop(1,`hsla(${hue},85%,80%,0)`);cx.fillStyle=g;cx.fillRect(0,0,W,H);}
   // the goo: soft blobs in the chord's colour, back to front
   const drops=ST.drops.slice().sort((a,b)=>b[2]-a[2]);
   for(const d of drops){const [x,y]=P(d[0],d[1],d[2]),r=13*s*(1-0.26*d[2]);

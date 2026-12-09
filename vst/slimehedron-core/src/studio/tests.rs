@@ -196,3 +196,30 @@ fn the_sequencer_plays_its_steps() {
     assert_eq!(&notes[..5], &[60, 64, 67, 64, 69], "the default pattern A (degrees 7 9 11 9 12 in C major: C E G E A): {:?}", &notes[..notes.len().min(12)]);
     assert!(peak(&l) > 0.01);
 }
+
+#[test]
+fn a_brimming_tank_bursts_and_reforms_into_a_new_shape() {
+    let mut st = Studio::new(SR, 12);
+    let mut beat = 0.0;
+    render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+    let w0 = st.walls_now();
+    st.start_burst(st.now);
+    assert!(st.tank.walls().iter().all(|w| w.broken), "the walls did not open");
+    let mut v = View::default();
+    render(&mut st, 3.0, true, 100.0, &mut beat, &[]);
+    st.view(&mut v);
+    assert!(v.burst > 0.3 && v.burst < 0.8, "wreckage {}", v.burst);
+    render(&mut st, 3.5, true, 100.0, &mut beat, &[]);
+    assert!(st.burst_at.is_none(), "never reformed");
+    assert_ne!(st.walls_now(), w0, "the same shape came back with the slime on");
+    assert!(st.tank.walls().iter().all(|w| !w.broken));
+    assert!(st.tank.goo().fill() < 0.05, "the goo stayed");
+    // a shape picked by hand stays through a burst
+    st.s.walls = 5;
+    st.changed();
+    render(&mut st, 0.2, true, 100.0, &mut beat, &[]);
+    st.start_burst(st.now);
+    render(&mut st, 6.5, true, 100.0, &mut beat, &[]);
+    assert_eq!(st.walls_now(), 5);
+    assert_eq!(st.tank.walls().len(), 5);
+}

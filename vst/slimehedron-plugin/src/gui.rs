@@ -138,8 +138,8 @@ pub fn state_json(sh: &Shared) -> String {
             }
             let _ = write!(o, "[{},{},{:.2}]", f(d[0]), f(d[1]), d[2]);
         }
-        let _ = write!(o, "],\"fill\":{:.3},\"rot\":{:.4},\"root\":{},\"chord\":{},\"next\":{},\"pc\":{},\"minor\":{},\"npc\":{},\"bar\":{},\"step\":{},\"playing\":{},\"lit\":{},\"level\":[{:.4},{:.4},{:.4},{:.4}],",
-            v.fill, v.rot, v.root, v.chord, v.next, v.chord_pc, v.chord_minor, v.next_pc, v.bar, v.step, v.playing, v.seq_lit, v.level[0], v.level[1], v.level[2], v.level[3]);
+        let _ = write!(o, "],\"fill\":{:.3},\"rot\":{:.4},\"root\":{},\"chord\":{},\"next\":{},\"pc\":{},\"minor\":{},\"npc\":{},\"bar\":{},\"step\":{},\"playing\":{},\"burst\":{:.3},\"lit\":{},\"level\":[{:.4},{:.4},{:.4},{:.4}],",
+            v.fill, v.rot, v.root, v.chord, v.next, v.chord_pc, v.chord_minor, v.next_pc, v.bar, v.step, v.playing, v.burst, v.seq_lit, v.level[0], v.level[1], v.level[2], v.level[3]);
     }
     let e = sh.extra.lock().map(|e| e.clone()).unwrap_or_else(|e| e.into_inner().clone());
     o.push_str("\"seq\":[");

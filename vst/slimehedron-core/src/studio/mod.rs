@@ -38,6 +38,8 @@ const NLEAD: usize = 40;
 const NPLUCK: usize = 64;
 const NBASS: usize = 8;
 const NDRUM: usize = 64;
+/// how long the wreckage stays after a burst (the site's BURST_MS)
+const BURST_S: f64 = 6.0;
 /// the most samples one process call renders (the plugin splits bigger host blocks)
 pub const MAXBLOCK: usize = 2048;
 
@@ -228,6 +230,8 @@ pub struct View {
     pub bar: i64,
     pub step: i64,
     pub playing: bool,
+    /// 0..1: how far through the burst's wreckage (0 when the shape is whole)
+    pub burst: f32,
     pub seq_lit: i32,
     pub level: [f32; 4],
 }
@@ -422,6 +426,14 @@ pub struct Studio {
     clip: [Shaper; 2],
     pub level: [f32; 4],
     seq_lit: i32,
+    /// the shape the tank has now (a burst reforms it into a new one; a shape picked by hand stays)
+    cur_walls: usize,
+    shape_pinned: bool,
+    prev_walls: usize,
+    /// the burst: when it happened (the wreckage stays BURST_S, then the next shape forms)
+    burst_at: Option<f64>,
+    pressure: u32,
+    slime_bars: u64,
     /// time spent (seconds, summed): scheduling, voices, buses and effects (benchmarks read it)
     pub prof: [f64; 3],
     bus: [Vec<f64>; 7],
@@ -431,7 +443,7 @@ impl Studio {
     pub fn new(sr: f64, seed: u64) -> Studio {
         let s = Settings::default();
         let ir = room_ir(sr, seed ^ 0x2007);
-        let ts = Self::tank_settings(&s, s.swing, s.chaos);
+        let ts = Self::tank_settings(&s, s.walls, s.swing, s.chaos);
         let mut st = Studio {
             sr,
             dirty: false,
@@ -506,6 +518,12 @@ impl Studio {
             clip: [Shaper::new(Shaper::clamp_curve(0.891)), Shaper::new(Shaper::clamp_curve(0.891))],
             level: [0.0; 4],
             seq_lit: -1,
+            cur_walls: s.walls,
+            shape_pinned: false,
+            prev_walls: s.walls,
+            burst_at: None,
+            pressure: 0,
+            slime_bars: 0,
             prof: [0.0; 3],
             bus: [vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK]],
             s,
@@ -544,9 +562,9 @@ impl Studio {
         self.key_pinned = true;
     }
 
-    fn tank_settings(s: &Settings, swing: f64, chaos: f64) -> TankSettings {
+    fn tank_settings(s: &Settings, walls: usize, swing: f64, chaos: f64) -> TankSettings {
         TankSettings {
-            walls: s.walls,
+            walls,
             scale: &SCALES[s.scale.min(SCALES.len() - 1)],
             octs: s.octs.clamp(1, 4),
             div: s.div,
@@ -573,8 +591,20 @@ impl Studio {
             self.key_pinned = false;
             self.s.touched = 0;
         }
+        if s.slime && !self.slime_was {
+            self.shape_pinned = false;
+        }
         self.slime_was = s.slime;
-        let ts = Self::tank_settings(&s, self.swing_eff, self.chaos_eff);
+        if !force && s.walls != a.walls {
+            // a shape picked by hand stays through every burst, until the slime is switched on again
+            self.shape_pinned = true;
+            self.cur_walls = s.walls;
+            self.burst_at = None;
+        }
+        if force {
+            self.cur_walls = s.walls;
+        }
+        let ts = Self::tank_settings(&s, self.cur_walls, self.swing_eff, self.chaos_eff);
         self.tank.set_settings(ts);
         if force || s.kit != a.kit {
             self.band.set_kit(s.kit % NKITS);
@@ -735,6 +765,12 @@ impl Studio {
             }
             self.tank.set_root_deg(self.plan.chord);
             self.tank.on_bar();
+            if self.s.slime && self.burst_at.is_none() {
+                self.slime_bars += 1;
+                if self.slime_bars % 128 == 0 {
+                    self.start_burst(t);
+                }
+            }
         }
         let s16 = spb == 16;
         // the band and the drums for this 16th
@@ -857,6 +893,32 @@ impl Studio {
         self.swing_eff = g(self.swing_eff, swing);
     }
 
+    fn start_burst(&mut self, t: f64) {
+        self.tank.burst();
+        self.burst_at = Some(t);
+        self.pressure = 0;
+    }
+    fn reform(&mut self) {
+        // the next shape: a new one from the pool (never the same twice running), or the one picked by hand
+        if self.s.slime && !self.shape_pinned {
+            let (cur, prev) = (self.cur_walls, self.prev_walls);
+            let mut pick;
+            loop {
+                pick = 3 + (self.rng.next_f32() * 10.0) as usize;
+                if pick != cur && pick != prev {
+                    break;
+                }
+            }
+            self.prev_walls = cur;
+            self.cur_walls = pick.min(12);
+        }
+        self.tank.reform(self.cur_walls);
+        self.burst_at = None;
+    }
+    /// the shape the tank has now (its number of walls)
+    pub fn walls_now(&self) -> usize {
+        self.cur_walls
+    }
     /// The DAW jumped, stopped or started: forget what was scheduled ahead, restart the grid here.
     fn relocate(&mut self, beat: f64) {
         let now = self.now;
@@ -888,7 +950,11 @@ impl Studio {
             let seed = self.seed;
             self.rng = Rng::new(seed ^ 0x51);
             self.band = Band::new(self.s.kit % NKITS, (seed as u32) ^ 0x5EED);
-            self.tank = Tank::new(Self::tank_settings(&self.s, self.s.swing, self.s.chaos), seed);
+            self.cur_walls = self.s.walls;
+            self.burst_at = None;
+            self.pressure = 0;
+            self.slime_bars = 0;
+            self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.s.swing, self.s.chaos), seed);
             self.lead_eff = self.s.lead;
             self.chaos_eff = self.s.chaos;
             self.swing_eff = self.s.swing;
@@ -1004,6 +1070,21 @@ impl Studio {
                 for j in 0..self.hit_buf.len() {
                     let (h, pan) = self.hit_buf[j];
                     self.play_lead(h.cents, h.vel as f64, h.imp, None, false, (h.sound_ms / 1000.0).max(self.next_tick), pan);
+                }
+                // a brimming tank bursts (the site's pressure: 40 ticks at 90 % full); 6 s later the next shape forms
+                match self.burst_at {
+                    None => {
+                        if self.tank.goo().fill() >= 0.9 {
+                            self.pressure += 1;
+                        } else {
+                            self.pressure = self.pressure.saturating_sub(2);
+                        }
+                        if self.pressure > 40 {
+                            self.start_burst(self.next_tick);
+                        }
+                    }
+                    Some(at) if self.next_tick - at >= BURST_S => self.reform(),
+                    _ => {}
                 }
                 self.next_tick += FIXED / 1000.0;
             }
@@ -1189,6 +1270,7 @@ impl Studio {
         v.bar = self.plan_bar;
         v.step = self.next_step;
         v.playing = self.playing;
+        v.burst = self.burst_at.map_or(0.0, |a| (((self.now - a) / BURST_S).clamp(0.0, 1.0)) as f32);
         v.seq_lit = self.seq_lit;
         v.level = self.level;
     }

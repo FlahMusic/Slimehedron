@@ -223,6 +223,23 @@ impl Tank {
     }
     /// The DAW jumped (a loop, a locate): start the grid here and forget the melody's beat clock.
     pub fn relocate(&mut self, now_ms: f64) { self.last_tick = now_ms; self.now = now_ms; self.mel_next = None; self.tick_count = 0; }
+    /// THE BURST (the site's startBreak): every wall opens at once, the notes pour out. `reform` builds the next shape.
+    pub fn burst(&mut self) {
+        for e in self.walls[..self.n].iter_mut() {
+            e.broken = true;
+            e.reform = 0.0;
+        }
+        self.broken_n = 0;
+    }
+    /// A new shape from the wreckage (the site's commitReform): fresh walls, an empty barrel of goo.
+    pub fn reform(&mut self, walls: usize) {
+        self.s.walls = walls.clamp(3, MAX_WALLS);
+        self.rebuild(false);
+        let n = self.n as f64;
+        let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
+        let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
+        self.goo = Goo::new(area, room);
+    }
     /// Empty the tank (studio's clear button).
     pub fn clear(&mut self) { self.balls.clear(); }
     /// A ball wherever a hand put it, flying off in a random direction at the tempo's speed. False when the tank is
