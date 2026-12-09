@@ -210,7 +210,7 @@ function control(p){
   if(p.kind==='bool'){const t=document.createElement('button');t.className='toggle';t.setAttribute('aria-label',p.name);
     t.onclick=()=>setP(p.id,ST.p[p.id]>=0.5?0:1);row.appendChild(t);row.appendChild(document.createElement('span'));
     painters[p.id]=v=>t.classList.toggle('on',v>=0.5);}
-  else if(p.kind==='enum'&&p.opts.length<=4){row.className='row wide';const g=document.createElement('div');g.className='seg';
+  else if(p.kind==='enum'&&(p.opts.length<=4||(p.opts.length<=7&&p.opts.join('').length<=48))){row.className='row wide';const g=document.createElement('div');g.className='seg';
     p.opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>setP(p.id,i);g.appendChild(b);});
     row.appendChild(g);painters[p.id]=v=>[...g.children].forEach((b,i)=>b.classList.toggle('on',i===Math.round(v)));}
   else if(p.kind==='enum'||p.id===1){row.className='row wide';const s=document.createElement('select');
@@ -329,7 +329,7 @@ async function build(){
     const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;
     b.onclick=()=>{[...tabs.children].forEach(x=>x.classList.remove('on'));[...pages.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');pg.classList.add('on');
       try{localStorage.setItem('slime-tab',mod);}catch(e){}};});
-  const order={song:[1,2,3,5,4,6,7],tank:[10,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
+  const order={song:[1,2,3,5,4,6,7],tank:[10,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],band:[40,41,43,46,47,48,45,44],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79]};
   for(const mod in order){const pg=pageOf[mod];for(const id of order[mod]){const p=BYID[id];if(p&&!SKIP.has(id))pg.appendChild(control(p));}}
   pageOf.band.insertBefore(kitsWidget(),pageOf.band.firstChild);pageOf.band.appendChild(patternWidget());
   pageOf.mix.appendChild(triWidget());pageOf.mix.appendChild(stripsWidget());

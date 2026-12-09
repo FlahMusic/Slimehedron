@@ -14,6 +14,7 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/gui/iplugview.h"
 
 #include <windows.h>
 
@@ -233,6 +234,50 @@ int main(int argc, char** argv)
   }
   else
     check(false, "the song rendered");
+
+  // the window, the way a VST3 host opens it: createView("editor"), attached to a real window, messages pumped
+  {
+    HostApplication host;
+    auto comp = factory.createInstance<IComponent>(ci.ID());
+    bool okv = false, okattach = false;
+    ViewRect r{};
+    if (comp && comp->initialize(&host) == kResultOk)
+    {
+      FUnknownPtr<IEditController> ec(comp);
+      if (ec)
+      {
+        IPlugView* view = ec->createView(ViewType::kEditor);
+        okv = view != nullptr;
+        if (view)
+        {
+          check(view->isPlatformTypeSupported(kPlatformTypeHWND) == kResultTrue, "the window runs on Windows (HWND)");
+          view->getSize(&r);
+          WNDCLASSA wc{};
+          wc.lpfnWndProc = DefWindowProcA;
+          wc.hInstance = GetModuleHandleA(nullptr);
+          wc.lpszClassName = "SlimeVst3Test";
+          RegisterClassA(&wc);
+          HWND hw = CreateWindowA("SlimeVst3Test", "Slimehedron VST3 test", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 60, 60,
+                                  r.getWidth() + 16, r.getHeight() + 39, nullptr, nullptr, wc.hInstance, nullptr);
+          okattach = view->attached((void*)hw, kPlatformTypeHWND) == kResultOk;
+          DWORD t0 = GetTickCount();
+          MSG msg;
+          while (GetTickCount() - t0 < 3000)
+          {
+            while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
+            Sleep(5);
+          }
+          check(view->removed() == kResultOk, "the window closes");
+          view->release();
+          DestroyWindow(hw);
+        }
+      }
+      comp->terminate();
+    }
+    check(okv, "the plugin has a window (editor view)");
+    check(okattach, "the window opens inside the host's window");
+    check(r.getWidth() >= 860 && r.getHeight() >= 560, "the window's size (" + std::to_string(r.getWidth()) + "x" + std::to_string(r.getHeight()) + ")");
+  }
 
   std::printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;

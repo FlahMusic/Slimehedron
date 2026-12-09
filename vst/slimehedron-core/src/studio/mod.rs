@@ -115,6 +115,10 @@ pub struct Settings {
     pub seq: Seq,
     /// MODS: settings a hand has moved this slime session (the slime leaves them alone)
     pub touched: u32,
+    /// the drums' feel (band::GROOVE_NAMES) and the performance pad
+    pub groove: u8,
+    pub pad_x: f64,
+    pub pad_y: f64,
 }
 
 impl Default for Settings {
@@ -157,6 +161,9 @@ impl Default for Settings {
             pat: [0; band::PLANES],
             seq: Seq::default(),
             touched: 0,
+            groove: 0,
+            pad_x: 0.5,
+            pad_y: 0.5,
         }
     }
 }
@@ -585,6 +592,9 @@ impl Studio {
         }
         self.band.pat_on = s.pat_on;
         self.band.pat = s.pat;
+        self.band.groove = s.groove.min(6);
+        self.band.pad_x = s.pad_x.clamp(0.0, 1.0);
+        self.band.pad_y = s.pad_y.clamp(0.0, 1.0);
         self.applied = s;
     }
 
@@ -733,7 +743,7 @@ impl Studio {
             if self.s.drums_on {
                 for d in plan.drums().iter().filter(|d| d.step as i64 == in_bar) {
                     if let Some(p) = Piece::from_gm(d.note) {
-                        self.play_drum(p, t + d.nudge / 1000.0, d.vel as f64 / 96.0);
+                        self.play_drum(p, t + d.nudge / 1000.0, d.amp);
                     }
                 }
             }

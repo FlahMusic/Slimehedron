@@ -102,3 +102,56 @@ fn every_kit_plays_drums_bass_and_chords() {
         assert!(d > 16 && bs >= 8 && c >= 8, "{}: drums {} bass {} chords {}", KIT_NAME[k], d, bs, c);
     }
 }
+
+fn bars_of(b: &mut Band, n: usize) -> Vec<DHit> {
+    let major = by_id("major").unwrap();
+    let mut o = BandBar::default();
+    let mut v = vec![];
+    for _ in 0..n {
+        b.next_bar(major, &mut o);
+        v.extend_from_slice(o.drums());
+    }
+    v
+}
+
+#[test]
+fn the_feels_move_the_offbeats_and_the_accents() {
+    let mean_off = |g: u8| {
+        let mut b = Band::new(0, 9);
+        b.groove = g;
+        let d = bars_of(&mut b, 16);
+        let odd: Vec<f64> = d.iter().filter(|h| h.step % 2 == 1 && h.kind == 0).map(|h| h.nudge).collect();
+        odd.iter().sum::<f64>() / odd.len().max(1) as f64
+    };
+    let (human, straight, swing, shuffle, late, early) = (mean_off(0), mean_off(1), mean_off(2), mean_off(3), mean_off(5), mean_off(6));
+    assert!(swing > human + 5.0 && shuffle > swing + 5.0, "human {} swing {} shuffle {}", human, swing, shuffle);
+    assert!(straight < human, "straight {} human {}", straight, human);
+    assert!(late > 3.0 && early < -3.0, "late {} early {}", late, early);
+    // backbeat: the snare on 2 and 4 much louder than on the human feel
+    let snare = |g: u8| {
+        let mut b = Band::new(0, 9);
+        b.groove = g;
+        let d = bars_of(&mut b, 16);
+        let v: Vec<f64> = d.iter().filter(|h| h.note == 38 && (h.step == 4 || h.step == 12) && h.kind == 0).map(|h| h.amp).collect();
+        v.iter().sum::<f64>() / v.len().max(1) as f64
+    };
+    assert!(snare(4) > snare(0) * 1.3, "backbeat {} human {}", snare(4), snare(0));
+}
+
+#[test]
+fn the_pad_thins_fills_and_turns_up() {
+    let count = |x: f64, y: f64| {
+        let mut b = Band::new(1, 5);
+        b.pad_x = x;
+        b.pad_y = y;
+        let d = bars_of(&mut b, 16);
+        (d.len(), d.iter().map(|h| h.amp).sum::<f64>() / d.len().max(1) as f64)
+    };
+    let (mid, vmid) = count(0.5, 0.5);
+    let (simple, _) = count(0.0, 0.5);
+    let (busy, _) = count(1.0, 0.5);
+    let (_, loud) = count(0.5, 1.0);
+    let (_, soft) = count(0.5, 0.0);
+    assert!(simple < mid * 3 / 4 && busy > mid, "simple {} mid {} busy {}", simple, mid, busy);
+    assert!(loud > vmid * 1.2 && soft < vmid * 0.8, "soft {} mid {} loud {}", soft, vmid, loud);
+}

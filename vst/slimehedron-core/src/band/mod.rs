@@ -61,9 +61,12 @@ pub struct KitFeel {
 pub struct DHit {
     pub step: u8,
     pub note: u8,
+    /// MIDI velocity (strength x 96, at most 127: the FM-1's and the MIDI out's)
     pub vel: u8,
     pub kind: u8,
     pub nudge: f64,
+    /// the strength itself, as dHit takes it (up to 1.9: a loud accent is not clipped at 127)
+    pub amp: f64,
 }
 
 /// a pitched note: cents over its part's root; len in 16ths; gate: the share of len the bass rings
@@ -170,7 +173,29 @@ pub struct Band {
     /// a person's drum pattern (the step grid): a bit per 16th per lane
     pub pat_on: bool,
     pub pat: [u16; PLANES],
+    /// the feel (the site's GROOVES): 0 its Human default (band.c's), 1 straight, 2 swing, 3 shuffle, 4 backbeat,
+    /// 5 late, 6 early
+    pub groove: u8,
+    /// the performance pad (GarageBand Drummer's puck): x simple..complex, y soft..loud; 0.5, 0.5 plays the pattern as written
+    pub pad_x: f64,
+    pub pad_y: f64,
 }
+
+/// the site's GROOVES: per-16th timing (fractions of a step, + later) and velocity
+pub const GROOVE_NAMES: [&str; 7] = ["human", "straight", "swing", "shuffle", "backbeat", "late", "early"];
+const GROOVES: [([f64; 16], [f64; 16]); 6] = [
+    ([0.0; 16], [1.0; 16]),
+    ([0.0, 0.166, 0.0, 0.166, 0.0, 0.166, 0.0, 0.166, 0.0, 0.166, 0.0, 0.166, 0.0, 0.166, 0.0, 0.166],
+     [1.08, 0.72, 0.95, 0.72, 1.05, 0.72, 0.95, 0.72, 1.08, 0.72, 0.95, 0.72, 1.05, 0.72, 0.95, 0.72]),
+    ([0.0, 0.333, 0.0, 0.333, 0.0, 0.333, 0.0, 0.333, 0.0, 0.333, 0.0, 0.333, 0.0, 0.333, 0.0, 0.333],
+     [1.12, 0.66, 0.9, 0.66, 1.1, 0.66, 0.9, 0.66, 1.12, 0.66, 0.9, 0.66, 1.1, 0.66, 0.9, 0.66]),
+    ([0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0],
+     [1.05, 0.55, 0.6, 0.7, 1.75, 0.55, 0.75, 0.7, 1.0, 0.55, 0.6, 0.7, 1.8, 0.6, 0.7, 0.75]),
+    ([0.055, 0.075, 0.06, 0.08, 0.055, 0.075, 0.06, 0.08, 0.055, 0.075, 0.06, 0.08, 0.055, 0.075, 0.06, 0.08],
+     [1.0, 0.62, 0.8, 0.66, 0.98, 0.6, 0.82, 0.64, 1.0, 0.62, 0.8, 0.66, 0.98, 0.6, 0.82, 0.64]),
+    ([-0.045, -0.06, -0.05, -0.06, -0.045, -0.06, -0.05, -0.06, -0.045, -0.06, -0.05, -0.06, -0.045, -0.06, -0.05, -0.06],
+     [1.12, 0.7, 1.0, 0.72, 1.15, 0.7, 1.0, 0.72, 1.12, 0.7, 1.0, 0.72, 1.15, 0.7, 1.0, 0.72]),
+];
 
 // ---- the web's mulberry32 -----------------------------------------------------------------------------------------
 #[derive(Clone, Copy)]
@@ -674,7 +699,39 @@ impl Band {
             cm_next: -1,
             pat_on: false,
             pat: [0; PLANES],
+            groove: 0,
+            pad_x: 0.5,
+            pad_y: 0.5,
         }
+    }
+    /// the feel's velocity on this 16th (1 for the Human default)
+    fn gv(&self, s: i32) -> f64 {
+        if self.groove == 0 || !self.human {
+            1.0
+        } else {
+            GROOVES[(self.groove as usize - 1).min(5)].1[s as usize & 15]
+        }
+    }
+    fn pad_vel(&self) -> f64 {
+        0.55 + self.pad_y * 0.9
+    }
+    /// padKeeps: below the middle the pattern thins from the outside in (the kick's 1 and 3 and the backbeat stay)
+    fn pad_keeps(&self, v: usize, s: i32) -> bool {
+        if self.pad_x >= 0.5 {
+            return true;
+        }
+        let keep = self.pad_x * 2.0;
+        let (lo, mid, hi) = (KIT_LMH[self.kit][0] as usize, KIT_LMH[self.kit][1] as usize, KIT_LMH[self.kit][2] as usize);
+        if v == lo && (s == 0 || s == 8) {
+            return true;
+        }
+        if v == mid && (s == 4 || s == 12) {
+            return true;
+        }
+        if v == hi {
+            return s % 4 == 0 || keep > 0.45;
+        }
+        keep > 0.3
     }
     pub fn set_kit(&mut self, kit: usize) {
         self.kit = kit % NKITS;
@@ -891,6 +948,9 @@ impl Band {
         0.0
     }
     fn groove_off(&self, s: i32) -> f64 {
+        if self.groove != 0 {
+            return GROOVES[(self.groove as usize - 1).min(5)].0[s as usize & 15] * self.swmod * self.step_ms;
+        }
         if s % 2 == 1 {
             0.025 * self.swmod * self.step_ms
         } else {
@@ -1118,6 +1178,9 @@ impl Band {
                 if in_fill && !anchor {
                     continue;
                 }
+                if !anchor && !self.pad_keeps(v, s) {
+                    continue;
+                }
                 let hum = self.hum_next();
                 let mut a = if anchor {
                     if s == 0 {
@@ -1140,7 +1203,8 @@ impl Band {
                 } else if v == 2 || v == 3 || v == 8 {
                     a *= 0.8;
                 }
-                push_dk(o, s, DV_NOTE[v], a, 0, nudge);
+                let (gv, pv) = (self.gv(s), self.pad_vel());
+                push_dk(o, s, DV_NOTE[v], a * gv * pv, 0, nudge);
             }
             if in_fill {
                 let mut r = Mb(self.salt ^ self.bar.wrapping_mul(97) ^ (s as u32).wrapping_mul(7919));
@@ -1177,7 +1241,8 @@ impl Band {
                         fa *= self.human_voice(if fv < 0 { 7 } else { fv as usize }, s, &mut hm);
                         fnn = self.groove_off(s) + self.genre_shift(s) + hm;
                     }
-                    push_dk(o, s, fnote, fa, 0, fnn);
+                    let pv = self.pad_vel();
+                    push_dk(o, s, fnote, fa * pv, 0, fnn);
                 }
             }
         }
@@ -1185,6 +1250,17 @@ impl Band {
             self.key_crash = false;
             if CRASH_ON_KEY[k] != 0 {
                 push_dk(o, 0, GM_CRASH, 0.95, 0, 0.0);
+            }
+        }
+        if self.pad_x > 0.72 && DV_NOTE[hi] == 42 {
+            for s in (1..16).step_by(2) {
+                let hat_on = (KIT_STEPS[k][2] >> (16 * pb + s)) & 1 != 0;
+                if !hat_on && self.hr_next() < (self.pad_x - 0.72) * 2.6 {
+                    let hum = self.hum_next();
+                    let nn = self.groove_off(s) + self.genre_shift(s);
+                    let pv = self.pad_vel();
+                    push_dk(o, s, 42, 0.22 * hum * pv, 1, nn);
+                }
             }
         }
         if !self.human {
@@ -1615,7 +1691,7 @@ fn push_dk(o: &mut BandBar, step: i32, note: u8, a: f64, kind: u8, nudge: f64) {
     }
     let a = a.min(1.9);
     let v = ((a * 96.0 + 0.5) as i32).clamp(1, 127);
-    o.drum[o.nd] = DHit { step: step as u8, note, vel: v as u8, kind, nudge };
+    o.drum[o.nd] = DHit { step: step as u8, note, vel: v as u8, kind, nudge, amp: a };
     o.nd += 1;
 }
 
