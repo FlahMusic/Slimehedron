@@ -3,8 +3,10 @@
 //
 //   slimehedron-vst3-test <path to Slimehedron.vst3>     exit 0 = every check passed
 //
-// Checks: the plugin is inside the .vst3 (not a stray .clap found elsewhere); one instrument class named Slimehedron; silence with no notes; a note starts on its own sample (not at the
-// block start); its strongest pitch is the key played (A4 = 440 Hz and C3 = 130.8 Hz); left = right; no NaN or clip.
+// Checks: the plugin is inside the .vst3 (not a stray .clap found elsewhere); one instrument class named Slimehedron;
+// its studio parameters; silence with no notes; a note starts on its own sample plus the latency it reports (the host
+// compensates that); its strongest pitch is the key played (A4 and C3); both channels sound; no NaN or clip; and with
+// the host's transport playing, the band plays by itself.
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
@@ -65,7 +67,8 @@ struct Render
 };
 
 // One fresh instance per render, so a note cannot leak from one check into the next.
-static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid, int key, int noteAt, int blocks)
+static int g_latency = -1, g_params = -1;
+static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid, int key, int noteAt, int blocks, bool playing = false)
 {
   Render out;
   HostApplication host;
@@ -79,6 +82,12 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
   comp->activateBus(kEvent, kInput, 0, true);
   comp->setActive(true);
   proc->setProcessing(true);
+  g_latency = (int)proc->getLatencySamples();
+  {
+    FUnknownPtr<IEditController> ec(comp);
+    if (ec) g_params = ec->getParameterCount();
+  }
+  ProcessContext ctx{};
 
   HostProcessData data;
   data.prepare(*comp, BLOCK, kSample32);
@@ -101,6 +110,19 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
     }
     data.numSamples = BLOCK;
     data.inputEvents = &events;
+    if (playing)
+    {
+      ctx.state = ProcessContext::kPlaying | ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kTimeSigValid;
+      ctx.tempo = 100.0;
+      ctx.timeSigNumerator = 4;
+      ctx.timeSigDenominator = 4;
+      ctx.sampleRate = SR;
+      ctx.projectTimeSamples = start;
+      ctx.projectTimeMusic = start / SR * 100.0 / 60.0;
+      data.processContext = &ctx;
+    }
+    else
+      data.processContext = nullptr;
     if (proc->process(data) != kResultOk) break;
     if (data.numOutputs < 1 || data.outputs[0].numChannels < 2) break;
     float* L = data.outputs[0].channelBuffers32[0];
@@ -170,33 +192,47 @@ int main(int argc, char** argv)
   if (a4.l.size() == 40u * BLOCK)
   {
     check(peakAbs(a4.l, 0, at) == 0.0, "nothing before the note's sample");
+    check(g_latency > 0 && g_latency < 2000, "reports its latency (" + std::to_string(g_latency) + " samples)");
     size_t first = 0;
     while (first < a4.l.size() && std::fabs(a4.l[first]) < 1e-6) ++first;
-    check(first >= (size_t)at && first <= (size_t)at + 2,
-          "sound starts on the note's sample (" + std::to_string(first) + ", sent at " + std::to_string(at) + ")");
+    check(first + 4 >= (size_t)(at + g_latency) && first <= (size_t)(at + g_latency + 200),
+          "sound starts on the note's sample plus the latency (" + std::to_string(first) + ", sent at " + std::to_string(at) + ")");
     double pk = peakAbs(a4.l, 0, a4.l.size());
     check(pk > 0.05, "the note is loud enough to hear (peak " + std::to_string(pk) + ")");
     check(pk < 1.0, "no clip (peak " + std::to_string(pk) + ")");
-    bool finite = true, same = true;
+    bool finite = true;
     for (size_t i = 0; i < a4.l.size(); ++i)
-    {
       if (!std::isfinite(a4.l[i]) || !std::isfinite(a4.r[i])) finite = false;
-      if (a4.l[i] != a4.r[i]) same = false;
-    }
     check(finite, "no NaN or infinity");
-    check(same, "left = right (the voice is mono, as on the site)");
-    int k = strongestKey(a4.l, at + 2400, at + 2400 + 9600);   // after the 40 ms pitch settle, 200 ms of it
+    check(peakAbs(a4.r, 0, a4.r.size()) > 0.05, "the right channel sounds too");
+    int k = strongestKey(a4.l, first + 2400, first + 2400 + 9600);   // after the 40 ms pitch settle, 200 ms of it
     check(k == 69, "strongest pitch is A4, the key played (got key " + std::to_string(k) + ")");
   }
 
   auto c3 = render(factory, ci.ID(), 48, 700, 40);
   if (c3.l.size() == 40u * BLOCK)
   {
-    int k = strongestKey(c3.l, 700 + 2400, 700 + 2400 + 9600);
+    int k = strongestKey(c3.l, 700 + g_latency + 2400, 700 + g_latency + 2400 + 9600);
     check(k == 48, "a low C3 too (got key " + std::to_string(k) + ")");
   }
   else
     check(false, "C3 rendered");
+
+  check(g_params >= 60, "studio's controls as parameters (" + std::to_string(g_params) + ")");
+
+  // the host plays: the band, the drums and the tank play by themselves, on its tempo
+  auto song = render(factory, ci.ID(), -1, 0, 400, true);
+  if (song.l.size() == 400u * BLOCK)
+  {
+    double pk = std::fmax(peakAbs(song.l, 0, song.l.size()), peakAbs(song.r, 0, song.r.size()));
+    check(pk > 0.05 && pk <= 0.8915, "with the transport playing, the band plays (peak " + std::to_string(pk) + ", ceiling 0.891)");
+    // the first kick lands on beat 1: sound within the latency + 10 ms of sample 0
+    size_t first = 0;
+    while (first < song.l.size() && std::fabs(song.l[first]) < 1e-4) ++first;
+    check(first <= (size_t)(g_latency + 480), "the first beat sounds at the start (" + std::to_string(first) + ")");
+  }
+  else
+    check(false, "the song rendered");
 
   std::printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;

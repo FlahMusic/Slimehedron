@@ -512,6 +512,10 @@ impl Studio {
     pub fn changed(&mut self) {
         self.dirty = true;
     }
+    /// the tempo the engine last ran at
+    pub fn bpm(&self) -> f64 {
+        self.bpm
+    }
     pub fn sample_rate(&self) -> f64 {
         self.sr
     }
