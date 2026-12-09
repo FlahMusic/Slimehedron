@@ -32,7 +32,8 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   carry balls through; on auto the slime brings portal in on about one new shape in three). In the window: tap to drop a note, drag from the edge to strum the
   walls, flick inside to spin the shape, hold a spot to plant a seed that rings it once a bar (up to 6; tap it to remove).
 - **The band** (the site's, note for note: `band_golden.txt`): 11 rhythms with fills, ghost notes and the human feel,
-  the seven feels (human, straight, swing, shuffle, backbeat, late, early), the performance pad (simple..busy,
+  the seven feels (human, straight, swing, shuffle, backbeat, late, early), triplets (the 12/8 shuffle), double or half
+  time, the performance pad (simple..busy,
   soft..loud), a bass player and a keyboard player, auto chords, the 24 chord charts, the key journey (about every
   90 s with the slime on; a key picked by hand stays), and your own drum grid (the site's step grid: 12 drums, 1, 2 or
   4 bars, each step's loudness and chance, played by the rhythm's drummer with its feel; start it from the rhythm).
@@ -41,15 +42,14 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   ping-pong echo, the room, the tape warmth, the slime's compressor, the limiter and the 0.891 ceiling.
 - **The step sequencer**: two rows of 8, forward / reverse / bounce / random, 16ths / 8ths / quarters, notes or drums,
   arpeggio, chance, humanize, wander, repeat.
-- **Parameters**: 68 controls the DAW can automate (ids fixed; see `slimehedron-plugin/src/params.rs`). The song is saved
+- **Parameters**: 70 controls the DAW can automate (ids fixed; see `slimehedron-plugin/src/params.rs`). The song is saved
   in your project (`state`: text, every value range-checked).
 - **MIDI in**: your keys play the melody voice at once (never quantized) and your chords steer the band's chords.
   **MIDI out**: every part on its own channel (1 melody, 2 drums, 3 bass, 4 chords) to record or re-voice.
 - **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
   so the DAW lines the plugin up with the grid.
 
-Not yet (in the tracker): curved space and the impossible shapes, triplets and half/double feel, microtonal MIDI out
-(notes go out rounded).
+Not yet (in the tracker): curved space and the impossible shapes, microtonal MIDI out (notes go out rounded).
 
 ## How it is put together
 

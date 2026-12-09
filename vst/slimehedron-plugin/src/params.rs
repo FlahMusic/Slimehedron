@@ -36,6 +36,7 @@ pub const DIRS: &[&str] = &["forward", "reverse", "bounce", "random"];
 pub const RATES: &[&str] = &["16ths", "8ths", "quarters"];
 pub const DIVS: &[&str] = &["1/4", "1/8", "1/16", "1/32"];
 pub const BARS: &[&str] = &["1 bar", "2 bars", "4 bars"];
+pub const SPEEDS: &[&str] = &["normal", "double time", "half time"];
 pub const SPACES: &[&str] = &["auto", "normal", "portal"];
 pub const SOLID_NAMES: &[&str] = &["flat shape", "tetrahedron", "cube", "octahedron", "dodecahedron", "icosahedron", "orb"];
 
@@ -119,6 +120,8 @@ pub fn table() -> &'static [P] {
             p!(43, "human feel", "band", 0.0, 1.0, 1.0, Kind::Bool, 0, |s| f(s.human), |s, v| s.human = b(v)),
             p!(44, "my drum grid", "band", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.grid.on), |s, v| s.grid.on = b(v)),
             p!(45, "bass and chords", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.bp_mix, |s, v| s.bp_mix = v),
+            p!(49, "triplets", "band", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.triplet), |s, v| s.triplet = b(v)),
+            p!(39, "speed", "band", 0.0, 2.0, 0.0, Kind::Enum(SPEEDS), 0, |s| s.feel as f64, |s, v| s.feel = v.round() as u8),
             p!(46, "feel", "band", 0.0, 6.0, 0.0, Kind::Enum(&band::GROOVE_NAMES), 0, |s| s.groove as f64, |s, v| s.groove = v.round() as u8),
             p!(47, "simple to busy", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.pad_x, |s, v| s.pad_x = v),
             p!(48, "soft to loud", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.pad_y, |s, v| s.pad_y = v),

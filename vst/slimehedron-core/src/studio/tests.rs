@@ -347,3 +347,31 @@ fn portal_space_carries_balls_through_its_wormholes() {
     assert!(v.worms.is_empty());
     assert!(st.tank.balls().iter().all(|b| !b.warp));
 }
+
+#[test]
+fn triplets_and_the_drums_speed() {
+    let kick_times = |triplet: bool, feel: u8| {
+        let mut st = Studio::new(SR, 61);
+        st.s.triplet = triplet;
+        st.s.feel = feel;
+        st.s.auto_notes = false;
+        st.changed();
+        let mut beat = 0.0;
+        let (_, _, m) = render(&mut st, 9.6, true, 100.0, &mut beat, &[]);
+        let hats = m.iter().filter(|(_, e)| e.ch == CH_DRUM && e.on && e.key == 42).count();
+        let kicks: Vec<f64> = m.iter().filter(|(_, e)| e.ch == CH_DRUM && e.on && e.key == 36).map(|(t, _)| *t as f64 / SR).collect();
+        (hats, kicks)
+    };
+    // 100 bpm: a bar is 2.4 s; 9.6 s is 4 bars
+    let (_, normal) = kick_times(false, 0);
+    let (th, trip) = kick_times(true, 0);
+    // the shuffle: kicks on 1 and 3 of every bar (8 in 4 bars), hats on the triplet's 1st and 3rd (8 a bar)
+    assert_eq!(trip.len(), 8, "triplet kicks {:?}", trip);
+    assert!((trip[1] - trip[0] - 1.2).abs() < 0.02, "kick on 3: {}", trip[1] - trip[0]);
+    assert!(th >= 28 && th <= 34, "{} triplet hats in 4 bars", th);
+    // half time: the band's bar spans two of the host's: half the kicks of normal time
+    let (_, half) = kick_times(false, 2);
+    let (_, double) = kick_times(false, 1);
+    assert!(half.len() * 2 <= normal.len() + 2, "half {} normal {}", half.len(), normal.len());
+    assert!(double.len() >= normal.len() * 2 - 2, "double {} normal {}", double.len(), normal.len());
+}

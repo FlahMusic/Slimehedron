@@ -124,6 +124,10 @@ pub struct Settings {
     pub space: u8,
     /// studio's step grid (replaces the rhythm's pattern when on)
     pub grid: band::Grid,
+    /// 4/4 as the 12/8 shuffle (the site's S.triplet): the drums on triplet 8ths
+    pub triplet: bool,
+    /// the drums' speed (the site's drumFeel): 0 normal, 1 double time, 2 half time
+    pub feel: u8,
     /// the drums' feel (band::GROOVE_NAMES) and the performance pad
     pub groove: u8,
     pub pad_x: f64,
@@ -173,6 +177,8 @@ impl Default for Settings {
             solid: 0,
             space: 0,
             grid: band::Grid::default(),
+            triplet: false,
+            feel: 0,
             groove: 0,
             pad_x: 0.5,
             pad_y: 0.5,
@@ -451,6 +457,9 @@ pub struct Studio {
     cur_walls: usize,
     cur_solid: u8,
     cur_portal: bool,
+    /// the meter's steps a bar (16 for 4/4) and the grid the conductor counts in (triplets, speed)
+    meter_spb: i64,
+    grid_key: (bool, u8),
     shape_pinned: bool,
     prev_walls: usize,
     /// the burst: when it happened (the wreckage stays BURST_S, then the next shape forms)
@@ -545,6 +554,8 @@ impl Studio {
             cur_walls: s.walls,
             cur_solid: s.solid,
             cur_portal: s.space == 2,
+            meter_spb: 16,
+            grid_key: (false, 0),
             shape_pinned: false,
             prev_walls: s.walls,
             burst_at: None,
@@ -562,6 +573,18 @@ impl Studio {
     /// limiter's look-ahead (as in the browser) and the tape and the ceiling's oversampling.
     pub fn latency(&self) -> usize {
         (self.slime_comp.latency() + self.lim.latency()) + (self.tape_sh[0].latency() + self.clip[0].latency()).round() as usize
+    }
+    /// grid steps a beat: 16ths (4), triplet 8ths (3), doubled or halved by the feel (4/4 only for the triplets)
+    fn steps_per_beat(&self) -> f64 {
+        let base = if self.triplet_now() { 3.0 } else { 4.0 };
+        base * match self.s.feel {
+            1 => 2.0,
+            2 => 0.5,
+            _ => 1.0,
+        }
+    }
+    fn triplet_now(&self) -> bool {
+        self.s.triplet && self.meter_spb == 16
     }
     /// the settings were changed: carry them in at the next block
     pub fn changed(&mut self) {
@@ -773,7 +796,7 @@ impl Studio {
         let spb = self.steps_per_bar;
         let bar = k.div_euclid(spb);
         let in_bar = k.rem_euclid(spb);
-        let sd = 60.0 / self.bpm / 4.0;
+        let sd = 60.0 / self.bpm / self.steps_per_beat();
         let sc = self.scale();
         if in_bar == 0 || self.plan_bar != bar {
             // the harmony brain, always (even with the band off): one plan a bar
@@ -806,7 +829,41 @@ impl Studio {
                 }
             }
         }
-        let s16 = spb == 16;
+        let s16 = spb == 16 && !self.triplet_now();
+        if self.triplet_now() {
+            // THE SHUFFLE (the site's triplet grid): "ting -- ting-a", the hat skipping the middle triplet; kick 1 and 3,
+            // snare 2 and 4, a soft pickup into the phrase; the bass from the plan, no comp (it is a 16th player)
+            let hum = 1.0 + (self.rng.next_f32() as f64 * 2.0 - 1.0) * 0.08;
+            let bar_i = bar.rem_euclid(4);
+            if self.s.drums_on {
+                let (vl, vm, vh) = kit_lmh(self.s.kit);
+                let sub = in_bar % 3;
+                if sub == 0 {
+                    self.play_drum(vh, t, (if in_bar == 0 { 1.15 } else { 0.92 }) * hum);
+                } else if sub == 2 {
+                    self.play_drum(vh, t, 0.6 * hum);
+                }
+                if in_bar == 0 {
+                    self.play_drum(vl, t, (if bar_i == 0 { 1.3 } else { 1.12 }) * hum);
+                }
+                if in_bar == 6 {
+                    self.play_drum(vl, t, 0.95 * hum);
+                }
+                if in_bar == 3 || in_bar == 9 {
+                    self.play_drum(vm, t, 1.1 * hum);
+                }
+                if bar_i == 3 && in_bar == 11 {
+                    self.play_drum(vm, t, 0.55 * hum);
+                }
+            }
+            if self.s.band_on {
+                let plan = std::mem::take(&mut self.plan);
+                for b in plan.bass().iter().filter(|b| b.step as i64 == in_bar) {
+                    self.play_bass(b.cents, t, b.vel as f64 / 112.0, (b.len as f64 * sd * b.gate).max(sd));
+                }
+                self.plan = plan;
+            }
+        }
         // the band and the drums for this 16th
         if s16 {
             let plan = std::mem::take(&mut self.plan);
@@ -829,7 +886,7 @@ impl Studio {
                 }
             }
             self.plan = plan;
-        } else if let Some((lo, mid, hi, acc)) = odd_pattern(spb) {
+        } else if let Some((lo, mid, hi, acc)) = odd_pattern(if self.triplet_now() { 0 } else { spb }) {
             // odd meters: the signature skeleton on the kit's own voices, the bass on the meter's own figure
             let hum = 1.0 + (self.rng.next_f32() as f64 * 2.0 - 1.0) * 0.08;
             if self.s.drums_on {
@@ -1027,7 +1084,9 @@ impl Studio {
             }
         }
         self.midi_q.retain(|e| !e.4 || e.0 <= now);
-        self.next_step = (beat * 4.0 - 1e-6).ceil() as i64;
+        let spbt = self.steps_per_beat();
+        self.next_step = (beat * spbt - 1e-6).ceil() as i64;
+        self.grid_key = (self.s.triplet, self.s.feel);
         self.plan_bar = -1;
         if beat.abs() < 1e-6 {
             // position 0: everything from the seed again, so a song renders the same twice
@@ -1053,6 +1112,7 @@ impl Studio {
         // the tank's grid starts on the 16th line at or before here
         let sd_ms = 60000.0 / self.bpm / 4.0;
         let since = (beat * 4.0 - (beat * 4.0).floor()) * sd_ms;
+        let _ = spbt;
         self.tank.relocate(self.now * 1000.0 - since);
         self.next_tick = self.now;
     }
@@ -1076,9 +1136,13 @@ impl Studio {
         };
         // where we are: a stop, a start, a jump?
         let expected = if self.playing { self.beat0 + (t0 - self.t_block) * self.bpm / 60.0 } else { f64::NAN };
-        self.steps_per_bar = spb;
+        self.meter_spb = spb;
+        // in triplets a 4/4 bar is 12 steps
+        self.steps_per_bar = if self.triplet_now() { 12 } else { spb };
         if tr.playing {
-            let jumped = !self.playing || (tr.beat - expected).abs() > 0.05;
+            // a new grid (triplets or the speed changed while playing): pick the clock up from here, in the new steps
+            let regrid = self.playing && self.grid_key != (self.s.triplet, self.s.feel);
+            let jumped = !self.playing || (tr.beat - expected).abs() > 0.05 || regrid;
             self.bpm = bpm;
             if jumped {
                 self.playing = true;
@@ -1127,7 +1191,7 @@ impl Studio {
         if self.playing {
             // the conductor, LOOK ahead
             loop {
-                let tk = self.t_block + (self.next_step as f64 / 4.0 - self.beat0) * 60.0 / self.bpm;
+                let tk = self.t_block + (self.next_step as f64 / self.steps_per_beat() - self.beat0) * 60.0 / self.bpm;
                 if tk >= t1 + LOOK {
                     break;
                 }
