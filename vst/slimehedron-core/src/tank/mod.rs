@@ -43,7 +43,7 @@ pub const QLATE: f64 = 40.0;
 /// The most a held note ever waits for the next grid line (ms).
 pub const QWAIT: f64 = 45.0;
 /// Most walls a shape has (the web's polygons run 3..12).
-pub const MAX_WALLS: usize = 16;
+pub const MAX_WALLS: usize = 48;
 const MAX_HITS: usize = 64;
 
 #[derive(Debug, Clone, Copy)]
@@ -65,13 +65,18 @@ pub struct TankSettings {
     pub vel_max: u8,
     /// The slime's auto-notes: the motif melody floats a new ball in, one roll a beat (the web's `autoMelodyNote`).
     pub auto_notes: bool,
+    /// A solid instead of the polygon prism: 0 none, then SOLIDS[i - 1] (the orb has a face for every note)
+    pub solid: u8,
 }
+
+/// The solids studio offers, by `TankSettings::solid` - 1.
+pub const SOLIDS: [&str; 6] = ["tetra", "cube", "octa", "dodeca", "icosa", "orb"];
 
 impl Default for TankSettings {
     /// Studio with the slime on, at the spec's start state.
     fn default() -> Self {
         TankSettings { walls: 6, scale: by_id("major").unwrap(), octs: 2, div: 0.0625, swing: 0.15, quantize: true,
-            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true }
+            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0 }
     }
 }
 
@@ -139,9 +144,17 @@ pub struct Ball {
     pane_n: u32,
     /// How thick a goo this ball tolerates (0 = it has not met the goo yet). Each ball draws its own.
     visc: f64,
+    /// It has had its first tick inside a solid (a real 3D heading)
+    s3: bool,
 }
 
 pub struct Tank {
+    /// A solid's face planes (unrotated), each face's degree, its outline (for drawing), and which face each slice wall is
+    planes: Vec<solid::Plane>,
+    face_deg: Vec<i32>,
+    face_flash: Vec<f64>,
+    faces: Vec<Vec<[f64; 3]>>,
+    wall_face: [i32; MAX_WALLS],
     s: TankSettings,
     rng: Rng,
     walls: [Wall; MAX_WALLS],
@@ -177,13 +190,14 @@ pub struct Tank {
 
 impl Tank {
     pub fn new(settings: TankSettings, seed: u64) -> Self {
-        let mut t = Tank { s: settings, rng: Rng::new(seed), walls: [Wall::default(); MAX_WALLS], verts: [(0.0, 0.0); MAX_WALLS],
+        let mut t = Tank { planes: Vec::new(), face_deg: Vec::new(), face_flash: Vec::new(), faces: Vec::new(), wall_face: [-1; MAX_WALLS], s: settings, rng: Rng::new(seed), walls: [Wall::default(); MAX_WALLS], verts: [(0.0, 0.0); MAX_WALLS],
             n: 0, rot: 0.0, rot_v: 0.0, balls: Vec::with_capacity(MAXBALLS + 4), hits: Vec::with_capacity(MAX_HITS),
             bpm: 80.0, playing: true, now: 0.0, last_tick: 0.0, tick_count: 0, broken_order: [0; MAX_WALLS], broken_n: 0,
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
             goo: Goo::new(0.0, 0.0), phi: 0.0 };
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
+        t.make_solid();
         t.rebuild(false);
         // a regular polygon: its area, and the way from the middle to a wall's midpoint
         let n = t.n as f64;
@@ -207,11 +221,12 @@ impl Tank {
     /// New settings, live (studio's controls). A new shape, scale or range rebuilds the walls (the web's `rebuild()`);
     /// the balls keep flying.
     pub fn set_settings(&mut self, s: TankSettings) {
-        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs;
-        let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls;
+        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid;
+        let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid;
         self.s = s;
         self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
         if shape {
+            self.make_solid();
             self.rebuild(false);
         }
         if walls_changed {
@@ -234,6 +249,7 @@ impl Tank {
     /// A new shape from the wreckage (the site's commitReform): fresh walls, an empty barrel of goo.
     pub fn reform(&mut self, walls: usize) {
         self.s.walls = walls.clamp(3, MAX_WALLS);
+        self.make_solid();
         self.rebuild(false);
         let n = self.n as f64;
         let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
@@ -261,6 +277,10 @@ impl Tank {
     /// The web's `buildEdges` for a plain polygon, turned by `rot`. Rebuilding keeps each wall's flash (and, as in
     /// the web app, a spinning rebuild closes any open wall: `buildEdges` makes fresh walls).
     fn rebuild(&mut self, keep_flash: bool) {
+        if !self.planes.is_empty() {
+            self.rebuild_slice(keep_flash);
+            return;
+        }
         let n = self.s.walls;
         let (c, s) = (self.rot.cos(), self.rot.sin());
         for i in 0..n {
@@ -286,6 +306,218 @@ impl Tank {
         }
         self.n = n;
         self.broken_n = 0;
+    }
+
+    /// A solid's planes and notes, for the settings now (the web's `solidSet`): a face per plane, its degree the
+    /// web's (an orb plays every note once, low to high; the others ascend round like walls, on the home chord).
+    fn make_solid(&mut self) {
+        self.planes.clear();
+        self.face_deg.clear();
+        self.faces.clear();
+        if self.s.solid == 0 {
+            return;
+        }
+        let td = self.total_degrees().max(1);
+        let name = match SOLIDS[(self.s.solid as usize - 1).min(SOLIDS.len() - 1)] {
+            "orb" => format!("orb{}", (td as usize).clamp(solid::ORB_MINF, solid::ORB_MAXF)),
+            n => n.to_string(),
+        };
+        let Some(pl) = solid::solid_planes(&name) else { return };
+        let n = pl.len();
+        if name.starts_with("orb") {
+            self.face_deg = solid::orb_face_degrees(&pl, td as usize).into_iter().map(|d| d as i32).collect();
+        } else {
+            let mut idx: Vec<usize> = (0..n).collect();
+            idx.sort_by(|&a, &b| {
+                let (pa, pb) = (pl[a].n, pl[b].n);
+                let by_y = pb[1] - pa[1];
+                let k = if by_y != 0.0 { by_y } else { pa[2].atan2(pa[0]) - pb[2].atan2(pb[0]) };
+                k.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            let mut d = [0i32; MAX_WALLS];
+            self.wall_degrees(n.min(MAX_WALLS), td, &mut d);
+            self.face_deg = vec![0; n];
+            for (j, &k) in idx.iter().enumerate() {
+                self.face_deg[k] = d[j.min(MAX_WALLS - 1)];
+            }
+        }
+        self.faces = solid::solid_faces(&pl).into_iter().map(|f| f.into_iter().map(|q| q.p).collect()).collect();
+        self.face_flash = vec![0.0; n];
+        self.planes = pl;
+    }
+
+    /// The middle slice (z = 0) of the solid turned by `rot`: the flat walls the goo, the beat lock and the window
+    /// use, each tagged with the face that cut it (the web's `solidSlice`).
+    fn rebuild_slice(&mut self, keep_flash: bool) {
+        let (c, s) = (self.rot.cos(), self.rot.sin());
+        let big = R * 8.0;
+        let mut poly = [(0.0f64, 0.0f64, -1i32); 96];
+        let mut np = 4;
+        poly[0] = (-big, -big, -1);
+        poly[1] = (big, -big, -1);
+        poly[2] = (big, big, -1);
+        poly[3] = (-big, big, -1);
+        let mut tmp = [(0.0f64, 0.0f64, -1i32); 96];
+        for (k, p) in self.planes.iter().enumerate() {
+            let (nx, ny) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c);
+            if nx.hypot(ny) < 1e-9 {
+                continue; // parallel to the slice: it cuts nothing here
+            }
+            let mut m = 0;
+            for i in 0..np {
+                let a = poly[i];
+                let b = poly[(i + 1) % np];
+                let da = nx * a.0 + ny * a.1 - p.d;
+                let db = nx * b.0 + ny * b.1 - p.d;
+                if da <= 0.0 && m < 96 {
+                    tmp[m] = a;
+                    m += 1;
+                }
+                if (da < 0.0) != (db < 0.0) && m < 96 {
+                    let t = da / (da - db);
+                    // the new point starts the edge along this plane when going out -> in
+                    let tag = if da <= 0.0 { k as i32 } else { a.2 };
+                    tmp[m] = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, tag);
+                    m += 1;
+                }
+            }
+            // after a crossing out -> in, the edge starting at the crossing lies along plane k
+            poly[..m].copy_from_slice(&tmp[..m]);
+            np = m;
+            // tag fix: an edge along plane k starts at the point where the polygon re-enters
+            for i in 0..np {
+                let a = poly[i];
+                let b = poly[(i + 1) % np];
+                let on = |q: (f64, f64, i32)| (nx * q.0 + ny * q.1 - p.d).abs() < 1e-6;
+                if on(a) && on(b) {
+                    poly[i].2 = k as i32;
+                }
+            }
+            if np < 3 {
+                break;
+            }
+        }
+        // drop zero-length edges
+        let mut n = 0;
+        let mut verts = [(0.0f64, 0.0f64, -1i32); 96];
+        for i in 0..np {
+            let v = poly[i];
+            if n > 0 && (verts[n - 1].0 - v.0).hypot(verts[n - 1].1 - v.1) < 0.05 {
+                verts[n - 1].2 = v.2;
+                continue;
+            }
+            verts[n] = v;
+            n += 1;
+        }
+        if n > 1 && (verts[n - 1].0 - verts[0].0).hypot(verts[n - 1].1 - verts[0].1) < 0.05 {
+            n -= 1;
+        }
+        let n = n.min(MAX_WALLS);
+        for i in 0..n {
+            self.verts[i] = (CX + verts[i].0, CY + verts[i].1);
+        }
+        for i in 0..n {
+            let (ax, ay) = self.verts[i];
+            let (bx, by) = self.verts[(i + 1) % n];
+            let (mut nx, mut ny) = (-(by - ay), bx - ax);
+            let len = { let l = (nx * nx + ny * ny).sqrt(); if l == 0.0 { 1.0 } else { l } };
+            nx /= len; ny /= len;
+            if nx * (CX - ax) + ny * (CY - ay) < 0.0 { nx = -nx; ny = -ny; }
+            let face = verts[i].2;
+            let deg = if face >= 0 { self.face_deg.get(face as usize).copied().unwrap_or(0) } else { 0 };
+            let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
+            let (broken, reform) = if keep_flash { (self.walls[i].broken, self.walls[i].reform) } else { (false, 0.0) };
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform };
+            self.wall_face[i] = face;
+        }
+        self.n = n;
+        if !keep_flash {
+            self.broken_n = 0;
+        }
+    }
+
+    /// Is the solid's face k open (a slice wall it owns is broken)?
+    fn face_open(&self, k: usize) -> bool {
+        (0..self.n).any(|i| self.wall_face[i] == k as i32 && self.walls[i].broken && self.walls[i].reform < 0.55)
+    }
+
+    /// The solid's faces now (turned by rot), their degrees and flashes: for drawing. Empty for a prism.
+    pub fn solid_faces(&self) -> (&[Vec<[f64; 3]>], &[i32], &[f64]) {
+        (&self.faces, &self.face_deg, &self.face_flash)
+    }
+
+    /// ONE STEP INSIDE A SOLID (the web's `solidSub`): the ball moves in all three directions; a face it pushes out
+    /// through reflects it (v - 2(v.n)n) and plays that face's note. An open face lets it out. True: it has left.
+    fn solid_sub(&mut self, b: &mut Ball, isub: f64, ts: f64, now: f64) -> bool {
+        if !b.s3 {
+            b.s3 = true;
+            let a = (self.rand() - 0.5) * 1.6;
+            let sp = { let s = b.vx.hypot(b.vy); if s == 0.0 { ts } else { s } };
+            let c = a.cos();
+            b.vx *= c;
+            b.vy *= c;
+            b.vz = a.sin() * sp / BOXD;
+            if b.z < 0.08 || b.z > 0.92 { b.z = 0.5; }
+        }
+        let (c, s) = (self.rot.cos(), self.rot.sin());
+        let (mut x, mut y) = (b.x - CX + b.vx * isub, b.y - CY + b.vy * isub);
+        let (mut vx, mut vy, mut vz) = (b.vx, b.vy, b.vz * BOXD);
+        let mut z = (b.z - 0.5) * BOXD + vz * isub;
+        let mut hit: i32 = -1;
+        let mut hvn = 0.0;
+        for k in 0..self.planes.len() {
+            let p = self.planes[k];
+            let (nx, ny, nz) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]);
+            let dist = nx * x + ny * y + nz * z - p.d;
+            if dist <= -BR { continue; }
+            if self.face_open(k) { continue; }
+            let vn = nx * vx + ny * vy + nz * vz;
+            if vn > 0.0 {
+                vx -= 2.0 * vn * nx;
+                vy -= 2.0 * vn * ny;
+                vz -= 2.0 * vn * nz;
+                x -= (dist + BR) * nx;
+                y -= (dist + BR) * ny;
+                z -= (dist + BR) * nz;
+                hit = k as i32;
+                hvn = vn;
+            } else if dist > -BR * 0.5 {
+                x -= (dist + BR) * nx;
+                y -= (dist + BR) * ny;
+                z -= (dist + BR) * nz;
+            }
+        }
+        b.x = x + CX;
+        b.y = y + CY;
+        b.z = z / BOXD + 0.5;
+        b.vx = vx;
+        b.vy = vy;
+        b.vz = vz / BOXD;
+        if x.hypot(y).hypot(z) > solid::SOLID_R * 2.5 { return true; }
+        if hit >= 0 {
+            let k = hit as usize;
+            self.face_flash[k] = 1.0;
+            for i in 0..self.n {
+                if self.wall_face[i] == hit { self.walls[i].flash = 1.0; }
+            }
+            if now - b.last_hit > 60.0 {
+                b.last_hit = now;
+                let gd = self.goo.density(b.x, b.y, b.z);
+                let under = gd > 0.3;
+                let depth = if under { ((gd - 0.3) / 0.6).min(1.0) } else { 0.0 };
+                if under && b.visc == 0.0 { b.visc = 0.80 + self.rand() * 0.12; }
+                let goo = if under { ((0.35 + 0.65 * depth) * ((1.0 - b.visc) / 0.2)).min(1.0) } else { 0.0 };
+                let imp = (hvn.abs() / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
+                let cents = self.cents_for_degree(self.face_deg[k]);
+                let wall = (0..self.n).find(|&i| self.wall_face[i] == hit);
+                self.trigger(cents, imp, goo, false, wall, now);
+                let p = self.planes[k];
+                let (nx, ny) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c);
+                self.goo.splash(b.x, b.y, b.z.clamp(0.0, 1.0), -nx, -ny, &mut self.rng);
+                self.jitter(b);
+            }
+        }
+        false
     }
 
     /// The web's `wallDegrees`: walls ascend round the shape, two of every three pulled onto the home chord.
@@ -328,7 +560,7 @@ impl Tank {
     /// A new ball where the web's `zInit` puts one: at the front glass, drifting back.
     pub fn add_ball_at(&mut self, x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64) -> bool {
         if self.balls.len() >= self.balls.capacity() { return false; }
-        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0 });
+        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false });
         true
     }
 
@@ -429,6 +661,7 @@ impl Tank {
             if e.broken && e.reform > 0.0 { e.reform = (e.reform + 0.007).min(1.0); if e.reform >= 1.0 { e.broken = false; e.reform = 0.0; } }
             e.flash *= 0.86;
         }
+        for f in self.face_flash.iter_mut() { *f *= 0.86; }
         &self.hits
     }
 
@@ -487,6 +720,31 @@ impl Tank {
             let sub = ((dist0 / (BR * 0.5)).ceil() as usize).clamp(1, 8);
             let isub = 1.0 / sub as f64;
             let mut killed = false;
+            if !self.planes.is_empty() {
+                for _ in 0..sub {
+                    if self.solid_sub(&mut b, isub, ts, now) { killed = true; break; }
+                }
+                if killed { self.balls.remove(bi); continue; }
+                b.vz = b.vz.clamp(-0.02, 0.02);
+                self.beat_lock(&mut b, now);
+                let tsb = ts * b.tq;
+                let sp = { let s = (b.vx * b.vx + b.vy * b.vy + (b.vz * BOXD).powi(2)).sqrt(); if s == 0.0 { 1.0 } else { s } };
+                let k = (tsb / sp) * (1.0 - g) + g;
+                b.vx *= k;
+                b.vy *= k;
+                b.vz *= k;
+                let gd = self.goo.density(b.x, b.y, b.z);
+                if gd > 0.3 {
+                    if b.visc == 0.0 { b.visc = 0.68 + self.rand() * 0.16; }
+                    let depth = ((gd - 0.3) / 0.6).min(1.0);
+                    let drag = (1.0 - (1.0 - b.visc) * (0.8 + 1.3 * depth)).max(0.55);
+                    b.vx *= drag;
+                    b.vy *= drag;
+                    b.vz *= drag;
+                }
+                self.balls[bi] = b;
+                continue;
+            }
             for _ in 0..sub {
                 b.x += b.vx * isub;
                 b.y += b.vy * isub;
@@ -623,6 +881,21 @@ impl Tank {
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
     fn hit_ticks(&self, b: &Ball) -> f64 {
         let mut best = f64::INFINITY;
+        if !self.planes.is_empty() {
+            // straight flight to the first face (the web's hitTicks for a solid, the shape still)
+            let (c, s) = (self.rot.cos(), self.rot.sin());
+            let (x, y, z) = (b.x - CX, b.y - CY, (b.z - 0.5) * BOXD);
+            let (vx, vy, vz) = (b.vx, b.vy, b.vz * BOXD);
+            for (k, p) in self.planes.iter().enumerate() {
+                if self.face_open(k) { continue; }
+                let (nx, ny, nz) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]);
+                let vn = nx * vx + ny * vy + nz * vz;
+                if vn <= 1e-6 { continue; }
+                let t = (p.d - BR - (nx * x + ny * y + nz * z)) / vn;
+                if t >= 0.0 && t < best { best = t; }
+            }
+            return best / b.tq.max(0.1);
+        }
         if b.vz != 0.0 {
             let t = if b.vz < 0.0 { b.z / (-b.vz * b.tq) } else { (1.0 - b.z) / (b.vz * b.tq) };
             if t >= 0.0 { best = t; }

@@ -223,3 +223,34 @@ fn a_brimming_tank_bursts_and_reforms_into_a_new_shape() {
     assert_eq!(st.walls_now(), 5);
     assert_eq!(st.tank.walls().len(), 5);
 }
+
+#[test]
+fn every_solid_holds_its_balls_and_plays_its_faces() {
+    use crate::tank::{solid::SOLID_R, BOXD, CX, CY, SOLIDS};
+    for k in 1..=SOLIDS.len() as u8 {
+        let mut st = Studio::new(SR, 40 + k as u64);
+        st.s.solid = k;
+        st.s.octs = 2;
+        st.changed();
+        let mut beat = 0.0;
+        let mut notes = std::collections::BTreeSet::new();
+        let mut hits = 0;
+        let mut worst: f64 = 0.0;
+        for _ in 0..12 {
+            let (_, _, m) = render(&mut st, 1.0, true, 110.0, &mut beat, &[]);
+            for (_, e) in m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on) {
+                notes.insert(e.key);
+                hits += 1;
+            }
+            for b in st.tank.balls() {
+                let r = (b.x - CX).hypot(b.y - CY).hypot((b.z - 0.5) * BOXD);
+                worst = worst.max(r);
+            }
+        }
+        let (faces, deg, _) = st.tank.solid_faces();
+        assert!(!faces.is_empty() && faces.len() == deg.len(), "{}: no faces", SOLIDS[k as usize - 1]);
+        assert!(st.tank.walls().len() >= 3, "{}: no slice", SOLIDS[k as usize - 1]);
+        assert!(hits >= 8 && notes.len() >= 3, "{}: {} hits on {} notes", SOLIDS[k as usize - 1], hits, notes.len());
+        assert!(worst < SOLID_R * 1.1, "{}: a ball {} px out (the solid is {})", SOLIDS[k as usize - 1], worst, SOLID_R);
+    }
+}

@@ -1,61 +1,72 @@
-# Slimehedron plugin (work in progress)
+# Slimehedron plugin
 
-A **VST3** instrument for Windows (ADR 0015: VST3 is the only format we ship). Play notes into it, the Slimehedron
-synth voice comes out. No tank, no band, no window, no knobs yet.
+Slimehedron's **studio** as a **VST3** instrument for Windows (ADR 0015). Put it on an instrument track, press play in
+your DAW: the slime tank, the band (drums, bass, chords) and the sequencer play on your DAW's tempo, with its window
+showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spec.md`.
 
 ## Build it (Windows)
 
-Needs Rust, CMake and Visual Studio's C++ build tools (all already on the MSI).
-Double-click **`build-vst3.cmd`** in this folder. The first run downloads Steinberg's VST3 SDK (MIT) and clap-wrapper
-(MIT), about a minute. It builds, then plays notes into the result and checks the sound, and ends with:
-
-    Built and checked: ...\vst\target\vst3\Release\Slimehedron.vst3
-
-`Slimehedron.vst3` is a folder (Steinberg's bundle layout); the plugin is the file inside it,
-`Contents\x86_64-win\Slimehedron.vst3`. Nothing else to install alongside: the C runtime is built in.
+Needs Rust, CMake and Visual Studio's C++ build tools (all on the MSI). Double-click **`build-vst3.cmd`**. The first run
+downloads Steinberg's VST3 SDK (MIT) and clap-wrapper (MIT), about a minute. It builds, then loads the result like a DAW
+does (`slimehedron-vst3-test`: sound, pitch, latency, the band on the host's clock, the window) and ends with
+`Built and checked: ...\vst\target\vst3\Release\Slimehedron.vst3`.
 
 ## Put it where Studio One looks
 
-Right-click **`install-vst3.cmd`** -> **Run as administrator**. It copies the folder into
-`C:\Program Files\Common Files\VST3` (the VST3 folder every Windows DAW scans) and renames an old
-`Slimehedron.clap` from milestone 1b to `Slimehedron.clap.old`, so only the VST3 shows up.
+Right-click **`install-vst3.cmd`** -> **Run as administrator**: it copies the folder into
+`C:\Program Files\Common Files\VST3` and moves an old milestone-1b `Slimehedron.clap` aside. In Studio One: an instrument
+track, **Slimehedron** (FlahMusic, VST3 instruments), press play. Rescan plugins if it is not listed.
 
-Then in Studio One: put an instrument track down, find **Slimehedron** (vendor FlahMusic, under VST3 instruments),
-play notes. If it doesn't show up, rescan plugins in Studio One's options.
+The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its files live in
+`%LOCALAPPDATA%\Slimehedron\WebView2`.
+
+## What it does
+
+- **On your DAW's clock**: tempo, play/stop, the song position, the time signature (4/4 with the full band; 3/4, 6/8,
+  5/4, 7/8, 9/8 with the site's odd-meter skeletons). Stop and the notes ring out; play from bar 1 and the same song
+  plays the same way again (the random seed resets).
+- **The tank**: walls that are notes, balls that bounce in time (beat lock, the quantize grid), the auto-notes melody,
+  the goo that fills it, walls that open every 8 bars and heal every 24, a burst when it brims (or every 128 bars with the
+  slime on) and a new shape after. Tap the tank in the window to drop a note.
+- **The band** (the site's, note for note: `band_golden.txt`): 11 rhythms with fills, ghost notes and the human feel,
+  the seven feels (human, straight, swing, shuffle, backbeat, late, early), the performance pad (simple..busy,
+  soft..loud), a bass player and a keyboard player, auto chords, the 24 chord charts, the key journey (about every
+  90 s with the slime on; a key picked by hand stays), your own one-bar drum pattern.
+- **The sound**: the site's synth voice (wave, sub, ADSR, filter, envelope), its drums piece by piece, the bass, the
+  plucks; the mix the site measured (the kick ducks the band, the drum glue, the presence dip, per-kit trims), the
+  ping-pong echo, the room, the tape warmth, the slime's compressor, the limiter and the 0.891 ceiling.
+- **The step sequencer**: two rows of 8, forward / reverse / bounce / random, 16ths / 8ths / quarters, notes or drums,
+  arpeggio, chance, humanize, wander, repeat.
+- **Parameters**: 66 controls the DAW can automate (ids fixed; see `slimehedron-plugin/src/params.rs`). The song is saved
+  in your project (`state`: text, every value range-checked).
+- **MIDI in**: your keys play the melody voice at once (never quantized) and your chords steer the band's chords.
+  **MIDI out**: every part on its own channel (1 melody, 2 drums, 3 bass, 4 chords) to record or re-voice.
+- **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
+  so the DAW lines the plugin up with the grid.
+
+Not yet (in the tracker): the solids and the orb, portal / curved / impossible spaces, the tank's hand gestures
+(flick to spin, strum, hold to loop), microtonal MIDI out (notes go out rounded).
 
 ## How it is put together
 
-- `slimehedron-core`: the engine (synth, tank, music). No dependencies.
-- `slimehedron-plugin`: the plugin, written to the CLAP interface in Rust. Built as a static library too.
-- `vst3/CMakeLists.txt`: clap-wrapper turns that into a VST3. It links the Rust library into `Slimehedron.vst3`, which
-  finds the plugin inside its own file. The CLAP is plumbing; no `.clap` is shipped.
-
-## What it does right now
-
-- Takes notes (VST3 note events; MIDI CC arrives too, nothing listens to it yet).
-- Plays each one on the same voice the web app uses (triangle + sub, filter sweep, the 40ms
-  pitch settle, the per-note detune).
-- Up to 16 notes at once.
-- A held key does NOT sustain yet. Each note plays its own short envelope, like a ball hitting a
-  wall. Note-off comes with the tank work.
+- `slimehedron-core`: the engine, no dependencies. `web/` is WebAudio as arithmetic (AudioParam automation, the spec's
+  biquads, band-limited oscillators, Chromium's compressor, an oversampled shaper, an FFT convolver); `band/` is the
+  band (a port of `fm1/core/band.c`, checked line for line against the C); `studio/` is the engine (the conductor, the
+  instruments, the mix); `tank/` the tank.
+- `slimehedron-plugin`: the plugin (CLAP inside, made a VST3 by clap-wrapper), its parameters, state, MIDI, and the
+  window (`gui.rs` + `ui/index.html`, WebView2 through wry; the site's art served from the repo's own files).
+- `vst3/`: the VST3 build (CMake) and its test host.
 
 ## Tests
 
-    cargo test
+    cargo test --release
 
-The Rust tests load the plugin through the same entry point a host uses, send a note, and check that the sound starts
-on the right sample and that its strongest frequency is the note that was played.
+The core's tests render audio and measure it (pitches, timing, the band against the C, every drum piece, the mix
+staying under the ceiling, stop, the same song twice, the burst). The plugin's tests drive it through the entry point a
+host uses. `build-vst3.cmd` runs the VST3 test host. Steinberg's validator (537 / 0 on 2026-12-09):
 
-`build-vst3.cmd` also runs `target\vst3\Release\slimehedron-vst3-test.exe` (`vst3/test-host.cpp`): a tiny host on
-Steinberg's own hosting code that loads the built `.vst3` like a DAW and checks it is self-contained, is an instrument
-called Slimehedron, is silent with no notes, starts a note on its exact sample, plays the pitch of the key (A4, C3),
-and has no NaN or clip. Sabotaged four ways (wrong pitch, event time ignored, one channel silent, plugin not inside
-the file): each goes red.
-
-Steinberg's validator (built from the SDK, `vst3sdk-tools` below) passed 537 / 0 on 2026-12-09:
-
-    git clone --depth 1 --branch v3.8.0_build_66 https://github.com/steinbergmedia/vst3sdk.git target\vst3sdk-full
-    cd target\vst3sdk-full && git submodule update --init --depth 1 cmake base pluginterfaces public.sdk && cd ..\..
-    cmake -S target\vst3sdk-full -B target\vst3sdk-tools -A x64 -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF
-    cmake --build target\vst3sdk-tools --config Release --target validator
     target\vst3sdk-tools\bin\Release\validator.exe -e target\vst3\Release\Slimehedron.vst3
+
+(build it once: see the git history of this file, 98a0c87, for the four commands). Benchmarks:
+`cargo run --release -p slimehedron-core --example studio_bench` (about 20 % of one core). To look at the window without
+a DAW: `cargo run --release -p slimehedron-plugin --example gui_host -- out.bmp 8`.

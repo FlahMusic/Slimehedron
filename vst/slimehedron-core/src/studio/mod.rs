@@ -117,6 +117,8 @@ pub struct Settings {
     pub seq: Seq,
     /// MODS: settings a hand has moved this slime session (the slime leaves them alone)
     pub touched: u32,
+    /// a solid instead of the flat shape (0 none, else tank::SOLIDS[i - 1])
+    pub solid: u8,
     /// the drums' feel (band::GROOVE_NAMES) and the performance pad
     pub groove: u8,
     pub pad_x: f64,
@@ -163,6 +165,7 @@ impl Default for Settings {
             pat: [0; band::PLANES],
             seq: Seq::default(),
             touched: 0,
+            solid: 0,
             groove: 0,
             pad_x: 0.5,
             pad_y: 0.5,
@@ -216,6 +219,10 @@ pub const CH_CHORD: u8 = 4;
 #[derive(Debug, Clone, Default)]
 pub struct View {
     pub walls: Vec<[f32; 6]>, // ax ay bx by flash broken(0/1)
+    /// a solid's faces turned by rot: each face's corners (x, y relative to the middle, z in px), degree and flash
+    pub faces: Vec<(Vec<[f32; 3]>, i32, f32)>,
+    /// total degrees (for a face's colour)
+    pub td: i32,
     pub balls: Vec<[f32; 3]>, // x y z
     pub drops: Vec<[f32; 3]>,
     pub fill: f32,
@@ -428,6 +435,7 @@ pub struct Studio {
     seq_lit: i32,
     /// the shape the tank has now (a burst reforms it into a new one; a shape picked by hand stays)
     cur_walls: usize,
+    cur_solid: u8,
     shape_pinned: bool,
     prev_walls: usize,
     /// the burst: when it happened (the wreckage stays BURST_S, then the next shape forms)
@@ -443,7 +451,7 @@ impl Studio {
     pub fn new(sr: f64, seed: u64) -> Studio {
         let s = Settings::default();
         let ir = room_ir(sr, seed ^ 0x2007);
-        let ts = Self::tank_settings(&s, s.walls, s.swing, s.chaos);
+        let ts = Self::tank_settings(&s, s.walls, s.solid, s.swing, s.chaos);
         let mut st = Studio {
             sr,
             dirty: false,
@@ -519,6 +527,7 @@ impl Studio {
             level: [0.0; 4],
             seq_lit: -1,
             cur_walls: s.walls,
+            cur_solid: s.solid,
             shape_pinned: false,
             prev_walls: s.walls,
             burst_at: None,
@@ -562,8 +571,9 @@ impl Studio {
         self.key_pinned = true;
     }
 
-    fn tank_settings(s: &Settings, walls: usize, swing: f64, chaos: f64) -> TankSettings {
+    fn tank_settings(s: &Settings, walls: usize, solid: u8, swing: f64, chaos: f64) -> TankSettings {
         TankSettings {
+            solid,
             walls,
             scale: &SCALES[s.scale.min(SCALES.len() - 1)],
             octs: s.octs.clamp(1, 4),
@@ -595,16 +605,18 @@ impl Studio {
             self.shape_pinned = false;
         }
         self.slime_was = s.slime;
-        if !force && s.walls != a.walls {
+        if !force && (s.walls != a.walls || s.solid != a.solid) {
             // a shape picked by hand stays through every burst, until the slime is switched on again
             self.shape_pinned = true;
             self.cur_walls = s.walls;
+            self.cur_solid = s.solid;
             self.burst_at = None;
         }
         if force {
             self.cur_walls = s.walls;
+            self.cur_solid = s.solid;
         }
-        let ts = Self::tank_settings(&s, self.cur_walls, self.swing_eff, self.chaos_eff);
+        let ts = Self::tank_settings(&s, self.cur_walls, self.cur_solid, self.swing_eff, self.chaos_eff);
         self.tank.set_settings(ts);
         if force || s.kit != a.kit {
             self.band.set_kit(s.kit % NKITS);
@@ -901,16 +913,26 @@ impl Studio {
     fn reform(&mut self) {
         // the next shape: a new one from the pool (never the same twice running), or the one picked by hand
         if self.s.slime && !self.shape_pinned {
-            let (cur, prev) = (self.cur_walls, self.prev_walls);
+            // shapes as codes: 3..12 a flat shape, 100 + i a solid (the site's pool in 3D: polygons and the five seeds)
+            let code = |w: usize, so: u8| if so > 0 { 100 + so as usize } else { w };
+            let (cur, prev) = (code(self.cur_walls, self.cur_solid), self.prev_walls);
             let mut pick;
             loop {
-                pick = 3 + (self.rng.next_f32() * 10.0) as usize;
+                let r = (self.rng.next_f32() * 15.0) as usize;
+                pick = if r < 10 { 3 + r } else { 100 + (r - 9) };
                 if pick != cur && pick != prev {
                     break;
                 }
             }
             self.prev_walls = cur;
-            self.cur_walls = pick.min(12);
+            if pick >= 100 {
+                self.cur_solid = (pick - 100) as u8;
+            } else {
+                self.cur_solid = 0;
+                self.cur_walls = pick;
+            }
+            let ts = Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.swing_eff, self.chaos_eff);
+            self.tank.set_settings(ts);
         }
         self.tank.reform(self.cur_walls);
         self.burst_at = None;
@@ -918,6 +940,10 @@ impl Studio {
     /// the shape the tank has now (its number of walls)
     pub fn walls_now(&self) -> usize {
         self.cur_walls
+    }
+    /// the solid the tank has now (0: a flat shape)
+    pub fn solid_now(&self) -> u8 {
+        self.cur_solid
     }
     /// The DAW jumped, stopped or started: forget what was scheduled ahead, restart the grid here.
     fn relocate(&mut self, beat: f64) {
@@ -954,7 +980,8 @@ impl Studio {
             self.burst_at = None;
             self.pressure = 0;
             self.slime_bars = 0;
-            self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.s.swing, self.s.chaos), seed);
+            self.cur_solid = self.s.solid;
+            self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.s.swing, self.s.chaos), seed);
             self.lead_eff = self.s.lead;
             self.chaos_eff = self.s.chaos;
             self.swing_eff = self.s.swing;
@@ -1248,6 +1275,22 @@ impl Studio {
         for e in self.tank.walls() {
             v.walls.push([e.ax as f32, e.ay as f32, e.bx as f32, e.by as f32, e.flash as f32, if e.broken { 1.0 - e.reform as f32 } else { 0.0 }]);
         }
+        let (fs, fd, ff) = self.tank.solid_faces();
+        let (c, s) = (self.tank.rot().cos(), self.tank.rot().sin());
+        v.faces.truncate(fs.len());
+        while v.faces.len() < fs.len() {
+            v.faces.push((Vec::new(), 0, 0.0));
+        }
+        for (k, f) in fs.iter().enumerate() {
+            let e = &mut v.faces[k];
+            e.0.clear();
+            for p in f {
+                e.0.push([(p[0] * c - p[1] * s) as f32, (p[0] * s + p[1] * c) as f32, p[2] as f32]);
+            }
+            e.1 = fd.get(k).copied().unwrap_or(0);
+            e.2 = ff.get(k).copied().unwrap_or(0.0) as f32;
+        }
+        v.td = (self.scale().cents.len() as i32 * self.s.octs).max(1);
         v.balls.clear();
         for b in self.tank.balls() {
             v.balls.push([b.x as f32, b.y as f32, b.z as f32]);

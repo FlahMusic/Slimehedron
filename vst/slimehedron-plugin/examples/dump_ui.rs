@@ -7,6 +7,10 @@ fn main() {
     let dir = std::env::args().nth(1).unwrap_or_else(|| ".".into());
     let sh = Shared::new();
     let mut st = Studio::new(48000.0, 3);
+    if let Some(k) = std::env::args().nth(2).and_then(|v| v.parse::<u8>().ok()) {
+        st.s.solid = k;
+        st.changed();
+    }
     let (mut l, mut r) = (vec![0f32; 512], vec![0f32; 512]);
     let mut out = vec![];
     let mut beat = 0.0;
