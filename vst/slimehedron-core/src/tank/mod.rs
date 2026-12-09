@@ -69,7 +69,34 @@ pub struct TankSettings {
     pub solid: u8,
     /// PORTAL SPACE: two wormholes glide round the walls (a flat shape only)
     pub portal: bool,
+    /// CURVED SPACE: the hyperbolic plane in the Poincare disk; the walls are its straight lines (a flat shape only)
+    pub curved: bool,
 }
+
+/// The curved space's disk on screen (the web's HYP): its radius, and how far out the corners sit in it
+pub const HYP_RD: f64 = R * 1.18;
+const HYP_UV: f64 = 0.74;
+/// A regular shape sized so its copies tile the curved plane (k of them meet at a corner): the corner's place 0..1
+/// in the disk (the web's hypCorner)
+fn hyp_corner(n: usize) -> f64 {
+    let (mut best, mut bd) = (HYP_UV, 9.0);
+    for k in 3..=24 {
+        let c = 1.0 / (std::f64::consts::PI / n as f64).tan() / (std::f64::consts::PI / k as f64).tan();
+        if c <= 1.0001 { continue; }
+        let u = (c.acosh() / 2.0).tanh();
+        let d = (u - HYP_UV).abs();
+        if d < bd { bd = d; best = u; }
+    }
+    best
+}
+/// a screen point -> its point on the hyperboloid; the Minkowski product
+fn hyp_p(x: f64, y: f64) -> [f64; 3] {
+    let (ux, uy) = ((x - CX) / HYP_RD, (y - CY) / HYP_RD);
+    let r2 = ux * ux + uy * uy;
+    let d = 1.0 - r2;
+    [(1.0 + r2) / d, 2.0 * ux / d, 2.0 * uy / d]
+}
+fn mdot(a: [f64; 3], b: [f64; 3]) -> f64 { -a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
 
 /// A wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every beat (the web's WORM.P).
 #[derive(Debug, Clone, Copy, Default)]
@@ -98,7 +125,7 @@ impl Default for TankSettings {
     /// Studio with the slime on, at the spec's start state.
     fn default() -> Self {
         TankSettings { walls: 6, scale: by_id("major").unwrap(), octs: 2, div: 0.0625, swing: 0.15, quantize: true,
-            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0, portal: false }
+            spin: 0.0, chaos: 0.12, vel_rand: true, vel_fix: 100, vel_min: 12, vel_max: 94, auto_notes: true, solid: 0, portal: false, curved: false }
     }
 }
 
@@ -148,6 +175,11 @@ pub struct Wall {
     pub broken: bool,
     /// A gap healing back, 0..1. Above 0.55 it catches balls again.
     pub reform: f64,
+    /// CURVED SPACE: the wall as a hyperbolic line (its Minkowski normal on the hyperboloid, pointing in) and the middle
+    /// of its arc on screen (for drawing; a straight wall's own middle)
+    pub hn: [f64; 3],
+    pub mx: f64,
+    pub my: f64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -263,7 +295,7 @@ impl Tank {
     /// New settings, live (studio's controls). A new shape, scale or range rebuilds the walls (the web's `rebuild()`);
     /// the balls keep flying.
     pub fn set_settings(&mut self, s: TankSettings) {
-        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid;
+        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid || s.curved != self.s.curved;
         let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid;
         self.s = s;
         self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
@@ -298,6 +330,88 @@ impl Tank {
         let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
         self.goo = Goo::new(area, room);
     }
+    /// ONE STEP ALONG A STRAIGHT LINE OF THE CURVED SPACE (the web's hypSub). The ball's heading and its speed as it
+    /// would be at the centre; it covers 2|v|/RD of hyperbolic distance a tick, exactly, on the hyperboloid (a straight
+    /// line is P cosh s + V sinh s). A wall is a plane through the origin with a spacelike normal N; sinh(distance) =
+    /// P.N, and the bounce is the Lorentz mirror V - 2(V.N)N. True: it has gone (out through a gap to the rim).
+    fn hyp_sub(&mut self, b: &mut Ball, isub: f64, ts: f64, now: f64) -> bool {
+        let rd = HYP_RD;
+        let sp = b.vx.hypot(b.vy);
+        let (ux, uy) = ((b.x - CX) / rd, (b.y - CY) / rd);
+        let r2 = ux * ux + uy * uy;
+        if !(r2 < 0.995) { return true; }
+        let d = 1.0 - r2;
+        let mut p = [(1.0 + r2) / d, 2.0 * ux / d, 2.0 * uy / d];
+        let mut v;
+        if sp > 1e-9 {
+            let (wx, wy) = (b.vx / sp, b.vy / sp);
+            let uw = ux * wx + uy * wy;
+            v = [2.0 * uw / d, wx + 2.0 * ux * uw / d, wy + 2.0 * uy * uw / d];
+            let ds = 2.0 * sp * isub / rd;
+            let (ch, sh) = (ds.cosh(), ds.sinh());
+            let p2 = [ch * p[0] + sh * v[0], ch * p[1] + sh * v[1], ch * p[2] + sh * v[2]];
+            v = [sh * p[0] + ch * v[0], sh * p[1] + ch * v[1], sh * p[2] + ch * v[2]];
+            p = p2;
+        } else {
+            v = [0.0, 1.0, 0.0];
+        }
+        let sr = (2.0 * BR / rd).sinh();
+        let mut hit: Option<usize> = None;
+        let mut hvn = 0.0;
+        let mut outside = false;
+        for i in 0..self.n {
+            let e = self.walls[i];
+            let open = e.broken && e.reform < 0.55;
+            let dd = mdot(p, e.hn);
+            if open { if dd < -sr { outside = true; } continue; }
+            if dd < -sr { outside = true; }
+            if dd >= sr || dd < -3.0 * sr { continue; }
+            let mut in_span = true;
+            for j in 0..self.n {
+                let f = self.walls[j];
+                if j == i || (f.broken && f.reform < 0.55) { continue; }
+                if mdot(p, f.hn) < -sr { in_span = false; break; }
+            }
+            if !in_span { continue; }
+            let vn = mdot(v, e.hn);
+            if vn >= 0.0 { continue; }
+            v = [v[0] - 2.0 * vn * e.hn[0], v[1] - 2.0 * vn * e.hn[1], v[2] - 2.0 * vn * e.hn[2]];
+            if dd < 0.0 { p = [p[0] - 2.0 * dd * e.hn[0], p[1] - 2.0 * dd * e.hn[1], p[2] - 2.0 * dd * e.hn[2]]; }
+            hit = Some(i);
+            hvn = vn;
+            outside = false;
+        }
+        p[0] = (1.0 + p[1] * p[1] + p[2] * p[2]).sqrt();
+        let pv = mdot(p, v);
+        v = [v[0] + pv * p[0], v[1] + pv * p[1], v[2] + pv * p[2]];
+        let q = 1.0 + p[0];
+        let (nx, ny) = (p[1] / q, p[2] / q);
+        if outside && nx * nx + ny * ny > 0.9 { return true; }
+        let dx = v[1] / q - p[1] * v[0] / (q * q);
+        let dy = v[2] / q - p[2] * v[0] / (q * q);
+        let dl = { let l = dx.hypot(dy); if l == 0.0 { 1.0 } else { l } };
+        b.x = CX + nx * rd;
+        b.y = CY + ny * rd;
+        if sp > 1e-9 { b.vx = sp * dx / dl; b.vy = sp * dy / dl; }
+        if let Some(i) = hit {
+            self.walls[i].flash = 1.0;
+            self.jitter(b);
+            if now - b.last_hit > 60.0 {
+                b.last_hit = now;
+                let gd = self.goo.density(b.x, b.y, b.z);
+                let under = gd > 0.3;
+                let depth = if under { ((gd - 0.3) / 0.6).min(1.0) } else { 0.0 };
+                if under && b.visc == 0.0 { b.visc = 0.80 + self.rand() * 0.12; }
+                let goo = if under { ((0.35 + 0.65 * depth) * ((1.0 - b.visc) / 0.2)).min(1.0) } else { 0.0 };
+                let imp = (hvn.abs() * sp / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
+                let e = self.walls[i];
+                self.trigger(e.cents, imp, goo, false, Some(i), now);
+                self.goo.splash(b.x, b.y, b.z, e.nx, e.ny, &mut self.rng);
+            }
+        }
+        false
+    }
+
     /// The wormholes now, when portal space is on (for drawing): position, radius, wall normal.
     pub fn worms(&self) -> Option<&[Worm; 2]> {
         if self.worm_on || self.worm_open > 0.0 { Some(&self.worm) } else { None }
@@ -553,9 +667,10 @@ impl Tank {
         }
         let n = self.s.walls;
         let (c, s) = (self.rot.cos(), self.rot.sin());
+        let rr = if self.s.curved { hyp_corner(n) * HYP_RD } else { R };
         for i in 0..n {
             let a = -std::f64::consts::FRAC_PI_2 + i as f64 * 2.0 * std::f64::consts::PI / n as f64;
-            let (px, py) = (R * a.cos(), R * a.sin());
+            let (px, py) = (rr * a.cos(), rr * a.sin());
             self.verts[i] = (CX + (px * c - py * s), CY + (px * s + py * c));
         }
         let td = self.total_degrees();
@@ -572,7 +687,32 @@ impl Tank {
             nx /= len; ny /= len;
             if nx * (cx - ax) + ny * (cy - ay) < 0.0 { nx = -nx; ny = -ny; }
             let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
-            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg: degs[i], cents: self.cents_for_degree(degs[i]), flash, broken: false, reform: 0.0 };
+            let (mut hn, mut mx, mut my) = ([0.0; 3], (ax + bx) / 2.0, (ay + by) / 2.0);
+            if self.s.curved {
+                // the wall's plane through the origin of the hyperboloid (the web's curveEdges): its normal points in
+                let (pa, pb, pc) = (hyp_p(ax, ay), hyp_p(bx, by), hyp_p(cx, cy));
+                let c0 = pa[1] * pb[2] - pa[2] * pb[1];
+                let c1 = pa[2] * pb[0] - pa[0] * pb[2];
+                let c2 = pa[0] * pb[1] - pa[1] * pb[0];
+                let mut nv = [-c0, c1, c2];
+                let l = mdot(nv, nv).max(1e-12).sqrt();
+                nv = [nv[0] / l, nv[1] / l, nv[2] / l];
+                if mdot(pc, nv) < 0.0 { nv = [-nv[0], -nv[1], -nv[2]]; }
+                hn = nv;
+                // its circle in the disk: centre (N1, N2) / N0; the arc's middle, on the shorter way round
+                if nv[0].abs() > 1e-6 {
+                    let (ccx, ccy) = (CX + nv[1] / nv[0] * HYP_RD, CY + nv[2] / nv[0] * HYP_RD);
+                    let cr = ((nv[1] / nv[0]).powi(2) + (nv[2] / nv[0]).powi(2) - 1.0).max(0.0).sqrt() * HYP_RD;
+                    let a0 = (ay - ccy).atan2(ax - ccx);
+                    let mut d = (by - ccy).atan2(bx - ccx) - a0;
+                    while d > std::f64::consts::PI { d -= std::f64::consts::TAU; }
+                    while d < -std::f64::consts::PI { d += std::f64::consts::TAU; }
+                    let am = a0 + d / 2.0;
+                    mx = ccx + am.cos() * cr;
+                    my = ccy + am.sin() * cr;
+                }
+            }
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg: degs[i], cents: self.cents_for_degree(degs[i]), flash, broken: false, reform: 0.0, hn, mx, my };
         }
         self.n = n;
         self.broken_n = 0;
@@ -697,7 +837,7 @@ impl Tank {
             let deg = if face >= 0 { self.face_deg.get(face as usize).copied().unwrap_or(0) } else { 0 };
             let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
             let (broken, reform) = if keep_flash { (self.walls[i].broken, self.walls[i].reform) } else { (false, 0.0) };
-            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform };
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform, hn: [0.0; 3], mx: (ax + bx) / 2.0, my: (ay + by) / 2.0 };
             self.wall_face[i] = face;
         }
         self.n = n;
@@ -1027,6 +1167,11 @@ impl Tank {
                 self.balls[bi] = b;
                 continue;
             }
+            if self.s.curved && self.planes.is_empty() {
+                for _ in 0..sub {
+                    if self.hyp_sub(&mut b, isub, ts, now) { killed = true; break; }
+                }
+            } else {
             for _ in 0..sub {
                 b.x += b.vx * isub;
                 b.y += b.vy * isub;
@@ -1077,6 +1222,7 @@ impl Tank {
                     killed = true;
                     break;
                 }
+            }
             }
             if killed { self.balls.remove(bi); continue; }
             if b.warp { self.balls[bi] = b; continue; }
@@ -1174,6 +1320,9 @@ impl Tank {
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
     fn hit_ticks(&self, b: &Ball) -> f64 {
         let mut best = f64::INFINITY;
+        if self.s.curved && self.planes.is_empty() {
+            return best; // a curved path: not steered (the note still waits at most QWAIT for the grid)
+        }
         if !self.planes.is_empty() {
             // straight flight to the first face (the web's hitTicks for a solid, the shape still)
             let (c, s) = (self.rot.cos(), self.rot.sin());

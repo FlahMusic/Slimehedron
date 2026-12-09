@@ -28,8 +28,9 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
 - **The tank**: walls that are notes, balls that bounce in time (beat lock, the quantize grid), the auto-notes melody,
   the goo that fills it, walls that open every 8 bars and heal every 24, a burst when it brims (or every 128 bars with the
   slime on) and a new shape after; flat shapes of 3 to 12 walls or a solid (tetrahedron, cube, octahedron, dodecahedron,
-  icosahedron, the orb with a face for every note); normal or portal space (two wormholes glide round the walls and
-  carry balls through; on auto the slime brings portal in on about one new shape in three). In the window: tap to drop a note, drag from the edge to strum the
+  icosahedron, the orb with a face for every note); normal, portal (two wormholes glide round the walls and carry balls
+  through) or curved space (the hyperbolic plane: the walls are its straight lines, the balls shrink toward the rim); on
+  auto the slime brings portal or curved in on about one new shape in three. In the window: tap to drop a note, drag from the edge to strum the
   walls, flick inside to spin the shape, hold a spot to plant a seed that rings it once a bar (up to 6; tap it to remove).
 - **The band** (the site's, note for note: `band_golden.txt`): 11 rhythms with fills, ghost notes and the human feel,
   the seven feels (human, straight, swing, shuffle, backbeat, late, early), triplets (the 12/8 shuffle), double or half
@@ -49,7 +50,8 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
 - **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
   so the DAW lines the plugin up with the grid.
 
-Not yet (in the tracker): curved space and the impossible shapes, microtonal MIDI out (notes go out rounded).
+Not yet (in the tracker): the impossible shapes (Mobius, Klein, torus, Penrose stairs), curved solids. MIDI out rounds
+microtonal notes, as the site does by default (its MPE option is not ported).
 
 ## How it is put together
 

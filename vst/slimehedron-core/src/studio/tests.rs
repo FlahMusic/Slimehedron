@@ -375,3 +375,32 @@ fn triplets_and_the_drums_speed() {
     assert!(half.len() * 2 <= normal.len() + 2, "half {} normal {}", half.len(), normal.len());
     assert!(double.len() >= normal.len() * 2 - 2, "double {} normal {}", double.len(), normal.len());
 }
+
+#[test]
+fn curved_space_bends_the_walls_and_keeps_the_balls_in_the_disk() {
+    use crate::tank::{HYP_RD, CX, CY};
+    let mut st = Studio::new(SR, 71);
+    st.s.space = 3;
+    st.changed();
+    let mut beat = 0.0;
+    let mut notes = 0;
+    let mut worst: f64 = 0.0;
+    for _ in 0..10 {
+        let (_, _, m) = render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+        notes += m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).count();
+        for b in st.tank.balls() {
+            worst = worst.max((b.x - CX).hypot(b.y - CY));
+        }
+    }
+    let mut v = View::default();
+    st.view(&mut v);
+    assert!(v.disk > 0.0);
+    // the walls bow in: each arc's middle is nearer the centre than its chord's middle
+    for (w, m) in v.walls.iter().zip(&v.mids) {
+        let chord = (((w[0] + w[2]) / 2.0 - CX as f32).hypot((w[1] + w[3]) / 2.0 - CY as f32)) as f64;
+        let arc = ((m[0] - CX as f32).hypot(m[1] - CY as f32)) as f64;
+        assert!(arc < chord - 5.0, "a wall that does not bow: chord {} arc {}", chord, arc);
+    }
+    assert!(notes >= 8, "{} notes in 10 s", notes);
+    assert!(worst < HYP_RD, "a ball outside the disk: {}", worst);
+}

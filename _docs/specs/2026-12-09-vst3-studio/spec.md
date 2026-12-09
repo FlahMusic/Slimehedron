@@ -42,12 +42,12 @@ Three ways to put an existing web audio app in a DAW:
 - [x] 05 harmony: auto chords, the 24 charts, the hand's chord from MIDI in, the key journey (+-7 in 52..64) and pinning.
 - [~] 06 tank: on the clock, auto-notes on the band's chord, walls open/heal, MODS, the burst and the reform into a new
   shape, the solids and the orb (solidSub, the middle slice), the hands (strum, flick, tap, hold to loop), portal space (the
-  site's two gliding wormholes, ported from fm1/core/tank.c; auto mixes it in with the slime). Left: curved space, the
-  impossible shapes; the goo spread over blocks is not needed (the tank is ~0.1 ms a tick).
+  site's two gliding wormholes, ported from fm1/core/tank.c; auto mixes it in with the slime), curved space (hypSub on the
+  hyperboloid, hypCorner's tiling corners). Left: the impossible shapes, curved solids; the goo spread over blocks is not needed (the tank is ~0.1 ms a tick).
 - [x] 07 sequencer: SEQ (rows, direction, rate, notes/drums, arp, the four macros) on the conductor.
 - [x] 08 plugin: transport, 70 params (ids fixed), state (text, bounded, garbage refused), MIDI in and out per part,
   latency, tail. 7 host-API tests.
 - [x] 09 window: WebView2 (wry) child of the host's window; the tank live, every control, kit pictures, the triangle,
   the mixer slimes, the sequencer knobs, the drum grid, a keyboard; checked at 860/1180/1600 (nothing cut), opened in a
   real Win32 window (examples/gui_host) and through VST3's IPlugView (the test host).
-- [x] 10 tests (core 109, plugin 7, VST3 host 26), Steinberg validator 537/0, README.
+- [x] 10 tests (core 110, plugin 7, VST3 host 26), Steinberg validator 537/0, README.

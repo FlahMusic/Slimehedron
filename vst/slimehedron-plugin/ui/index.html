@@ -193,14 +193,18 @@ function draw(){
   for(const w of walls){const a=P(w[0],w[1],0),b=P(w[0],w[1],1);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.strokeStyle='rgba(120,100,180,.22)';cx.stroke();}}
   // the balls, far ones first
   const balls=lerpBalls().slice().sort((a,b)=>b[2]-a[2]);
-  for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),r=11*s*(1-0.26*b[2]);
+  const disk=ST.disk||0;
+  if(disk){const [dx,dy]=P(360,360,0);cx.beginPath();cx.arc(dx,dy,disk*s,0,7);cx.strokeStyle='rgba(120,100,180,.25)';cx.setLineDash([4*s,8*s]);cx.lineWidth=1.5*s;cx.stroke();cx.setLineDash([]);}
+  for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),ks=disk?Math.max(0.08,1-((b[0]-360)**2+(b[1]-360)**2)/(disk*disk)):1,r=11*s*(1-0.26*b[2])*ks;
     const g=cx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(0.55,`hsl(${hue},70%,84%)`);g.addColorStop(1,`hsl(${hue},55%,62%)`);
     cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();}
   drawSeeds();drawWorms();
   if(faces.length){for(const f of faces)if(f.z<=0.5)face(f,true);return;}
   // the front pane: every wall its note's colour, bright while it rings, faded while it is open
   walls.forEach((w,i)=>{const a=P(w[0],w[1],0),b=P(w[2],w[3],0),h=aur(i/n),lit=Math.min(1,w[4]*1.6),open=w[5];
-    cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);
+    cx.beginPath();cx.moveTo(a[0],a[1]);
+    const m=disk&&ST.mids&&ST.mids[i];
+    if(m){const q=P(m[0],m[1],0),c=[2*q[0]-(a[0]+b[0])/2,2*q[1]-(a[1]+b[1])/2];cx.quadraticCurveTo(c[0],c[1],b[0],b[1]);}else cx.lineTo(b[0],b[1]);
     cx.lineWidth=(7+lit*5)*s;cx.lineCap='round';
     cx.strokeStyle=`hsla(${h},${70+20*lit}%,${70-8*lit}%,${(1-open*0.8)*(0.85+0.15*lit)})`;
     if(open>0.05)cx.setLineDash([10*s,12*s]);else cx.setLineDash([]);

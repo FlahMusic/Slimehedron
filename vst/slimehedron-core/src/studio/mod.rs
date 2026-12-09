@@ -120,7 +120,7 @@ pub struct Settings {
     pub touched: u32,
     /// a solid instead of the flat shape (0 none, else tank::SOLIDS[i - 1])
     pub solid: u8,
-    /// the space: 0 auto (the slime mixes portal in on a new shape), 1 normal, 2 portal
+    /// the space: 0 auto (the slime mixes portal or curved in on a new shape), 1 normal, 2 portal, 3 curved
     pub space: u8,
     /// studio's step grid (replaces the rhythm's pattern when on)
     pub grid: band::Grid,
@@ -232,6 +232,10 @@ pub const CH_CHORD: u8 = 4;
 #[derive(Debug, Clone, Default)]
 pub struct View {
     pub walls: Vec<[f32; 6]>, // ax ay bx by flash broken(0/1)
+    /// each wall's middle (a curved wall's arc bows through it)
+    pub mids: Vec<[f32; 2]>,
+    /// curved space: the disk's radius on screen (0 otherwise)
+    pub disk: f32,
     /// a solid's faces turned by rot: each face's corners (x, y relative to the middle, z in px), degree and flash
     pub faces: Vec<(Vec<[f32; 3]>, i32, f32)>,
     /// total degrees (for a face's colour)
@@ -456,7 +460,8 @@ pub struct Studio {
     seeds: Vec<(f64, f64, f64)>,
     cur_walls: usize,
     cur_solid: u8,
-    cur_portal: bool,
+    /// the space the tank has now: 1 normal, 2 portal, 3 curved
+    cur_space: u8,
     /// the meter's steps a bar (16 for 4/4) and the grid the conductor counts in (triplets, speed)
     meter_spb: i64,
     grid_key: (bool, u8),
@@ -475,7 +480,7 @@ impl Studio {
     pub fn new(sr: f64, seed: u64) -> Studio {
         let s = Settings::default();
         let ir = room_ir(sr, seed ^ 0x2007);
-        let ts = Self::tank_settings(&s, s.walls, s.solid, s.space == 2, s.swing, s.chaos);
+        let ts = Self::tank_settings(&s, s.walls, s.solid, Self::space_of(s.space), s.swing, s.chaos);
         let mut st = Studio {
             sr,
             dirty: false,
@@ -553,7 +558,7 @@ impl Studio {
             seeds: Vec::with_capacity(8),
             cur_walls: s.walls,
             cur_solid: s.solid,
-            cur_portal: s.space == 2,
+            cur_space: Self::space_of(s.space),
             meter_spb: 16,
             grid_key: (false, 0),
             shape_pinned: false,
@@ -573,6 +578,14 @@ impl Studio {
     /// limiter's look-ahead (as in the browser) and the tape and the ceiling's oversampling.
     pub fn latency(&self) -> usize {
         (self.slime_comp.latency() + self.lim.latency()) + (self.tape_sh[0].latency() + self.clip[0].latency()).round() as usize
+    }
+    /// the space a setting asks for now (auto starts normal; the slime rolls one at each new shape)
+    fn space_of(pick: u8) -> u8 {
+        match pick {
+            2 => 2,
+            3 => 3,
+            _ => 1,
+        }
     }
     /// grid steps a beat: 16ths (4), triplet 8ths (3), doubled or halved by the feel (4/4 only for the triplets)
     fn steps_per_beat(&self) -> f64 {
@@ -611,10 +624,12 @@ impl Studio {
         self.key_pinned = true;
     }
 
-    fn tank_settings(s: &Settings, walls: usize, solid: u8, portal: bool, swing: f64, chaos: f64) -> TankSettings {
+    /// `space`: 1 normal, 2 portal, 3 curved (a solid stays normal)
+    fn tank_settings(s: &Settings, walls: usize, solid: u8, space: u8, swing: f64, chaos: f64) -> TankSettings {
         TankSettings {
             solid,
-            portal,
+            portal: space == 2 && solid == 0,
+            curved: space == 3 && solid == 0,
             walls,
             scale: &SCALES[s.scale.min(SCALES.len() - 1)],
             octs: s.octs.clamp(1, 4),
@@ -658,9 +673,9 @@ impl Studio {
             self.cur_solid = s.solid;
         }
         if force || s.space != a.space {
-            self.cur_portal = s.space == 2;
+            self.cur_space = Self::space_of(s.space);
         }
-        let ts = Self::tank_settings(&s, self.cur_walls, self.cur_solid, self.cur_portal, self.swing_eff, self.chaos_eff);
+        let ts = Self::tank_settings(&s, self.cur_walls, self.cur_solid, self.cur_space, self.swing_eff, self.chaos_eff);
         self.tank.set_settings(ts);
         if force || s.kit != a.kit {
             self.band.set_kit(s.kit % NKITS);
@@ -1040,13 +1055,18 @@ impl Studio {
         }
         // the space the next shape lands in (the site's rollSpace): one picked by hand holds; on auto, studio mixes portal
         // in on about one new shape in three, and only while the slime is on (a solid stays normal here)
-        self.cur_portal = match self.s.space {
-            2 => true,
-            1 => false,
-            _ => self.s.slime && self.cur_solid == 0 && self.rng.next_f32() < 1.0 / 3.0,
+        self.cur_space = match self.s.space {
+            0 => {
+                if self.s.slime && self.cur_solid == 0 && self.rng.next_f32() < 1.0 / 3.0 {
+                    if self.rng.next_f32() < 0.5 { 2 } else { 3 }
+                } else {
+                    1
+                }
+            }
+            k => k.min(3),
         };
         {
-            let ts = Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_portal, self.swing_eff, self.chaos_eff);
+            let ts = Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_space, self.swing_eff, self.chaos_eff);
             self.tank.set_settings(ts);
         }
         self.tank.reform(self.cur_walls);
@@ -1098,8 +1118,8 @@ impl Studio {
             self.pressure = 0;
             self.slime_bars = 0;
             self.cur_solid = self.s.solid;
-            self.cur_portal = self.s.space == 2;
-            self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_portal, self.s.swing, self.s.chaos), seed);
+            self.cur_space = Self::space_of(self.s.space);
+            self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_space, self.s.swing, self.s.chaos), seed);
             self.lead_eff = self.s.lead;
             self.chaos_eff = self.s.chaos;
             self.swing_eff = self.s.swing;
@@ -1394,6 +1414,11 @@ impl Studio {
 
     /// The window's picture of the engine now.
     pub fn view(&self, v: &mut View) {
+        v.mids.clear();
+        for e in self.tank.walls() {
+            v.mids.push([e.mx as f32, e.my as f32]);
+        }
+        v.disk = if self.cur_space == 3 && self.cur_solid == 0 { crate::tank::HYP_RD as f32 } else { 0.0 };
         v.walls.clear();
         for e in self.tank.walls() {
             v.walls.push([e.ax as f32, e.ay as f32, e.bx as f32, e.by as f32, e.flash as f32, if e.broken { 1.0 - e.reform as f32 } else { 0.0 }]);
