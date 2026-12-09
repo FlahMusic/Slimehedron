@@ -179,6 +179,51 @@ pub struct Band {
     /// the performance pad (GarageBand Drummer's puck): x simple..complex, y soft..loud; 0.5, 0.5 plays the pattern as written
     pub pad_x: f64,
     pub pad_y: f64,
+    /// studio's step grid (the site's KIT_EDITS): when on, it replaces the rhythm's own pattern in the same drummer
+    pub grid: Grid,
+}
+
+/// The grid's drums, top to bottom (the site's GRID_VOICES, then the congas), as General MIDI notes
+pub const NGRID: usize = 12;
+pub const GRID_NOTE: [u8; NGRID] = [36, 38, 37, 42, 46, 51, 49, 50, 45, 75, 63, 62];
+pub const GRID_NAME: [&str; NGRID] = ["kick", "snare", "side stick", "closed hat", "open hat", "ride", "crash", "high tom", "low tom", "clave", "high conga", "low conga"];
+/// a grid row as the drummer's voice (DV_NOTE's index), for its accents and its feel; none: crash and the toms
+const GRID_DV: [i8; NGRID] = [0, 1, 4, 2, 3, 8, -1, -1, -1, 5, 7, 6];
+
+/// studio's step grid: 64 steps (4 bars) a drum, how many bars it loops (1, 2 or 4), each step's loudness and chance
+/// (percent, 100 = full, always)
+#[derive(Debug, Clone, PartialEq)]
+pub struct Grid {
+    pub on: bool,
+    pub bars: u8,
+    pub steps: [u64; NGRID],
+    pub vel: [[u8; 64]; NGRID],
+    pub prob: [[u8; 64]; NGRID],
+}
+impl Default for Grid {
+    fn default() -> Self {
+        Grid { on: false, bars: 1, steps: [0; NGRID], vel: [[100; 64]; NGRID], prob: [[100; 64]; NGRID] }
+    }
+}
+impl Grid {
+    /// the rhythm's own 4 bars, as a grid to start from (the site's editableKit), at the shortest length it repeats at
+    pub fn from_kit(kit: usize) -> Grid {
+        let mut g = Grid::default();
+        for (gi, &dv) in GRID_DV.iter().enumerate() {
+            if dv >= 0 {
+                g.steps[gi] = KIT_STEPS[kit % NKITS][dv as usize];
+            }
+        }
+        g.bars = 4;
+        for l in [1u8, 2] {
+            let p = 16 * l as u32;
+            if g.steps.iter().all(|&b| (0..64).all(|i| ((b >> i) & 1) == ((b >> ((i + p) % 64)) & 1))) {
+                g.bars = l;
+                break;
+            }
+        }
+        g
+    }
 }
 
 /// the site's GROOVES: per-16th timing (fractions of a step, + later) and velocity
@@ -702,6 +747,18 @@ impl Band {
             groove: 0,
             pad_x: 0.5,
             pad_y: 0.5,
+            grid: Grid::default(),
+        }
+    }
+    /// the drummer's pattern for voice v (DV index): the grid's when it is on, else the rhythm's
+    fn kit_steps(&self, v: usize) -> u64 {
+        if self.grid.on {
+            match GRID_DV.iter().position(|&d| d == v as i8) {
+                Some(gi) => self.grid.steps[gi],
+                None => 0,
+            }
+        } else {
+            KIT_STEPS[self.kit][v]
         }
     }
     /// the feel's velocity on this 16th (1 for the Human default)
@@ -1171,7 +1228,22 @@ impl Band {
         for s in 0..16i32 {
             let in_fill = o.fill && s >= from;
             for v in 0..NDV {
-                if (KIT_STEPS[k][v] >> (16 * pb + s)) & 1 == 0 {
+                if (self.kit_steps(v) >> (16 * pb + s)) & 1 == 0 {
+                    continue;
+                }
+                // the grid's own loudness and chance for this step (the site's stepVel / stepProb)
+                let (mut gvel, mut skip) = (1.0, false);
+                if self.grid.on {
+                    if let Some(gi) = GRID_DV.iter().position(|&d| d == v as i8) {
+                        let at = (16 * pb + s) as usize;
+                        gvel = self.grid.vel[gi][at] as f64 / 100.0;
+                        let pr = self.grid.prob[gi][at];
+                        if pr < 100 && self.hr_next() * 100.0 >= pr as f64 {
+                            skip = true;
+                        }
+                    }
+                }
+                if skip {
                     continue;
                 }
                 let anchor = v == lo && (s == 0 || s == 8);
@@ -1204,7 +1276,31 @@ impl Band {
                     a *= 0.8;
                 }
                 let (gv, pv) = (self.gv(s), self.pad_vel());
-                push_dk(o, s, DV_NOTE[v], a * gv * pv, 0, nudge);
+                push_dk(o, s, DV_NOTE[v], a * gv * pv * gvel, 0, nudge);
+            }
+            // the grid's drums the rhythms never play on their own: the crash and the toms
+            if self.grid.on && !in_fill {
+                for gi in 6..9 {
+                    let at = (16 * pb + s) as usize;
+                    if (self.grid.steps[gi] >> at) & 1 == 0 {
+                        continue;
+                    }
+                    let pr = self.grid.prob[gi][at];
+                    if pr < 100 && self.hr_next() * 100.0 >= pr as f64 {
+                        continue;
+                    }
+                    let hum = self.hum_next();
+                    let mut a = (if s == 0 { 1.25 } else { 1.0 }) * hum;
+                    let mut nudge = 0.0;
+                    if self.human {
+                        nudge = self.groove_off(s) + self.genre_shift(s);
+                        let mut hm = 0.0;
+                        a *= self.human_voice(if gi == 6 { 8 } else { 7 }, s, &mut hm);
+                        nudge += hm;
+                    }
+                    let (gv, pv) = (self.gv(s), self.pad_vel());
+                    push_dk(o, s, GRID_NOTE[gi], a * gv * pv * self.grid.vel[gi][at] as f64 / 100.0, 0, nudge);
+                }
             }
             if in_fill {
                 let mut r = Mb(self.salt ^ self.bar.wrapping_mul(97) ^ (s as u32).wrapping_mul(7919));
@@ -1254,7 +1350,7 @@ impl Band {
         }
         if self.pad_x > 0.72 && DV_NOTE[hi] == 42 {
             for s in (1..16).step_by(2) {
-                let hat_on = (KIT_STEPS[k][2] >> (16 * pb + s)) & 1 != 0;
+                let hat_on = (self.kit_steps(2) >> (16 * pb + s)) & 1 != 0;
                 if !hat_on && self.hr_next() < (self.pad_x - 0.72) * 2.6 {
                     let hum = self.hum_next();
                     let nn = self.groove_off(s) + self.genre_shift(s);
@@ -1274,7 +1370,7 @@ impl Band {
             let on_beat = s % 4 == 0;
             let back = s == 4 || s == 12;
             let where_ = if kf.ghost_and != 0 { s % 4 == 2 } else { true };
-            let mid_on = (KIT_STEPS[k][mid] >> (16 * pb + s)) & 1 != 0;
+            let mid_on = (self.kit_steps(mid) >> (16 * pb + s)) & 1 != 0;
             if s % 4 == 0 {
                 self.human_beat(s == 0);
             }
@@ -1288,7 +1384,7 @@ impl Band {
                 push_dk(o, s, DV_NOTE[mid], a, 1, nn);
                 self.last_ghost = s;
             }
-            let hat_on = (KIT_STEPS[k][2] >> (16 * pb + s)) & 1 != 0;
+            let hat_on = (self.kit_steps(2) >> (16 * pb + s)) & 1 != 0;
             if hi_is_hat && kf.ghost_hat != 0 && s % 2 == 1 && !in_fill && !hat_on
                 && self.hr_next() < kf.ghost * if simple { 0.4 } else { 0.63 }
             {

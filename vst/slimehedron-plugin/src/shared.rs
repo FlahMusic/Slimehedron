@@ -3,6 +3,7 @@
 //! pattern), the window's picture of the engine, and the window's taps. The audio thread only ever `try_lock`s.
 
 use crate::params::{table, P};
+use slimehedron_core::band::{Grid, NGRID};
 use slimehedron_core::studio::seq::Step;
 use slimehedron_core::studio::{Settings, View};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -14,15 +15,20 @@ pub struct Extra {
     pub a: [Step; 8],
     pub b: [Step; 8],
     pub pat: [u16; 8],
+    /// the step grid (its on/off is the "my drum grid" parameter)
+    pub grid: Grid,
 }
 impl Extra {
     pub fn from(s: &Settings) -> Extra {
-        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat }
+        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat, grid: s.grid.clone() }
     }
     pub fn apply_to(&self, s: &mut Settings) {
         s.seq.a = self.a;
         s.seq.b = self.b;
         s.pat = self.pat;
+        let on = s.grid.on;
+        s.grid = self.grid.clone();
+        s.grid.on = on;
     }
 }
 
@@ -100,6 +106,18 @@ impl Shared {
         for (l, bits) in e.pat.iter().enumerate() {
             o.push_str(&format!("pat {} {}\n", l, bits));
         }
+        o.push_str(&format!("gridbars {}\n", e.grid.bars));
+        for gi in 0..NGRID {
+            o.push_str(&format!("grid {} {}\n", gi, e.grid.steps[gi]));
+            for i in 0..64 {
+                if e.grid.vel[gi][i] != 100 {
+                    o.push_str(&format!("gridvel {} {} {}\n", gi, i, e.grid.vel[gi][i]));
+                }
+                if e.grid.prob[gi][i] != 100 {
+                    o.push_str(&format!("gridprob {} {} {}\n", gi, i, e.grid.prob[gi][i]));
+                }
+            }
+        }
         o
     }
     pub fn load(&self, text: &str) -> bool {
@@ -141,6 +159,10 @@ impl Shared {
                         }
                     }
                 }
+                [kind @ ("grid" | "gridvel" | "gridprob" | "gridbars"), rest @ ..] => {
+                    let line = format!("{} {}", kind, rest.join(" "));
+                    grid_line(&mut e.grid, &line);
+                }
                 _ => {}
             }
         }
@@ -151,6 +173,45 @@ impl Shared {
         self.gen.fetch_add(1, Ordering::Release);
         true
     }
+}
+
+/// one grid edit (the song file's lines and the window's commands share them): `grid <row> <64-bit steps>`,
+/// `gridvel <row> <step> <percent>`, `gridprob <row> <step> <percent>`, `gridbars <1|2|4>`. True if it was one.
+pub fn grid_line(g: &mut Grid, line: &str) -> bool {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    match w.as_slice() {
+        ["grid", r, bits] => {
+            if let (Ok(r), Ok(bits)) = (r.parse::<usize>(), bits.parse::<u64>()) {
+                if r < NGRID {
+                    g.steps[r] = bits;
+                    return true;
+                }
+            }
+        }
+        [k @ ("gridvel" | "gridprob"), r, i, v] => {
+            if let (Ok(r), Ok(i), Ok(v)) = (r.parse::<usize>(), i.parse::<usize>(), v.parse::<u8>()) {
+                if r < NGRID && i < 64 {
+                    let v = v.clamp(1, 100);
+                    if *k == "gridvel" {
+                        g.vel[r][i] = v;
+                    } else {
+                        g.prob[r][i] = v;
+                    }
+                    return true;
+                }
+            }
+        }
+        ["gridbars", l] => {
+            if let Ok(l) = l.parse::<u8>() {
+                if l == 1 || l == 2 || l == 4 {
+                    g.bars = l;
+                    return true;
+                }
+            }
+        }
+        _ => {}
+    }
+    false
 }
 
 impl Default for Shared {

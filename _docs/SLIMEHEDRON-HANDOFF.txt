@@ -1893,8 +1893,9 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       automation events piled up and stopped after 5 kicks (restart_at); the C band's velocity clip.
     NOT CHECKED BY A MACHINE: Studio One (scan, play, automation lanes, a saved song reopening, the window at its DPI);
     how it sounds next to the site (the voices are the site's graphs, not measured side by side yet). NOT DONE: portal /
-    curved / impossible spaces, hold to loop (seeds), microtonal MIDI out (rounded), the 4-bar 10-voice grid with step
-    loudness/chance (the plugin's pattern is one bar, 8 lanes), triplets and half/double feel.
+    curved space and the impossible shapes, microtonal MIDI out (rounded), triplets and half/double feel. DONE after the
+    first entry: hold to loop (seeds), portal space (the site's two gliding wormholes), the step grid (12 drums, 1/2/4 bars,
+    per-step loudness and chance, played by the rhythm's drummer).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

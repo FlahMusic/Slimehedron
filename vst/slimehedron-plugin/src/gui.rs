@@ -185,7 +185,28 @@ pub fn state_json(sh: &Shared) -> String {
         }
         o.push(']');
     }
-    o.push_str("],\"pat\":[");
+    let _ = write!(o, "],\"grid\":{{\"bars\":{},\"steps\":[", e.grid.bars);
+    for (i, b) in e.grid.steps.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        let _ = write!(o, "\"{}\"", b);
+    }
+    o.push_str("],\"vel\":[");
+    let mut first = true;
+    for r in 0..slimehedron_core::band::NGRID {
+        for i in 0..64 {
+            let (v, p) = (e.grid.vel[r][i], e.grid.prob[r][i]);
+            if v != 100 || p != 100 {
+                if !first {
+                    o.push(',');
+                }
+                first = false;
+                let _ = write!(o, "[{},{},{},{}]", r, i, v, p);
+            }
+        }
+    }
+    o.push_str("]},\"pat\":[");
     for (l, b) in e.pat.iter().enumerate() {
         if l > 0 {
             o.push(',');
@@ -277,6 +298,26 @@ pub fn command(sh: &Shared, line: &str) {
                     sh.extra_gen.fetch_add(1, Ordering::Release);
                     sh.gen.fetch_add(1, Ordering::Release);
                 }
+            }
+        }
+        [k @ ("grid" | "gridvel" | "gridprob" | "gridbars"), ..] => {
+            let _ = k;
+            let ok = match sh.extra.lock() {
+                Ok(mut e) => crate::shared::grid_line(&mut e.grid, line),
+                Err(_) => false,
+            };
+            if ok {
+                sh.extra_gen.fetch_add(1, Ordering::Release);
+                sh.gen.fetch_add(1, Ordering::Release);
+            }
+        }
+        ["gridfrom", kit] => {
+            if let Ok(k) = kit.parse::<usize>() {
+                if let Ok(mut e) = sh.extra.lock() {
+                    e.grid = slimehedron_core::band::Grid::from_kit(k);
+                }
+                sh.extra_gen.fetch_add(1, Ordering::Release);
+                sh.gen.fetch_add(1, Ordering::Release);
             }
         }
         ["pat", l, bits] => {
@@ -484,6 +525,16 @@ mod tests {
         assert_eq!(sh.extra.lock().unwrap().b[2].deg, 9);
         command(&sh, "pat 1 4369");
         assert_eq!(sh.extra.lock().unwrap().pat[1], 4369);
+        command(&sh, "grid 6 18446744073709551615");
+        command(&sh, "gridvel 6 3 50");
+        command(&sh, "gridbars 2");
+        {
+            let e = sh.extra.lock().unwrap();
+            assert_eq!((e.grid.steps[6], e.grid.vel[6][3], e.grid.bars), (u64::MAX, 50, 2));
+        }
+        command(&sh, "gridbars 3");
+        assert_eq!(sh.extra.lock().unwrap().grid.bars, 2, "3 bars is not a grid length");
+        assert!(state_json(&sh).contains("\"grid\":{\"bars\":2,\"steps\":[\"0\""));
         command(&sh, "tap 360 360");
         command(&sh, "note 300");
         command(&sh, "nonsense 1 2 3");

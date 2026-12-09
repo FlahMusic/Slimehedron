@@ -122,6 +122,8 @@ pub struct Settings {
     pub solid: u8,
     /// the space: 0 auto (the slime mixes portal in on a new shape), 1 normal, 2 portal
     pub space: u8,
+    /// studio's step grid (replaces the rhythm's pattern when on)
+    pub grid: band::Grid,
     /// the drums' feel (band::GROOVE_NAMES) and the performance pad
     pub groove: u8,
     pub pad_x: f64,
@@ -170,6 +172,7 @@ impl Default for Settings {
             touched: 0,
             solid: 0,
             space: 0,
+            grid: band::Grid::default(),
             groove: 0,
             pad_x: 0.5,
             pad_y: 0.5,
@@ -653,6 +656,7 @@ impl Studio {
         self.band.pat_on = s.pat_on;
         self.band.pat = s.pat;
         self.band.groove = s.groove.min(6);
+        self.band.grid = s.grid.clone();
         self.band.pad_x = s.pad_x.clamp(0.0, 1.0);
         self.band.pad_y = s.pad_y.clamp(0.0, 1.0);
         self.applied = s;

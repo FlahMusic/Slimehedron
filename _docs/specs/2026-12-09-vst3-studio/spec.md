@@ -36,8 +36,8 @@ Three ways to put an existing web audio app in a DAW:
 - [x] 02 fx: ping-pong echo, the room (makeRoomIR, convolved), tape (dry path aligned to the oversampling), slime
   comp/EQ, limiter, the 0.891 ceiling. Latency reported (672 samples at 48 kHz).
 - [x] 03 drums: every dHit piece per kit, KITTONE, PIECE_DB, KIT_DB, the hat choke; the seven feels and the performance
-  pad; odd meters (the site's PATTERNS); each hit's exact strength (no clip at 127). Left: per-step loudness / chance,
-  the 10-voice 4-bar grid edits (the plugin has a one-bar 8-lane pattern), triplets, half/double feel.
+  pad; odd meters (the site's PATTERNS); each hit's exact strength (no clip at 127); the step grid (12 drums, 1/2/4 bars, per-step loudness
+  and chance, played by the rhythm's drummer). Left: triplets, half/double feel.
 - [x] 04 band: band.c in Rust (identical to the C: band_golden.txt, 35k lines, sabotaged red), bass, pluck.
 - [x] 05 harmony: auto chords, the 24 charts, the hand's chord from MIDI in, the key journey (+-7 in 52..64) and pinning.
 - [~] 06 tank: on the clock, auto-notes on the band's chord, walls open/heal, MODS, the burst and the reform into a new
@@ -50,4 +50,4 @@ Three ways to put an existing web audio app in a DAW:
 - [x] 09 window: WebView2 (wry) child of the host's window; the tank live, every control, kit pictures, the triangle,
   the mixer slimes, the sequencer knobs, the drum grid, a keyboard; checked at 860/1180/1600 (nothing cut), opened in a
   real Win32 window (examples/gui_host) and through VST3's IPlugView (the test host).
-- [x] 10 tests (core 107, plugin 7, VST3 host 26), Steinberg validator 537/0, README.
+- [x] 10 tests (core 108, plugin 7, VST3 host 26), Steinberg validator 537/0, README.

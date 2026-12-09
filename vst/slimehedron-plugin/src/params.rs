@@ -117,7 +117,7 @@ pub fn table() -> &'static [P] {
             p!(41, "band", "band", 0.0, 1.0, 1.0, Kind::Bool, 0, |s| f(s.band_on), |s, v| s.band_on = b(v)),
             p!(42, "rhythm", "band", 0.0, (KIT_NAME.len() - 1) as f64, 0.0, Kind::Enum(&KIT_NAME), 0, |s| s.kit as f64, |s, v| s.kit = v.round() as usize),
             p!(43, "human feel", "band", 0.0, 1.0, 1.0, Kind::Bool, 0, |s| f(s.human), |s, v| s.human = b(v)),
-            p!(44, "my drum pattern", "band", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.pat_on), |s, v| s.pat_on = b(v)),
+            p!(44, "my drum grid", "band", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.grid.on), |s, v| s.grid.on = b(v)),
             p!(45, "bass and chords", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.bp_mix, |s, v| s.bp_mix = v),
             p!(46, "feel", "band", 0.0, 6.0, 0.0, Kind::Enum(&band::GROOVE_NAMES), 0, |s| s.groove as f64, |s, v| s.groove = v.round() as u8),
             p!(47, "simple to busy", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.pad_x, |s, v| s.pad_x = v),

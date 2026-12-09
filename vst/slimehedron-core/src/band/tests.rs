@@ -155,3 +155,42 @@ fn the_pad_thins_fills_and_turns_up() {
     assert!(simple < mid * 3 / 4 && busy > mid, "simple {} mid {} busy {}", simple, mid, busy);
     assert!(loud > vmid * 1.2 && soft < vmid * 0.8, "soft {} mid {} loud {}", soft, vmid, loud);
 }
+
+#[test]
+fn the_step_grid_plays_what_was_entered_with_the_drummers_feel() {
+    let major = by_id("major").unwrap();
+    // from the rhythm: the same drums as the rhythm itself (fills and ghosts aside, which both have)
+    let g = Grid::from_kit(0);
+    assert_eq!(g.bars, 4, "pop's pattern differs across its 4 bars");
+    assert_eq!(Grid::from_kit(2).bars, 1, "disco repeats every bar");
+    let mut a = Band::new(0, 3);
+    let mut b = Band::new(0, 3);
+    b.grid = g;
+    b.grid.on = true;
+    let (mut oa, mut ob) = (BandBar::default(), BandBar::default());
+    for _ in 0..3 {
+        a.next_bar(major, &mut oa);
+        b.next_bar(major, &mut ob);
+        let keys = |o: &BandBar| { let mut v: Vec<(u8, u8)> = o.drums().iter().filter(|d| d.kind == 0).map(|d| (d.step, d.note)).collect(); v.sort(); v };
+        assert_eq!(keys(&oa), keys(&ob), "the grid from the rhythm plays the rhythm");
+    }
+    // a crash on the 1, a low tom on the & of 4, at half loudness; a kick that plays one time in four
+    let mut b = Band::new(0, 9);
+    b.grid.on = true;
+    b.grid.bars = 1;
+    for bar in 0..4 { b.grid.steps[6] |= 1 << (16 * bar); b.grid.steps[8] |= 1 << (16 * bar + 14); b.grid.steps[0] |= 1 << (16 * bar + 4); }
+    for i in 0..64 { b.grid.vel[8][i] = 50; b.grid.prob[0][i] = 25; }
+    let (mut crash, mut tom, mut kick, mut tom_amp) = (0, 0, 0, 0.0);
+    for _ in 0..40 {
+        b.next_bar(major, &mut ob);
+        for d in ob.drums() {
+            if d.note == 49 && d.step == 0 { crash += 1; }
+            if d.note == 45 && d.step == 14 && d.kind == 0 { tom += 1; tom_amp += d.amp; }
+            if d.note == 36 && d.step == 4 { kick += 1; }
+        }
+    }
+    assert_eq!(crash, 40);
+    assert!(tom >= 34, "{} toms (some bars end in a fill)", tom);
+    assert!(tom_amp / (tom as f64) < 0.75, "the tom's half loudness: {}", tom_amp / tom as f64);
+    assert!((4..=18).contains(&kick), "a kick at 25 % chance played {} times in 40", kick);
+}
