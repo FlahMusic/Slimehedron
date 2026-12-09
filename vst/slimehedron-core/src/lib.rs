@@ -21,10 +21,14 @@
 //! ```
 
 #![forbid(unsafe_code)]
+#![allow(clippy::too_many_arguments)]
 
+pub mod band;
 pub mod music;
 pub mod rng;
+pub mod studio;
 pub mod synth;
 pub mod tank;
+pub mod web;
 
 pub use rng::Rng;

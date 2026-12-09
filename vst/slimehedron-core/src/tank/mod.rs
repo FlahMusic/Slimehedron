@@ -199,6 +199,41 @@ impl Tank {
     pub fn walls(&self) -> &[Wall] { &self.walls[..self.n] }
     pub fn balls(&self) -> &[Ball] { &self.balls }
     pub fn settings(&self) -> &TankSettings { &self.s }
+    /// The shape's own turn (radians), for drawing.
+    pub fn rot(&self) -> f64 { self.rot }
+    /// The band's chord root (a scale degree): the auto-notes melody leans on it (the web's curRootDeg), and the wall
+    /// it sits on is the one that never opens.
+    pub fn set_root_deg(&mut self, d: i32) { self.home_root_deg = d; }
+    /// New settings, live (studio's controls). A new shape, scale or range rebuilds the walls (the web's `rebuild()`);
+    /// the balls keep flying.
+    pub fn set_settings(&mut self, s: TankSettings) {
+        let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs;
+        let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls;
+        self.s = s;
+        self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
+        if shape {
+            self.rebuild(false);
+        }
+        if walls_changed {
+            let n = self.n as f64;
+            let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
+            let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
+            self.goo = Goo::new(area, room);
+        }
+    }
+    /// The DAW jumped (a loop, a locate): start the grid here and forget the melody's beat clock.
+    pub fn relocate(&mut self, now_ms: f64) { self.last_tick = now_ms; self.now = now_ms; self.mel_next = None; self.tick_count = 0; }
+    /// Empty the tank (studio's clear button).
+    pub fn clear(&mut self) { self.balls.clear(); }
+    /// A ball wherever a hand put it, flying off in a random direction at the tempo's speed. False when the tank is
+    /// full or the point is outside the shape.
+    pub fn drop_ball(&mut self, x: f64, y: f64) -> bool {
+        if !self.inside(x, y) { return false; }
+        let a = self.rand() * std::f64::consts::TAU;
+        let sp = self.ball_speed();
+        let vz = 0.003 + self.rand() * 0.004;
+        self.add_ball_at(x, y, 0.02, a.cos() * sp, a.sin() * sp, vz)
+    }
     pub fn rng(&mut self) -> &mut Rng { &mut self.rng }
 
     fn rand(&mut self) -> f64 { self.rng.next_f32() as f64 }
