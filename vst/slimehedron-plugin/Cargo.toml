@@ -8,8 +8,9 @@ authors.workspace = true
 repository.workspace = true
 
 [lib]
-# cdylib = the .dll a DAW loads (renamed to .clap). rlib lets the tests below link against it.
-crate-type = ["cdylib", "rlib"]
+# staticlib = what vst3/CMakeLists.txt links into Slimehedron.vst3 (clap-wrapper, ADR 0015).
+# cdylib = the bare CLAP .dll (clap-validator and the old install use it). rlib lets the tests link against it.
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 slimehedron-core = { path = "../slimehedron-core" }

@@ -44,7 +44,7 @@ the device bridge shell is Linux and cannot see the Windows Rust install.
     controls: proposal first. The plugin is paused at 7668b1d; do not touch vst/.
     When the tank is locked (dev-vstparity + dev-vstmelody rerun), the plugin resumes at tickets 05 / 07 / 06.
   - Flah: try the hands-on play pass (spin, hold to loop, strum, chord jackpot, auto-notes) on a phone.
-  - Flah: listen to VST milestone 1b in Studio One (built 2026-10-14, never confirmed).
+  - Flah: listen to the plugin in Studio One, now a VST3 (2026-12-09: vst/build-vst3.cmd, then vst/install-vst3.cmd as admin).
   - VST milestone 2, the tank headless: _docs/specs/2026-10-28-tank-headless/. Tickets 01 + 02 DONE 2026-10-28
     (web numbers in web-stats.json via _dev/dev-vstparity.js; vst/slimehedron-core/src/tank/ = walls, panes, balls,
     beat lock, spin, quantize hold, walls open/heal; 13 tank tests, sabotaged). 03 (auto-notes melody, note for note
@@ -729,6 +729,8 @@ GUI = webview (wxp), not a native Rust toolkit.
 CLAP first, VST3 via clap-wrapper.
   CLAP is MIT and the native Rust target. clap-wrapper gives
   VST3/AU/AAX for free.
+  AMENDED 2026-12-09 (ADR 0015, Flah: "I want VST3 only"): only
+  Slimehedron.vst3 ships; the CLAP stays inside as plumbing.
 
 Three crates, and slimehedron-core has ZERO dependencies.
   wxp is 0.1.0-alpha.x and WRAC states it is "not a general-purpose
@@ -934,7 +936,8 @@ pub fn cut_hz(cut: f32) -> f32 { 60.0 * (18_000.0f32 / 60.0).powf(cut.clamp(0.0,
   5.  Effects and master chain. Tape, delay, reverb, limiter, the
       0.891 output clamp.
   6.  Parameters and automation. The ~40 S keys as CLAP params.
-  7.  Formats. clap-wrapper -> VST3. Mac/AU last.
+  7.  Formats. clap-wrapper -> VST3. [VST3 DONE EARLY 2026-12-09, ADR 0015:
+      vst/vst3/, vst/build-vst3.cmd, Steinberg validator 537/0.] Mac/AU last.
 
 NOTE for the port: the web app changed under the plugin plan on
 2026-10-26 (bass synth, ride, wormhole portals, song clock). Port the
@@ -1862,6 +1865,24 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     impossible on Flah's screens, the GPU path (these always draw on the canvas, so not slower, but not GPU glass either),
     frame cost on a slow phone (measured on this desktop, median a frame: Mobius 1.6 ms, torus 2.7, Klein 3.5, stairs
     0.4; the lighter look (LITE) draws a quarter of the quads). The FM-1 half of 09 is still open.
+  - PLUGIN AS A VST3, 2026-12-09 (Flah: "what needs to be done to get a VST build going now" ... "I want VST3 only, idk
+    wtf clap is or care. just vst3 for now"). ADR 0015 (amends 0006's format line).
+    * vst/vst3/CMakeLists.txt: clap-wrapper v0.9.1 + Steinberg's VST3 SDK v3.8.0_build_66 (MIT), both fetched at
+      configure time into vst/target (gitignored). The Rust plugin is also a staticlib, built by cargo inside the CMake
+      build (own target dir, +crt-static to match clap-wrapper's /MT: no VC++ runtime to install), linked into
+      Slimehedron.vst3 with clap_entry exported. Folder bundle (Steinberg's validator fails the single file).
+    * vst/build-vst3.cmd (build + check), vst/install-vst3.cmd (admin; copies to Common Files\VST3, renames the old
+      Slimehedron.clap to .clap.old). Tested: fresh build from nothing; install twice to a test folder; the no-admin
+      message. NOT run for real (Program Files needs admin): Flah runs it.
+    * The plugin now has an empty parameter list (CLAP params ext, count 0): without it clap-wrapper's IMidiMapping maps
+      every CC to parameter 0, which does not exist (Steinberg's validator: red). With it: 537 passed / 0 failed.
+    * vst/vst3/test-host.cpp -> slimehedron-vst3-test (17 checks): self-contained (clap_entry inside the file), one
+      instrument class, silent with no notes, a note starts on its exact sample (1300), strongest pitch = key (A4, C3),
+      L = R, no NaN/clip. Sabotaged: key+12 (2 red), event time ignored (2 red), right channel silent (1 red), clap_entry
+      not exported (first GREEN: the wrapper fell back to the Oct 14 Slimehedron.clap in Common Files\CLAP; the
+      self-contained check was added for it, then red). cargo test still 89 green.
+    NOT CHECKED BY A MACHINE: Studio One scanning and playing it (Flah). Still milestone 1b inside: notes in, the voice
+    out, no tank/band/window/knobs, held keys don't sustain. Next: tickets 05 -> 07 -> 06 (the tank on the DAW clock).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

@@ -5,8 +5,8 @@
 //! It talks raw CLAP through `clap-sys` rather than a framework, so if the GUI wrapper we pick later
 //! (wxp) changes or dies, this layer is untouched.
 //!
-//! Load path on Windows: build, then copy target\release\slimehedron_plugin.dll to a CLAP folder
-//! as Slimehedron.clap (see vst\README.md).
+//! What ships is a VST3 (ADR 0015): vst\vst3\CMakeLists.txt links this crate's static library into
+//! Slimehedron.vst3 with clap-wrapper, which finds `clap_entry` inside its own file. See vst\README.md.
 
 pub mod engine;
 
@@ -17,6 +17,8 @@ use clap_sys::entry::clap_plugin_entry;
 use clap_sys::events::*;
 use clap_sys::ext::audio_ports::*;
 use clap_sys::ext::note_ports::*;
+use clap_sys::ext::params::*;
+use clap_sys::id::clap_id;
 use clap_sys::factory::plugin_factory::*;
 use clap_sys::host::clap_host;
 use clap_sys::id::CLAP_INVALID_ID;
@@ -210,12 +212,44 @@ unsafe extern "C" fn note_get(_p: *const clap_plugin, index: u32, is_input: bool
 
 static NOTE_PORTS: clap_plugin_note_ports = clap_plugin_note_ports { count: Some(note_count), get: Some(note_get) };
 
+// ---- parameters: none yet (ticket "parameters and automation" fills these in) ------------------
+// The list exists, empty, because the VST3 wrapper only makes its MIDI-CC stand-in parameters for a plugin that has
+// one; without it, it tells the host every CC maps to parameter 0, which does not exist (Steinberg's validator: red).
+
+unsafe extern "C" fn params_count(_p: *const clap_plugin) -> u32 {
+    0
+}
+unsafe extern "C" fn params_info(_p: *const clap_plugin, _i: u32, _info: *mut clap_param_info) -> bool {
+    false
+}
+unsafe extern "C" fn params_value(_p: *const clap_plugin, _id: clap_id, _v: *mut f64) -> bool {
+    false
+}
+unsafe extern "C" fn params_to_text(_p: *const clap_plugin, _id: clap_id, _v: f64, _out: *mut c_char, _n: u32) -> bool {
+    false
+}
+unsafe extern "C" fn params_from_text(_p: *const clap_plugin, _id: clap_id, _t: *const c_char, _v: *mut f64) -> bool {
+    false
+}
+unsafe extern "C" fn params_flush(_p: *const clap_plugin, _in: *const clap_input_events, _out: *const clap_output_events) {}
+
+static PARAMS: clap_plugin_params = clap_plugin_params {
+    count: Some(params_count),
+    get_info: Some(params_info),
+    get_value: Some(params_value),
+    value_to_text: Some(params_to_text),
+    text_to_value: Some(params_from_text),
+    flush: Some(params_flush),
+};
+
 unsafe extern "C" fn get_extension(_p: *const clap_plugin, id: *const c_char) -> *const c_void {
     let id = CStr::from_ptr(id);
     if id == CLAP_EXT_AUDIO_PORTS {
         &AUDIO_PORTS as *const _ as *const c_void
     } else if id == CLAP_EXT_NOTE_PORTS {
         &NOTE_PORTS as *const _ as *const c_void
+    } else if id == CLAP_EXT_PARAMS {
+        &PARAMS as *const _ as *const c_void
     } else {
         ptr::null()
     }

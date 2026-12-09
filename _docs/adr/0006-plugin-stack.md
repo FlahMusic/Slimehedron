@@ -1,6 +1,6 @@
 # 0006 The plugin: Rust core with zero dependencies, CLAP first, webview UI, Windows first
 
-Status: accepted 2026-10-14. Full plan: `_docs/slimehedron-vst-project.md`.
+Status: accepted 2026-10-14. Full plan: `_docs/slimehedron-vst-project.md`. Format line amended by 0015 (ship VST3 only).
 
 - `slimehedron-core` has NO dependencies and compiles to WASM, so the website can one day run the same engine.
 - Rust owns the physics (the tank IS the sequencer; a DAW can close the window and the music keeps going).
