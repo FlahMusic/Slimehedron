@@ -44,7 +44,7 @@ the device bridge shell is Linux and cannot see the Windows Rust install.
     controls: proposal first. The plugin is paused at 7668b1d; do not touch vst/.
     When the tank is locked (dev-vstparity + dev-vstmelody rerun), the plugin resumes at tickets 05 / 07 / 06.
   - Flah: try the hands-on play pass (spin, hold to loop, strum, chord jackpot, auto-notes) on a phone.
-  - Flah: listen to the plugin in Studio One, now a VST3 (2026-12-09: vst/build-vst3.cmd, then vst/install-vst3.cmd as admin).
+  - Flah: try the plugin (studio as a VST3) in Studio One: vst/build-vst3.cmd, then vst/install-vst3.cmd as admin.
   - VST milestone 2, the tank headless: _docs/specs/2026-10-28-tank-headless/. Tickets 01 + 02 DONE 2026-10-28
     (web numbers in web-stats.json via _dev/dev-vstparity.js; vst/slimehedron-core/src/tank/ = walls, panes, balls,
     beat lock, spin, quantize hold, walls open/heal; 13 tank tests, sabotaged). 03 (auto-notes melody, note for note
@@ -1865,24 +1865,36 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     impossible on Flah's screens, the GPU path (these always draw on the canvas, so not slower, but not GPU glass either),
     frame cost on a slow phone (measured on this desktop, median a frame: Mobius 1.6 ms, torus 2.7, Klein 3.5, stairs
     0.4; the lighter look (LITE) draws a quarter of the quads). The FM-1 half of 09 is still open.
-  - PLUGIN AS A VST3, 2026-12-09 (Flah: "what needs to be done to get a VST build going now" ... "I want VST3 only, idk
-    wtf clap is or care. just vst3 for now"). ADR 0015 (amends 0006's format line).
-    * vst/vst3/CMakeLists.txt: clap-wrapper v0.9.1 + Steinberg's VST3 SDK v3.8.0_build_66 (MIT), both fetched at
-      configure time into vst/target (gitignored). The Rust plugin is also a staticlib, built by cargo inside the CMake
-      build (own target dir, +crt-static to match clap-wrapper's /MT: no VC++ runtime to install), linked into
-      Slimehedron.vst3 with clap_entry exported. Folder bundle (Steinberg's validator fails the single file).
-    * vst/build-vst3.cmd (build + check), vst/install-vst3.cmd (admin; copies to Common Files\VST3, renames the old
-      Slimehedron.clap to .clap.old). Tested: fresh build from nothing; install twice to a test folder; the no-admin
-      message. NOT run for real (Program Files needs admin): Flah runs it.
-    * The plugin now has an empty parameter list (CLAP params ext, count 0): without it clap-wrapper's IMidiMapping maps
-      every CC to parameter 0, which does not exist (Steinberg's validator: red). With it: 537 passed / 0 failed.
-    * vst/vst3/test-host.cpp -> slimehedron-vst3-test (17 checks): self-contained (clap_entry inside the file), one
-      instrument class, silent with no notes, a note starts on its exact sample (1300), strongest pitch = key (A4, C3),
-      L = R, no NaN/clip. Sabotaged: key+12 (2 red), event time ignored (2 red), right channel silent (1 red), clap_entry
-      not exported (first GREEN: the wrapper fell back to the Oct 14 Slimehedron.clap in Common Files\CLAP; the
-      self-contained check was added for it, then red). cargo test still 89 green.
-    NOT CHECKED BY A MACHINE: Studio One scanning and playing it (Flah). Still milestone 1b inside: notes in, the voice
-    out, no tank/band/window/knobs, held keys don't sustain. Next: tickets 05 -> 07 -> 06 (the tank on the DAW clock).
+  - PLUGIN = STUDIO MODE AS A VST3, 2026-12-09 (Flah: "create the bones of the vst3 of slimehedron's studio mode in its
+    entirety" ... "make the whole damn thing ... u know what its supposed to do and perform like from the website. so
+    fucking finish it as a vst3" ... "if u arent sure, look up how to make a vst3 imported from what we have so u dont make
+    buggy messy shit"). Spec + tracker: _docs/specs/2026-12-09-vst3-studio/spec.md (its "How" section: the research;
+    the webview-captures-WebAudio route was rejected: the sound card's clock, no offline bounce, music stops with the
+    window). Commits 434df23 .. 4ad6c28.
+    * core/src/web: WebAudio as arithmetic (AudioParam automation incl. the cos attack curve, band-limited oscillators,
+      the spec's biquads with dB-Q LP/HP, Chromium's DynamicsCompressor ported (makeup gain, 6 ms look-ahead), 4x
+      oversampled shaper, zero-latency partitioned FFT convolver with the spec's normalisation, delay).
+    * core/src/band: fm1/core/band.c in Rust; tables generated (vst/tools/gen-band-rs.py); band_golden.txt from
+      vst/tools/band-ref.c (gcc in WSL): 35k lines identical, sabotaged red. Extensions with C-identical defaults: the
+      seven feels, the performance pad, each hit's exact strength (the C clips at velocity 127 = strength 1.32).
+    * core/src/studio: the engine (conductor on the host clock, LOOK 60 ms; every instrument: playSynth, pluck,
+      bassNote, every dHit piece; the site's initAudio routing; key journey + pinning; MODS; MIDI in (hand chord) and out
+      (1 melody, 2 drums, 3 bass, 4 chords); SEQ; burst + reform (solids in the pool); strum, flick, tap). ~20 % of a
+      core (examples/studio_bench). The tank gained setters, solids (solidSub, the middle slice), burst/reform.
+    * plugin: 67 parameters (ids fixed, params.rs), state as text (bounded, garbage refused), latency (672 samples at
+      48 kHz: the two compressors' look-ahead + oversampling, as the site), tail 4 s. Window: WebView2 via wry =0.55.1
+      (child of the host's HWND, data in %LOCALAPPDATA%\Slimehedron\WebView2), ui/index.html, the site's art and font
+      served from the repo's own files (include_bytes).
+    * Checks: core 105 tests (rendered audio: pitches, timing, ceiling, stop, the same song twice, every solid, strum,
+      burst...), plugin 7 (host API), VST3 test host 26 (sound, latency, the band on the host's transport, the window via
+      IPlugView in a real window), Steinberg validator 537/0. examples/gui_host: the real window in a Win32 window (the
+      page polled 148 times in 7 s). The page checked in Edge at 860/1180/1600: nothing cut, no overflow; the hands map.
+    * Found on the way: the tape's oversampled wet path combed against its dry path (aligned now); the kick duck's
+      automation events piled up and stopped after 5 kicks (restart_at); the C band's velocity clip.
+    NOT CHECKED BY A MACHINE: Studio One (scan, play, automation lanes, a saved song reopening, the window at its DPI);
+    how it sounds next to the site (the voices are the site's graphs, not measured side by side yet). NOT DONE: portal /
+    curved / impossible spaces, hold to loop (seeds), microtonal MIDI out (rounded), the 4-bar 10-voice grid with step
+    loudness/chance (the plugin's pattern is one bar, 8 lanes), triplets and half/double feel.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING
