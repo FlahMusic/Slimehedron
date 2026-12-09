@@ -1,0 +1,26 @@
+//! Writes what the window would be served (meta, kits, a state after 6 s of play) into a folder, for checking the
+//! page in a browser: cargo run --release --example dump_ui -- <folder>
+use slimehedron_core::studio::{Studio, Transport, View};
+use slimehedron_plugin::gui::{kits_json, meta_json, scales_json, state_json};
+use slimehedron_plugin::shared::Shared;
+fn main() {
+    let dir = std::env::args().nth(1).unwrap_or_else(|| ".".into());
+    let sh = Shared::new();
+    let mut st = Studio::new(48000.0, 3);
+    let (mut l, mut r) = (vec![0f32; 512], vec![0f32; 512]);
+    let mut out = vec![];
+    let mut beat = 0.0;
+    for _ in 0..(6.0 * 48000.0 / 512.0) as usize {
+        out.clear();
+        st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4 }, &[], &mut l, &mut r, &mut out);
+        beat += 512.0 / 48000.0 * 100.0 / 60.0;
+    }
+    let mut v = View::default();
+    st.view(&mut v);
+    *sh.view.lock().unwrap() = v;
+    std::fs::write(format!("{}/state.json", dir), state_json(&sh)).unwrap();
+    std::fs::write(format!("{}/meta.json", dir), meta_json()).unwrap();
+    std::fs::write(format!("{}/kits.json", dir), kits_json()).unwrap();
+    std::fs::write(format!("{}/scales.json", dir), scales_json()).unwrap();
+    println!("wrote {}/state.json meta.json kits.json", dir);
+}

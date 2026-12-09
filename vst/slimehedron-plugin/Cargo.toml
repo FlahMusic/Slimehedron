@@ -16,3 +16,10 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 slimehedron-core = { path = "../slimehedron-core" }
 # Raw CLAP bindings, MIT/Apache-2.0. The same layer the WRAC template builds on, without the template.
 clap-sys = "0.5"
+# The window: WebView2 (Edge, already on every Windows 10/11) as a child of the host's window. MIT/Apache-2.0.
+wry = "=0.55.1"
+raw-window-handle = "0.6"
+
+[dev-dependencies]
+# only the window test host (examples/gui_host.rs): a plain Win32 window to put the plugin's window in
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi", "Win32_Storage_Xps"] }

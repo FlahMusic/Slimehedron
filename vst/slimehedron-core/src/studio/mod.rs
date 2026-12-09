@@ -214,6 +214,10 @@ pub struct View {
     pub root: f32,
     pub chord: i32,
     pub next: i32,
+    /// the sounding chord's root as a pitch class, its third minor (3 semitones) or not, and the next chord's root
+    pub chord_pc: i32,
+    pub chord_minor: bool,
+    pub next_pc: i32,
     pub bar: i64,
     pub step: i64,
     pub playing: bool,
@@ -1166,6 +1170,12 @@ impl Studio {
         v.root = self.root_now as f32;
         v.chord = self.plan.chord;
         v.next = self.plan.next;
+        let sc = self.scale();
+        let pc = |d: i32| ((self.root_now + sc.cents_for_degree(d) as f64 / 100.0).round() as i64).rem_euclid(12) as i32;
+        v.chord_pc = pc(self.plan.chord);
+        v.next_pc = pc(self.plan.next);
+        let third = ((sc.cents_for_degree(self.plan.chord + 2) - sc.cents_for_degree(self.plan.chord)) / 100.0).round() as i32;
+        v.chord_minor = third == 3;
         v.bar = self.plan_bar;
         v.step = self.next_step;
         v.playing = self.playing;

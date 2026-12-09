@@ -45,6 +45,8 @@ pub struct Shared {
     pub extra_gen: AtomicU64,
     pub view: Mutex<View>,
     pub cmds: Mutex<Vec<Cmd>>,
+    /// the page has loaded and is asking for the engine's picture (how many times: a test reads it)
+    pub page_polls: AtomicU64,
 }
 
 impl Shared {
@@ -58,6 +60,7 @@ impl Shared {
             extra_gen: AtomicU64::new(1),
             view: Mutex::new(View::default()),
             cmds: Mutex::new(Vec::with_capacity(64)),
+            page_polls: AtomicU64::new(0),
         }
     }
     pub fn get(&self, i: usize) -> f64 {

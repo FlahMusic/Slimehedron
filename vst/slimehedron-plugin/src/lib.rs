@@ -85,7 +85,7 @@ pub struct Instance {
 
 /// # Safety
 /// `p` must be a plugin pointer this library handed out.
-unsafe fn inst<'a>(p: *const clap_plugin) -> &'a mut Instance {
+pub(crate) unsafe fn inst<'a>(p: *const clap_plugin) -> &'a mut Instance {
     &mut *((*p).plugin_data as *mut Instance)
 }
 
