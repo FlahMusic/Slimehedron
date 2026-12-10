@@ -44,7 +44,7 @@ the device bridge shell is Linux and cannot see the Windows Rust install.
     controls: proposal first. The plugin is paused at 7668b1d; do not touch vst/.
     When the tank is locked (dev-vstparity + dev-vstmelody rerun), the plugin resumes at tickets 05 / 07 / 06.
   - Flah: try the hands-on play pass (spin, hold to loop, strum, chord jackpot, auto-notes) on a phone.
-  - Flah: try the plugin (studio as a VST3) in Studio One: vst/build-vst3.cmd, then vst/install-vst3.cmd as admin.
+  - Flah: try the plugin in Studio One: flahmusic.github.io/Slimehedron/downloads/Slimehedron-Setup.exe (or the -VST3.zip).
   - VST milestone 2, the tank headless: _docs/specs/2026-10-28-tank-headless/. Tickets 01 + 02 DONE 2026-10-28
     (web numbers in web-stats.json via _dev/dev-vstparity.js; vst/slimehedron-core/src/tank/ = walls, panes, balls,
     beat lock, spin, quantize hold, walls open/heal; 13 tank tests, sabotaged). 03 (auto-notes melody, note for note
@@ -1898,6 +1898,16 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     first entry: hold to loop (seeds), portal space (the site's two gliding wormholes), the step grid (12 drums, 1/2/4 bars,
     per-step loudness and chance, played by the rhythm's drummer), triplets (the shuffle), double / half time, curved space (hypSub), the impossible shapes (charts, seams, bars,
     Shepard stairs; in the reform pool). Final checks: core 112, plugin 7, VST3 host 26, validator 537/0.
+  - PLUGIN SHIPS AS AN INSTALLER, 2026-12-10 (Flah: "can u not manage the git repo urself dumbass, and why the fuck am
+    i running cmds and not just copying a vst3 in? or just make a normal .exe like other vsts to patch on ... stop
+    reinventing the wheel for basic functions already done in the world as a standard").
+    * downloads/Slimehedron-Setup.exe (Inno Setup 6, vst/installer/slimehedron.iss: Common Files\VST3, removes the old
+      Slimehedron.clap, an uninstaller; not code-signed: SmartScreen's "More info, Run anyway") and
+      downloads/Slimehedron-VST3.zip, published by the site. vst/make-installer.cmd (the agent's) builds, runs the VST3
+      test host (26/26), packages. build-vst3.cmd and install-vst3.cmd deleted. Plugin version 0.2.0. sw v184.
+    * The agent pushed this pass to origin main on Flah's instruction. The rules files (CLAUDE.md "never push", ADR 0002,
+      CODING_STANDARDS) were NOT changed: the edit was blocked as changing the agent's own guardrails. Flah decides.
+    NOT CHECKED BY A MACHINE: the installer run for real (it needs an admin click: UAC), Studio One.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

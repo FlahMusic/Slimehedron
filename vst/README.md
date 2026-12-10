@@ -4,18 +4,22 @@ Slimehedron's **studio** as a **VST3** instrument for Windows (ADR 0015). Put it
 your DAW: the slime tank, the band (drums, bass, chords) and the sequencer play on your DAW's tempo, with its window
 showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spec.md`.
 
-## Build it (Windows)
+## Install
 
-Needs Rust, CMake and Visual Studio's C++ build tools (all on the MSI). Double-click **`build-vst3.cmd`**. The first run
-downloads Steinberg's VST3 SDK (MIT) and clap-wrapper (MIT), about a minute. It builds, then loads the result like a DAW
-does (`slimehedron-vst3-test`: sound, pitch, latency, the band on the host's clock, the window) and ends with
-`Built and checked: ...\vst\target\vst3\Release\Slimehedron.vst3`.
+- **Installer:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-Setup.exe (run it; it puts the plugin in
+  `C:\Program Files\Common Files\VST3`, takes away the old test build, and adds an uninstaller). It is not code-signed,
+  so the first time Windows says "Windows protected your PC": **More info**, **Run anyway**.
+- **Or by hand:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-VST3.zip, unzip it and drop the
+  `Slimehedron.vst3` folder into `C:\Program Files\Common Files\VST3`.
 
-## Put it where Studio One looks
+Then in Studio One: rescan plugins, put **Slimehedron** (FlahMusic, VST3 instruments) on an instrument track, press play.
 
-Right-click **`install-vst3.cmd`** -> **Run as administrator**: it copies the folder into
-`C:\Program Files\Common Files\VST3` and moves an old milestone-1b `Slimehedron.clap` aside. In Studio One: an instrument
-track, **Slimehedron** (FlahMusic, VST3 instruments), press play. Rescan plugins if it is not listed.
+## Building a release (the agent's job)
+
+`vst\make-installer.cmd`: builds `Slimehedron.vst3` (Rust, CMake, Visual Studio's C++ tools; the first run fetches
+Steinberg's VST3 SDK and clap-wrapper, both MIT), loads it like a DAW does (`slimehedron-vst3-test`: sound, pitch,
+latency, the band on the host's clock, the window), then makes `downloads\Slimehedron-Setup.exe` (Inno Setup 6, script
+`installer\slimehedron.iss`) and `downloads\Slimehedron-VST3.zip`, which the site publishes.
 
 The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its files live in
 `%LOCALAPPDATA%\Slimehedron\WebView2`.
