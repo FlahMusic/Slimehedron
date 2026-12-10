@@ -26,11 +26,12 @@ OutputDir=..\target\dist
 OutputBaseFilename=Slimehedron-Setup
 Compression=lzma2
 SolidCompression=yes
-LicenseFile=..\..\LICENSE
 WizardStyle=modern
 
 [Files]
 Source: "..\target\vst3\Release\Slimehedron.vst3\*"; DestDir: "{commoncf64}\VST3\Slimehedron.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
+; the GPL goes along quietly inside the plugin (no license page to click through: it's free software)
+Source: "..\..\LICENSE"; DestDir: "{commoncf64}\VST3\Slimehedron.vst3\Contents\Resources"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [InstallDelete]
 ; the old test build (milestone 1b) would show up as a second Slimehedron
