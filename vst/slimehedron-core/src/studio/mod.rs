@@ -16,6 +16,8 @@
 //! every block. Scheduling looks `LOOK` ahead, as the site's conductor does, so a drum played 6 ms early or a hit
 //! nudged before its 16th still starts on time.
 
+pub mod meter;
+pub mod midiout;
 pub mod seq;
 pub mod voices;
 
@@ -128,6 +130,11 @@ pub struct Settings {
     pub grid: band::Grid,
     /// 4/4 as the 12/8 shuffle (the site's S.triplet): the drums on triplet 8ths
     pub triplet: bool,
+    /// the meter: 0 follows the DAW's time signature, else one of `meter::FIXED` (index - 1), bars counted from the song's start
+    pub meter: u8,
+    /// MIDI out's tuning: `midiout::MODES` (rounded, MPE, MTS-ESP) and MPE's bend range in semitones
+    pub midi_tune: u8,
+    pub mpe_range: u8,
     /// the drums' speed (the site's drumFeel): 0 normal, 1 double time, 2 half time
     pub feel: u8,
     /// the drums' feel (band::GROOVE_NAMES) and the performance pad
@@ -181,6 +188,9 @@ impl Default for Settings {
             space: 0,
             grid: band::Grid::default(),
             triplet: false,
+            meter: 0,
+            midi_tune: 0,
+            mpe_range: 48,
             feel: 0,
             groove: 0,
             pad_x: 0.5,
@@ -202,10 +212,14 @@ pub struct Transport {
     pub beat: f64,
     pub tsig_num: u32,
     pub tsig_den: u32,
+    /// where the bar the block is in starts, in quarter notes, and its number (0 = the song's first bar); NAN when the
+    /// host does not say (the bars are then counted from beat 0 in the meter it says now)
+    pub bar_beat: f64,
+    pub bar_no: i64,
 }
 impl Default for Transport {
     fn default() -> Self {
-        Transport { playing: false, bpm: 80.0, beat: 0.0, tsig_num: 4, tsig_den: 4 }
+        Transport { playing: false, bpm: 80.0, beat: 0.0, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 }
     }
 }
 
@@ -216,7 +230,9 @@ pub enum InEv {
     NoteOff { at: usize, key: u8 },
 }
 
-/// A note for the host's MIDI out (each part on its own channel: melody 1, drums 2, bass 3, chords 4)
+/// A message for the host's MIDI out: a note (each part on its own channel: melody 1, drums 2, bass 3, chords 4; in MPE
+/// the pitched notes on member channels 2..15, the drums on 16), or with `raw` set any other message (a pitch bend, a
+/// controller; the note fields are then empty). See `midiout`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OutEv {
     pub at: usize,
@@ -224,6 +240,9 @@ pub struct OutEv {
     pub key: u8,
     pub vel: u8,
     pub on: bool,
+    /// a pitched note-on's exact frequency (MTS-ESP tunes `key` to it); 0 otherwise
+    pub hz: f32,
+    pub raw: Option<[u8; 3]>,
 }
 
 pub const CH_MEL: u8 = 1;
@@ -269,6 +288,13 @@ pub struct View {
 
     pub seq_lit: i32,
     pub level: [f32; 4],
+    /// where the next step falls in its bar, and the bar's steps (the DAW's bar lines, the meter as it plays)
+    pub in_bar: i64,
+    pub spb: i64,
+    pub meter: [u32; 2],
+    pub bpm: f32,
+    /// the engine skipped its last block as silence (stopped, nothing ringing)
+    pub asleep: bool,
 }
 
 struct Stereo {
@@ -371,17 +397,6 @@ fn c3(x: f64) -> f64 {
 }
 
 /// the odd meters' skeletons (the site's PATTERNS): lo = kick, mid = snare, hi = the pulse; steps a bar
-fn odd_pattern(spb: i64) -> Option<(&'static [i64], &'static [i64], &'static [i64], &'static [i64])> {
-    // (lo, mid, hi, accents)
-    match spb {
-        12 => Some((&[0], &[4, 8], &[0, 2, 4, 6, 8, 10], &[0])),
-        20 => Some((&[0, 12], &[8, 16], &[0, 2, 4, 6, 8, 10, 12, 14, 16, 18], &[0])),
-        14 => Some((&[0, 4], &[8], &[0, 2, 4, 6, 8, 10, 12], &[0, 4, 8])),
-        18 => Some((&[0, 4, 8], &[12], &[0, 2, 4, 6, 8, 10, 12, 14, 16], &[0, 4, 8, 12])),
-        _ => None,
-    }
-}
-
 pub struct Studio {
     sr: f64,
     /// studio's settings; after changing them, set `dirty` (or call `changed()`)
@@ -416,7 +431,9 @@ pub struct Studio {
     slime_was: bool,
     held: Vec<(u8, f64)>,
     hand: Vec<(u8, f64)>,
-    midi_q: Vec<(f64, u8, u8, u8, bool)>,
+    /// (time, part channel, exact key, velocity, on)
+    midi_q: Vec<(f64, u8, f64, u8, bool)>,
+    mo: midiout::MidiOut,
     mods_t: f64,
     lead_eff: LeadSound,
     chaos_eff: f64,
@@ -472,6 +489,12 @@ pub struct Studio {
     cur_imp: u8,
     /// the meter's steps a bar (16 for 4/4) and the grid the conductor counts in (triplets, speed)
     meter_spb: i64,
+    pub meter: meter::Meter,
+    /// the step (16ths from beat 0, in the grid's steps) where bar number `anchor_bar` starts: the DAW's bar lines
+    anchor_step: i64,
+    anchor_bar: i64,
+    /// the host's bar at the last block (beat it starts on, its number)
+    bar_ref: (f64, i64),
     grid_key: (bool, u8),
     shape_pinned: bool,
     prev_walls: usize,
@@ -481,6 +504,9 @@ pub struct Studio {
     slime_bars: u64,
     /// time spent (seconds, summed): scheduling, voices, buses and effects (benchmarks read it)
     pub prof: [f64; 3],
+    /// samples in a row the output has been under -120 dB; stopped with nothing ringing, the engine sleeps
+    quiet: usize,
+    asleep: bool,
     bus: [Vec<f64>; 7],
 }
 
@@ -521,6 +547,7 @@ impl Studio {
             held: Vec::with_capacity(32),
             hand: Vec::with_capacity(32),
             midi_q: Vec::with_capacity(512),
+            mo: midiout::MidiOut::default(),
             mods_t: 0.0,
             lead_eff: s.lead,
             chaos_eff: s.chaos,
@@ -569,6 +596,10 @@ impl Studio {
             cur_space: Self::space_of(s.space),
             cur_imp: s.imp,
             meter_spb: 16,
+            meter: meter::Meter::new(4, 4),
+            anchor_step: 0,
+            anchor_bar: 0,
+            bar_ref: (f64::NAN, 0),
             grid_key: (false, 0),
             shape_pinned: false,
             prev_walls: s.walls,
@@ -576,6 +607,8 @@ impl Studio {
             pressure: 0,
             slime_bars: 0,
             prof: [0.0; 3],
+            quiet: 0,
+            asleep: false,
             bus: [vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK]],
             s,
         };
@@ -606,7 +639,7 @@ impl Studio {
         }
     }
     fn triplet_now(&self) -> bool {
-        self.s.triplet && self.meter_spb == 16
+        self.s.triplet && self.meter.four()
     }
     /// the settings were changed: carry them in at the next block
     pub fn changed(&mut self) {
@@ -751,7 +784,7 @@ impl Studio {
         (self.tank.goo().fill() / 0.9).min(1.0)
     }
     fn midi_at(&mut self, t: f64, ch: u8, key: f64, vel: f64, dur: f64) {
-        let k = key.round().clamp(0.0, 127.0) as u8;
+        let k = key.clamp(0.0, 127.0);
         let v = vel.round().clamp(1.0, 127.0) as u8;
         if self.midi_q.len() + 2 <= self.midi_q.capacity() {
             self.midi_q.push((t, ch, k, v, true));
@@ -824,8 +857,8 @@ impl Studio {
     /// step `k` of the song (a 16th from beat 0) at time `t`: the conductor (the site's drumSchedule)
     fn conduct(&mut self, k: i64, t: f64) {
         let spb = self.steps_per_bar;
-        let bar = k.div_euclid(spb);
-        let in_bar = k.rem_euclid(spb);
+        let bar = self.anchor_bar + (k - self.anchor_step).div_euclid(spb);
+        let in_bar = (k - self.anchor_step).rem_euclid(spb);
         let sd = 60.0 / self.bpm / self.steps_per_beat();
         let sc = self.scale();
         if in_bar == 0 || self.plan_bar != bar {
@@ -859,7 +892,7 @@ impl Studio {
                 }
             }
         }
-        let s16 = spb == 16 && !self.triplet_now();
+        let s16 = self.meter.four() && !self.triplet_now();
         if self.triplet_now() {
             // THE SHUFFLE (the site's triplet grid): "ting -- ting-a", the hat skipping the middle triplet; kick 1 and 3,
             // snare 2 and 4, a soft pickup into the phrase; the bass from the plan, no comp (it is a 16th player)
@@ -916,35 +949,38 @@ impl Studio {
                 }
             }
             self.plan = plan;
-        } else if let Some((lo, mid, hi, acc)) = odd_pattern(if self.triplet_now() { 0 } else { spb }) {
-            // odd meters: the signature skeleton on the kit's own voices, the bass on the meter's own figure
+        } else if !self.triplet_now() {
+            // any other meter: its skeleton on the kit's own voices (the site's drumSchedule, PATTERNS), the bass on the
+            // meter's own figure, each note held to the next (BASSPAT)
+            let m = self.meter;
             let hum = 1.0 + (self.rng.next_f32() as f64 * 2.0 - 1.0) * 0.08;
             if self.s.drums_on {
                 let (vl, vm, vh) = kit_lmh(self.s.kit);
-                if lo.contains(&in_bar) {
+                if meter::Meter::has(m.lo, in_bar) {
                     self.play_drum(vl, t, (if in_bar == 0 { 1.3 } else { 1.05 }) * hum);
                 }
-                if mid.contains(&in_bar) {
+                if meter::Meter::has(m.mid, in_bar) {
                     self.play_drum(vm, t, hum);
                 }
-                if hi.contains(&in_bar) {
-                    self.play_drum(vh, t, (if acc.contains(&in_bar) { 1.1 } else { 0.8 }) * hum);
+                if meter::Meter::has(m.hi, in_bar) {
+                    self.play_drum(vh, t, (if meter::Meter::has(m.acc, in_bar) { 1.1 } else { 0.8 }) * hum);
                 }
-                if bar % 4 == 3 && in_bar > spb - 4 {
+                if bar.rem_euclid(4) == 3 && in_bar > spb - 4 {
                     self.play_drum(vm, t, (0.5 + (in_bar - (spb - 3)) as f64 * 0.15) * hum);
                 }
             }
             if self.s.band_on {
-                let tok = match (spb, in_bar) {
-                    (12, 0) | (20, 0) | (20, 8) | (14, 0) | (18, 0) => Some(0),
-                    (12, 4) | (20, 12) | (14, 8) | (18, 12) => Some(4),
-                    (12, 8) | (20, 16) => Some(7),
-                    _ => None,
-                };
-                if let Some(off) = tok {
-                    let deg = self.plan.chord + if off == 7 { 0 } else { off };
-                    let c = sc.cents_for_degree(deg) as f64 + if off == 7 { 1200.0 } else { 0.0 };
-                    self.play_bass(c, t, hum, 4.0 * sd);
+                if let Some(tok) = m.bass.get(in_bar as usize).copied().flatten() {
+                    let (deg, up) = match tok {
+                        meter::Tok::Root => (self.plan.chord, 0.0),
+                        meter::Tok::Fifth => (self.plan.chord + 4, 0.0),
+                        meter::Tok::Octave => (self.plan.chord, 1200.0),
+                    };
+                    let anchor = in_bar == 0 || in_bar == 8;
+                    let acc = if anchor { 1.0 } else if tok == meter::Tok::Octave { 1.15 } else if in_bar % 4 == 0 { 0.95 } else if in_bar % 2 == 0 { 0.9 } else { 0.82 };
+                    let c = sc.cents_for_degree(deg) as f64 + up;
+                    let len = m.bass_gap(in_bar) as f64 * sd;
+                    self.play_bass(c, t + if anchor { 0.0 } else { 0.012 }, (if anchor { 1.0 } else { hum }) * acc, len);
                 }
             }
         }
@@ -1127,6 +1163,15 @@ impl Studio {
         self.next_step = (beat * spbt - 1e-6).ceil() as i64;
         self.grid_key = (self.s.triplet, self.s.feel);
         self.plan_bar = -1;
+        // the bar lines: the DAW's (where its bar starts and its number), or every bar from beat 0 in this meter
+        let (bb, bn) = self.bar_ref;
+        if bb.is_finite() {
+            self.anchor_step = (bb * spbt).round() as i64;
+            self.anchor_bar = bn;
+        } else {
+            self.anchor_step = 0;
+            self.anchor_bar = 0;
+        }
         if beat.abs() < 1e-6 {
             // position 0: everything from the seed again, so a song renders the same twice
             let seed = self.seed;
@@ -1168,22 +1213,33 @@ impl Studio {
             self.apply_settings(false);
         }
         let bpm = if tr.bpm.is_finite() && tr.bpm > 1.0 { tr.bpm.clamp(20.0, 400.0) } else { 120.0 };
-        let spb = match (tr.tsig_num, tr.tsig_den) {
-            (n, 4) if n > 0 => (n as i64) * 4,
-            (n, 8) if n > 0 => (n as i64) * 2,
-            (n, 2) if n > 0 => (n as i64) * 8,
-            _ => 16,
+        // MIDI out's tuning changed: everything off, then the new way (MPE sends its zone)
+        self.mo.switch(self.s.midi_tune, self.s.mpe_range, 0, midi_out);
+        // the meter: the DAW's time signature (any n/2, n/4, n/8, n/16), or the one picked over it
+        let (num, den) = match self.s.meter {
+            0 => (tr.tsig_num.max(1), tr.tsig_den.max(1)),
+            k => meter::FIXED[(k as usize - 1).min(meter::FIXED.len() - 1)],
         };
+        let new_meter = if (num, den) == (self.meter.num, self.meter.den) { self.meter } else { meter::Meter::new(num, den) };
+        let meter_moved = new_meter != self.meter;
+        self.meter = new_meter;
+        let spb = self.meter.steps;
+        self.bar_ref = if self.s.meter == 0 && tr.bar_beat.is_finite() { (tr.bar_beat, tr.bar_no) } else { (f64::NAN, 0) };
         // where we are: a stop, a start, a jump?
         let expected = if self.playing { self.beat0 + (t0 - self.t_block) * self.bpm / 60.0 } else { f64::NAN };
         self.meter_spb = spb;
         // in triplets a 4/4 bar is 12 steps
         self.steps_per_bar = if self.triplet_now() { 12 } else { spb };
         if tr.playing {
-            // a new grid (triplets or the speed changed while playing): pick the clock up from here, in the new steps
-            let regrid = self.playing && self.grid_key != (self.s.triplet, self.s.feel);
+            // a new grid (triplets, the speed or the meter changed while playing): pick the clock up from here, in the
+            // new steps, on the DAW's bar line
+            let regrid = self.playing && (self.grid_key != (self.s.triplet, self.s.feel) || meter_moved);
             let jumped = !self.playing || (tr.beat - expected).abs() > 0.05 || regrid;
             self.bpm = bpm;
+            if !self.playing {
+                // a start: the MPE zone again, at the top of what the DAW records
+                self.mo.configure(0, midi_out);
+            }
             if jumped {
                 self.playing = true;
                 self.relocate(tr.beat);
@@ -1227,6 +1283,20 @@ impl Studio {
                 }
             }
         }
+        // asleep: stopped, no notes, nothing ringing for half a second (the room's tail, the echo, all under -120 dB):
+        // the block is silence and costs nothing. Any note, a start or a ringing voice wakes it.
+        let ringing = self.leads.iter().any(|v| v.on) || self.basses.iter().any(|v| v.on) || self.plucks.iter().any(|v| v.on) || self.drums.iter().any(|v| v.on);
+        if !self.playing && input.is_empty() && !ringing && self.midi_q.is_empty() && self.quiet as f64 >= 0.5 * sr {
+            l[..n].fill(0.0);
+            r[..n].fill(0.0);
+            for v in self.level.iter_mut() {
+                *v *= 0.8;
+            }
+            self.asleep = true;
+            self.now = t1;
+            return;
+        }
+        self.asleep = false;
         let pt0 = std::time::Instant::now();
         if self.playing {
             // the conductor, LOOK ahead
@@ -1423,6 +1493,8 @@ impl Studio {
             r[i] = if out_r.is_finite() { out_r } else { 0.0 };
         }
         self.prof[2] += pt2.elapsed().as_secs_f64();
+        let pk = l[..n].iter().chain(r[..n].iter()).fold(0f32, |m, x| m.max(x.abs()));
+        self.quiet = if pk < 1e-6 { self.quiet + n } else { 0 };
         self.noise1 = noise1;
         self.noise2 = noise2;
         for (k, p) in peaks.iter().enumerate() {
@@ -1435,7 +1507,7 @@ impl Studio {
             let e = self.midi_q[j];
             if e.0 < t1 {
                 let at = (((e.0 - t0) * sr).floor().max(0.0) as usize).min(n.saturating_sub(1));
-                midi_out.push(OutEv { at, ch: e.1, key: e.2, vel: e.3, on: e.4 });
+                self.mo.note(at, e.1, e.2, e.3, e.4, midi_out);
             } else {
                 self.midi_q[keep] = e;
                 keep += 1;
@@ -1443,6 +1515,11 @@ impl Studio {
         }
         self.midi_q.truncate(keep);
         self.now = t1;
+    }
+
+    /// The last block was skipped as silence (stopped, nothing ringing): the host may be told the output is silent.
+    pub fn asleep(&self) -> bool {
+        self.asleep
     }
 
     /// The window's picture of the engine now.
@@ -1516,6 +1593,11 @@ impl Studio {
         v.burst = self.burst_at.map_or(0.0, |a| (((self.now - a) / BURST_S).clamp(0.0, 1.0)) as f32);
         v.seq_lit = self.seq_lit;
         v.level = self.level;
+        v.spb = self.steps_per_bar.max(1);
+        v.in_bar = (self.next_step - self.anchor_step).rem_euclid(v.spb);
+        v.meter = [self.meter.num, self.meter.den];
+        v.bpm = self.bpm as f32;
+        v.asleep = self.asleep;
     }
 
     /// A hand strums across the walls: each wall it crosses rings now, firm (a hand's note), from its side of the stage.

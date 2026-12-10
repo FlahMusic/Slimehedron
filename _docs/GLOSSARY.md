@@ -110,6 +110,12 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **DAW clock**: the host's tempo, play/stop and song position. The plugin's only clock.
 - **Random seed**: the number the plugin's random numbers start from, so a song exports the same twice.
   Not a **Seed** (the hold-to-loop marker).
+- **Bar lines** (plugin): where the DAW says its bars start (CLAP `bar_start`, `bar_number`); the band's bar 1 is the
+  DAW's, through a time signature change. **Meter** (param 81): the DAW's time signature, or one picked over it.
+- **MIDI tuning** (plugin, param 82): how MIDI out carries the exact pitch: **rounded** (nearest key), **MPE** (a channel
+  and a pitch bend per note), **MTS-ESP** (ODDSound's microtuning link: the plugin is the **tuning master** and retunes
+  the keys of the synths listening).
+- **Asleep** (plugin): stopped, nothing ringing for half a second: the engine outputs silence and skips its work.
 
 ## The work (how a change gets made: `.claude/CLAUDE.md` has the full loop)
 - **Pass**: one round of Flah's requests, from questions to the GitHub upload list.

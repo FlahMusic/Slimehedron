@@ -12,7 +12,7 @@ fn render(st: &mut Studio, secs: f64, playing: bool, bpm: f64, beat: &mut f64, i
     let mut out = Vec::with_capacity(256);
     for b in 0..n {
         let ev: Vec<InEv> = input.iter().filter(|(blk, _)| *blk == b).map(|(_, e)| *e).collect();
-        let tr = Transport { playing, bpm, beat: *beat, tsig_num: 4, tsig_den: 4 };
+        let tr = Transport { playing, bpm, beat: *beat, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 };
         out.clear();
         st.process(&tr, &ev, &mut bl, &mut br, &mut out);
         for e in &out {
@@ -42,6 +42,184 @@ fn stopped_and_untouched_is_silent() {
     assert_eq!(peak(&l), 0.0);
     assert_eq!(peak(&r), 0.0);
     assert!(m.is_empty());
+}
+
+/// Play `secs` with the transport the closure gives for each block's beat; the kicks' and snares' beats (MIDI out)
+fn kicks_and_snares(st: &mut Studio, secs: f64, bpm: f64, tr: impl Fn(f64) -> Transport) -> (Vec<f64>, Vec<f64>) {
+    let mut beat = 0.0;
+    let (mut k, mut s) = (vec![], vec![]);
+    let mut bl = vec![0f32; BLOCK];
+    let mut br = vec![0f32; BLOCK];
+    let mut out = Vec::with_capacity(256);
+    for b in 0..(secs * SR) as usize / BLOCK {
+        let mut t = tr(beat);
+        t.beat = beat;
+        t.bpm = bpm;
+        t.playing = true;
+        out.clear();
+        st.process(&t, &[], &mut bl, &mut br, &mut out);
+        for e in &out {
+            if e.on && e.ch == CH_DRUM {
+                let at = ((b * BLOCK + e.at) as f64 / SR * bpm / 60.0 * 1000.0).round() / 1000.0;
+                if e.key == 36 {
+                    k.push(at);
+                } else if e.key == 38 || e.key == 37 {
+                    s.push(at);
+                }
+            }
+        }
+        beat += BLOCK as f64 / SR * bpm / 60.0;
+    }
+    (k, s)
+}
+
+fn near(xs: &[f64], want: f64) -> bool {
+    xs.iter().any(|&x| (x - want).abs() < 0.02)
+}
+
+#[test]
+fn six_eight_is_not_a_waltz_and_odd_daw_meters_all_play() {
+    // the DAW says 6/8: kick on 1, snare on the second dotted quarter (beat 1.5), never the waltz's 2 and 3
+    let mut st = Studio::new(SR, 7);
+    st.s.band_on = false;
+    st.changed();
+    let (k, s) = kicks_and_snares(&mut st, 6.0, 120.0, |_| Transport { tsig_num: 6, tsig_den: 8, ..Default::default() });
+    for bar in 0..3 {
+        let b0 = bar as f64 * 3.0;
+        assert!(near(&k, b0), "6/8 bar {} no kick at {}: {:?}", bar, b0, k);
+        assert!(near(&s, b0 + 1.5), "6/8 bar {} no snare at {}: {:?}", bar, b0 + 1.5, s);
+        assert!(!near(&s, b0 + 1.0), "6/8 played as a waltz: {:?}", s);
+    }
+    // meters the site never had: 2/4, 12/8, 7/4 still get a drummer
+    for (n, d, bar_beats) in [(2u32, 4u32, 2.0), (12, 8, 6.0), (7, 4, 7.0)] {
+        let mut st = Studio::new(SR, 7);
+        let (k, _) = kicks_and_snares(&mut st, 8.0, 120.0, |_| Transport { tsig_num: n, tsig_den: d, ..Default::default() });
+        assert!(near(&k, bar_beats) && near(&k, 2.0 * bar_beats), "{}/{}: no kick on the bar lines: {:?}", n, d, k);
+    }
+}
+
+#[test]
+fn the_bars_follow_the_daws_bar_lines_through_a_meter_change() {
+    // 4 bars of 4/4, then the DAW switches to 3/4 at bar 5 (beat 16): from there a bar is 3 beats long, starting AT
+    // beat 16 (counting 3/4 bars from beat 0 would put them at 15, 18, 21: the old engine's mistake)
+    let mut st = Studio::new(SR, 9);
+    st.s.band_on = false;
+    st.changed();
+    let (k, s) = kicks_and_snares(&mut st, 14.0, 120.0, |b| {
+        if b < 16.0 - 1e-9 {
+            Transport { tsig_num: 4, tsig_den: 4, bar_beat: (b / 4.0).floor() * 4.0, bar_no: (b / 4.0).floor() as i64, ..Default::default() }
+        } else {
+            let bar = ((b - 16.0) / 3.0).floor();
+            Transport { tsig_num: 3, tsig_den: 4, bar_beat: 16.0 + bar * 3.0, bar_no: 4 + bar as i64, ..Default::default() }
+        }
+    });
+    for b0 in [16.0, 19.0, 22.0, 25.0] {
+        assert!(near(&k, b0), "no kick on the 3/4 bar line {}: {:?}", b0, k);
+        assert!(near(&s, b0 + 1.0) && near(&s, b0 + 2.0), "no waltz snares after {}: {:?}", b0, s);
+    }
+    assert!(!near(&k, 15.0) && !near(&k, 18.0), "3/4 bars counted from beat 0: {:?}", k);
+    // playing in from the middle of the song lands on the same bar lines
+    let mut st = Studio::new(SR, 9);
+    st.s.band_on = false;
+    st.changed();
+    let mut beat: f64 = 20.0;
+    let (mut k2, mut out) = (vec![], Vec::with_capacity(256));
+    let (mut bl, mut br) = (vec![0f32; BLOCK], vec![0f32; BLOCK]);
+    for b in 0..(4.0 * SR) as usize / BLOCK {
+        let bar = ((beat - 16.0) / 3.0).floor();
+        let t = Transport { playing: true, bpm: 120.0, beat, tsig_num: 3, tsig_den: 4, bar_beat: 16.0 + bar * 3.0, bar_no: 4 + bar as i64 };
+        out.clear();
+        st.process(&t, &[], &mut bl, &mut br, &mut out);
+        for e in out.iter().filter(|e| e.on && e.ch == CH_DRUM && e.key == 36) {
+            k2.push(20.0 + ((b * BLOCK + e.at) as f64 / SR * 2.0 * 1000.0).round() / 1000.0);
+        }
+        beat += BLOCK as f64 / SR * 2.0;
+    }
+    assert!(near(&k2, 22.0) && near(&k2, 25.0), "started mid-song: kicks off the bar lines: {:?}", k2);
+}
+
+#[test]
+fn microtonal_songs_reach_midi_out_exact_in_mpe() {
+    // a scale with notes between the piano's keys: in MPE every pitched note heard from the MIDI out is a note of the
+    // scale to within a cent; rounded, they all sit on the piano (the old way)
+    let idx = crate::music::scales::SCALES.iter().position(|s| s.cents.iter().any(|c| (*c as f64).rem_euclid(100.0) > 0.5)).expect("a microtonal scale");
+    let sc = &crate::music::scales::SCALES[idx];
+    for mode in [1u8, 0] {
+        let mut st = Studio::new(SR, 11);
+        st.s.scale = idx;
+        st.s.midi_tune = mode;
+        st.changed();
+        let mut beat = 0.0;
+        let (_, _, m) = render(&mut st, 10.0, true, 110.0, &mut beat, &[]);
+        let root = st.root();
+        let mut bend = [0.0f64; 17];
+        let (mut n, mut off_piano) = (0, 0);
+        for (_, e) in &m {
+            match e.raw {
+                Some([s, l, h]) if s & 0xF0 == 0xE0 => bend[((s & 0x0F) + 1) as usize] = ((((h as u16) << 7) | l as u16) as f64 - 8192.0) / 8192.0 * 48.0,
+                None if e.on && e.ch != CH_DRUM && e.ch != midiout::MPE_DRUMS => {
+                    let p = e.key as f64 + if mode == 1 { bend[e.ch as usize] } else { 0.0 };
+                    let pc = ((p - root) * 100.0).rem_euclid(1200.0);
+                    let d = sc.cents.iter().map(|&c| { let x = (pc - c as f64).rem_euclid(1200.0); x.min(1200.0 - x) }).fold(f64::INFINITY, f64::min);
+                    if mode == 1 {
+                        assert!(d < 1.0, "MPE note {} is {} cents off the scale", p, d);
+                    }
+                    n += 1;
+                    if (p - p.round()).abs() > 0.05 {
+                        off_piano += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(n > 20, "mode {}: only {} notes", mode, n);
+        if mode == 1 {
+            assert!(off_piano > 0, "MPE sent no note between the keys");
+        } else {
+            assert_eq!(off_piano, 0);
+        }
+    }
+}
+
+#[test]
+fn a_meter_picked_over_the_daws_holds() {
+    // the DAW says 4/4; the meter is set to 3/4: bars of 3 beats from the song's start
+    let mut st = Studio::new(SR, 3);
+    st.s.meter = 2;
+    st.s.band_on = false;
+    st.changed();
+    let (k, s) = kicks_and_snares(&mut st, 6.0, 120.0, |b| Transport { tsig_num: 4, tsig_den: 4, bar_beat: (b / 4.0).floor() * 4.0, bar_no: (b / 4.0).floor() as i64, ..Default::default() });
+    for b0 in [0.0, 3.0, 6.0, 9.0] {
+        assert!(near(&k, b0), "override 3/4: no kick at {}: {:?}", b0, k);
+        assert!(near(&s, b0 + 1.0), "override 3/4: no snare at {}: {:?}", b0 + 1.0, s);
+    }
+}
+
+#[test]
+fn stopped_engine_sleeps_after_its_tail_and_a_note_wakes_it() {
+    let mut st = Studio::new(SR, 5);
+    let mut beat = 0.0;
+    render(&mut st, 6.0, true, 100.0, &mut beat, &[]);
+    assert!(!st.asleep(), "asleep while playing");
+    // stop: the notes and the room ring out first (no sleeping through a tail)
+    let (l, _, _) = render(&mut st, 0.3, false, 100.0, &mut beat, &[]);
+    assert!(!st.asleep(), "slept through the tail");
+    assert!(peak(&l) > 1e-4, "no tail after stop: {}", peak(&l));
+    let (l, _, _) = render(&mut st, 8.0, false, 100.0, &mut beat, &[]);
+    assert!(st.asleep(), "still awake 8 s after stop");
+    // once asleep it is exact silence
+    let tail = &l[l.len() - 48000..];
+    assert_eq!(peak(tail), 0.0);
+    // a key wakes it at once and sounds
+    let (l, _, _) = render(&mut st, 0.2, false, 100.0, &mut beat, &[(0, InEv::NoteOn { at: 0, key: 60, vel: 0.8 })]);
+    assert!(!st.asleep());
+    assert!(peak(&l) > 1e-3, "a note while asleep made no sound: {}", peak(&l));
+    // and play wakes it
+    render(&mut st, 8.0, false, 100.0, &mut beat, &[]);
+    assert!(st.asleep());
+    let (l, _, _) = render(&mut st, 2.0, true, 100.0, &mut beat, &[]);
+    assert!(!st.asleep());
+    assert!(peak(&l) > 1e-3);
 }
 
 #[test]

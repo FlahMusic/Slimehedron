@@ -262,3 +262,95 @@ fn the_ports_are_what_a_daw_expects() {
         assert!(((*h.p).get_extension.unwrap())(h.p, c"clap.nonsense".as_ptr()).is_null());
     }
 }
+
+#[test]
+fn the_band_lands_on_the_hosts_bar_lines_after_a_meter_change() {
+    // the host: 4/4 for 4 bars, then 3/4 from beat 16 (bar 5), telling where each bar starts (CLAP bar_start/bar_number)
+    let h = Host::new();
+    h.block(vec![], vec![param(41, 0.0)], None); // band off: the kit alone
+    let (mut beat, mut kicks) = (0.0f64, vec![]);
+    for b in 0..(14.0 * SR / N as f64) as usize {
+        let mut t = transport(beat, 120.0);
+        let (num, bar_beat, bar_no) = if beat < 16.0 - 1e-9 { (4, (beat / 4.0).floor() * 4.0, (beat / 4.0).floor()) } else {
+            let k = ((beat - 16.0) / 3.0).floor();
+            (3, 16.0 + k * 3.0, 4.0 + k)
+        };
+        t.tsig_num = num;
+        t.bar_start = (bar_beat * CLAP_BEATTIME_FACTOR as f64) as i64;
+        t.bar_number = bar_no as i32;
+        let (_, _, m) = h.block(vec![], vec![], Some(t));
+        for (at, d) in m {
+            if d == [0x91, 36, d[2]] && d[2] > 0 {
+                kicks.push(((b * N + at as usize) as f64 / SR * 2.0 * 100.0).round() / 100.0);
+            }
+        }
+        beat += N as f64 / SR * 2.0;
+    }
+    for b0 in [16.0, 19.0, 22.0, 25.0] {
+        assert!(kicks.iter().any(|&k| (k - b0).abs() < 0.03), "no kick on the host's 3/4 bar line {}: {:?}", b0, kicks);
+    }
+    assert!(!kicks.iter().any(|&k| (k - 18.0).abs() < 0.03), "3/4 counted from beat 0: {:?}", kicks);
+}
+
+/// a scale with notes between the piano's keys (its index, for the "scale" parameter)
+fn micro_scale() -> f64 {
+    slimehedron_core::music::scales::SCALES.iter().position(|s| s.cents.iter().any(|c| (*c as f64).rem_euclid(100.0) > 0.5)).unwrap() as f64
+}
+
+fn play(h: &Host, secs: f64) -> Vec<(u32, [u8; 3])> {
+    let mut m = vec![];
+    let mut beat = 0.0;
+    for _ in 0..(secs * SR / N as f64) as usize {
+        let (_, _, o) = h.block(vec![], vec![], Some(transport(beat, 110.0)));
+        m.extend(o);
+        beat += N as f64 / SR * 110.0 / 60.0;
+    }
+    m
+}
+
+#[test]
+fn mpe_out_bends_each_note_on_its_own_channel() {
+    let h = Host::new();
+    h.block(vec![], vec![param(params::ID_MIDI_TUNE, 1.0), param(2, micro_scale())], None);
+    let m = play(&h, 8.0);
+    // the zone went out: MCM (RPN 6) on channel 1
+    assert!(m.windows(3).any(|w| w[0].1 == [0xB0, 101, 0] && w[1].1 == [0xB0, 100, 6] && w[2].1[0] == 0xB0 && w[2].1[1] == 6), "no MPE zone message");
+    let ons: Vec<[u8; 3]> = m.iter().map(|e| e.1).filter(|d| d[0] & 0xF0 == 0x90 && d[2] > 0).collect();
+    let bends = m.iter().filter(|e| e.1[0] & 0xF0 == 0xE0 && (e.1[1], e.1[2]) != (0, 64)).count();
+    assert!(ons.iter().any(|d| (1..=14).contains(&(d[0] & 0x0F))), "no notes on member channels");
+    assert!(ons.iter().any(|d| d[0] == 0x9F), "the drums are not on channel 16");
+    assert!(ons.iter().all(|d| d[0] & 0x0F != 0), "a note on the manager channel");
+    assert!(bends > 0, "no note between the keys was bent");
+}
+
+/// Loads ODDSound's LIBMTS.dll (a downloaded binary), so it runs only when asked for:
+/// `cargo test --release -p slimehedron-plugin -- --ignored mts_esp`
+#[test]
+#[ignore]
+fn mts_esp_master_tunes_the_keys_it_sends() {
+    // ODDSound's own library: the copy the installer ships (vst/installer/mts), as a DAW's machine would have it
+    let lib = mts::lib_at(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../installer/mts/LIBMTS.dll")).expect("LIBMTS.dll did not load");
+    let h = Host::new();
+    h.block(vec![], vec![param(params::ID_MIDI_TUNE, 2.0), param(2, micro_scale())], None);
+    // the host answers the plugin's request_callback on its main thread
+    unsafe { ((*h.p).on_main_thread.unwrap())(h.p) };
+    assert_eq!(mts::STATUS.load(Ordering::Relaxed), 1, "not the master");
+    let m = play(&h, 8.0);
+    // what a client synth reads for the melody's channel: every key the melody played, tuned; some between the keys
+    let table = unsafe { std::slice::from_raw_parts((lib.multi_table.unwrap())(0), 128) };
+    let (mut n, mut off) = (0, 0);
+    for d in m.iter().map(|e| e.1).filter(|d| d[0] == 0x90 && d[2] > 0) {
+        let k = d[1] as usize;
+        let cents = 1200.0 * (table[k] / (440.0 * 2f64.powf((k as f64 - 69.0) / 12.0))).log2();
+        assert!(cents.abs() < 100.0, "key {} tuned {} cents away", k, cents);
+        n += 1;
+        if cents.abs() > 1.0 {
+            off += 1;
+        }
+    }
+    assert!(n > 10 && off > 0, "{} melody notes, {} tuned between the keys", n, off);
+    // switched off: the link is let go
+    h.block(vec![], vec![param(params::ID_MIDI_TUNE, 0.0)], None);
+    unsafe { ((*h.p).on_main_thread.unwrap())(h.p) };
+    assert_eq!(mts::STATUS.load(Ordering::Relaxed), 0);
+}

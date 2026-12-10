@@ -6,6 +6,7 @@
 //! other; the audio thread carries changes into the engine at the top of each block.
 
 pub mod gui;
+pub mod mts;
 pub mod params;
 pub mod shared;
 
@@ -57,7 +58,7 @@ static DESCRIPTOR: clap_plugin_descriptor = clap_plugin_descriptor {
     url: c"https://github.com/FlahMusic/Slimehedron".as_ptr(),
     manual_url: c"".as_ptr(),
     support_url: c"".as_ptr(),
-    version: c"0.2.0".as_ptr(),
+    version: c"0.3.0".as_ptr(),
     description: c"Slimehedron's studio: the slime tank, the band and the sequencer, on your DAW's clock.".as_ptr(),
     features: &FEATURES.0 as *const _ as *const *const c_char,
 };
@@ -81,6 +82,10 @@ pub struct Instance {
     view: View,
     view_n: u32,
     gui: Option<gui::Gui>,
+    /// MTS-ESP: this instance as the tuning master (main thread switches it; the audio thread tunes notes)
+    mts: mts::Master,
+    mts_asked: std::sync::atomic::AtomicBool,
+    mts_tried: bool,
 }
 
 /// # Safety
@@ -177,6 +182,9 @@ unsafe extern "C" fn activate(p: *const clap_plugin, sr: f64, _min: u32, _max: u
     i.sr = sr;
     i.seen_gen = 0;
     i.seen_extra = 0;
+    // a song saved with MIDI out on MTS-ESP joins the link as it loads
+    let want = mts_wanted(i);
+    i.mts.want(want);
     true
 }
 
@@ -202,13 +210,18 @@ unsafe extern "C" fn reset(p: *const clap_plugin) {
 
 unsafe fn read_transport(t: *const clap_event_transport, last_bpm: f64) -> Transport {
     if t.is_null() {
-        return Transport { playing: false, bpm: last_bpm, beat: 0.0, tsig_num: 4, tsig_den: 4 };
+        return Transport { playing: false, bpm: last_bpm, beat: 0.0, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 };
     }
     let t = &*t;
     let bpm = if t.flags & CLAP_TRANSPORT_HAS_TEMPO != 0 && t.tempo > 1.0 { t.tempo } else { last_bpm };
-    let beat = if t.flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE != 0 { t.song_pos_beats as f64 / CLAP_BEATTIME_FACTOR as f64 } else { 0.0 };
+    let timeline = t.flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE != 0;
+    let beat = if timeline { t.song_pos_beats as f64 / CLAP_BEATTIME_FACTOR as f64 } else { 0.0 };
     let (num, den) = if t.flags & CLAP_TRANSPORT_HAS_TIME_SIGNATURE != 0 && t.tsig_num > 0 && t.tsig_denom > 0 { (t.tsig_num as u32, t.tsig_denom as u32) } else { (4, 4) };
-    Transport { playing: t.flags & CLAP_TRANSPORT_IS_PLAYING != 0, bpm, beat, tsig_num: num, tsig_den: den }
+    // the DAW's own bar line (it knows where its bars start after a time signature change; beats / meter does not)
+    let bar_beat = t.bar_start as f64 / CLAP_BEATTIME_FACTOR as f64;
+    let bar_ok = timeline && bar_beat.is_finite() && bar_beat <= beat + 1e-6 && t.bar_number >= 0;
+    Transport { playing: t.flags & CLAP_TRANSPORT_IS_PLAYING != 0, bpm, beat, tsig_num: num, tsig_den: den,
+        bar_beat: if bar_ok { bar_beat } else { f64::NAN }, bar_no: if bar_ok { t.bar_number as i64 } else { 0 } }
 }
 
 unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> clap_process_status {
@@ -309,6 +322,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
     i.outev.clear();
     let mut done = 0;
     let mut chunk_ev = std::mem::take(&mut i.chunk);
+    let mut silent = true;
     while done < n {
         let m = (n - done).min(MAXBLOCK);
         let mut t = tr;
@@ -328,9 +342,25 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
         for e in i.outev[before..].iter_mut() {
             e.at += done;
         }
+        silent &= st.asleep();
         done += m;
     }
     i.chunk = chunk_ev;
+    // MTS-ESP wanted on or off: ask for the main thread (joining the link is not for the audio thread)
+    let want_mts = i.settings.midi_tune == 2;
+    if !want_mts {
+        i.mts_tried = false;
+    }
+    if want_mts != i.mts.is_on() && !(want_mts && i.mts_tried) {
+        i.mts_tried |= want_mts; // one try a switch-on (another master, or no LIBMTS.dll: the window says so)
+        if !i.mts_asked.swap(true, Ordering::AcqRel) && !i.host.is_null() {
+            if let Some(rc) = (*i.host).request_callback {
+                rc(i.host);
+            }
+        }
+    }
+    // asleep (stopped, nothing ringing): tell the host the block is silence, so it can skip what comes after us
+    (*pr.audio_outputs).constant_mask = if silent { u64::MAX } else { 0 };
     for c in 2..out.channel_count as usize {
         let ch = *out.data32.add(c);
         if !ch.is_null() {
@@ -342,11 +372,20 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
     if let Some(push) = oe.try_push {
         for e in i.outev.iter() {
             let ch = (e.ch.clamp(1, 16) - 1) & 0x0F;
+            // MTS-ESP: the key is tuned to the note's exact pitch before the note leaves
+            if e.on && e.hz > 0.0 {
+                i.mts.tune(e.ch, e.key, e.hz as f64);
+            }
+            let data = match e.raw {
+                Some(m) => m,
+                None if e.on => [0x90 | ch, e.key & 0x7F, e.vel.clamp(1, 127)],
+                None => [0x80 | ch, e.key & 0x7F, 0],
+            };
             let m = clap_event_midi {
                 header: clap_event_header { size: std::mem::size_of::<clap_event_midi>() as u32, time: e.at.min(n.saturating_sub(1)) as u32,
                     space_id: CLAP_CORE_EVENT_SPACE_ID, type_: CLAP_EVENT_MIDI, flags: 0 },
                 port_index: 0,
-                data: if e.on { [0x90 | ch, e.key & 0x7F, e.vel.clamp(1, 127)] } else { [0x80 | ch, e.key & 0x7F, 0] },
+                data,
             };
             push(oe, &m.header);
         }
@@ -587,7 +626,16 @@ unsafe extern "C" fn get_extension(_p: *const clap_plugin, id: *const c_char) ->
     }
 }
 
-unsafe extern "C" fn on_main_thread(_p: *const clap_plugin) {}
+/// MIDI out's tuning wants MTS-ESP on or off: the link is joined and left here, on the main thread (the audio thread asks)
+fn mts_wanted(i: &Instance) -> bool {
+    params::by_id(params::ID_MIDI_TUNE).is_some_and(|(k, _)| i.shared.get(k).round() as u8 == 2)
+}
+unsafe extern "C" fn on_main_thread(p: *const clap_plugin) {
+    let i = inst(p);
+    i.mts_asked.store(false, Ordering::Release);
+    let want = mts_wanted(i);
+    i.mts.want(want);
+}
 
 // ---- the factory and the entry point the host looks up by name --------------------------------
 
@@ -635,6 +683,9 @@ unsafe extern "C" fn factory_create(_f: *const clap_plugin_factory, host: *const
         view: View::default(),
         view_n: 0,
         gui: None,
+        mts: mts::Master::new(),
+        mts_asked: std::sync::atomic::AtomicBool::new(false),
+        mts_tried: false,
     }));
     (*b).clap.plugin_data = b as *mut c_void;
     &(*b).clap

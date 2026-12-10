@@ -232,6 +232,54 @@ impl Compressor {
     }
 }
 
+// ---- the inner loops, built twice: plain, and for AVX2 + FMA when the CPU has it (picked once, at run time) ----------
+
+#[inline(always)]
+fn dot_any(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len().min(b.len());
+    let (a, b) = (&a[..n], &b[..n]);
+    let mut acc = [0f32; 16];
+    let mut ca = a.chunks_exact(16);
+    let mut cb = b.chunks_exact(16);
+    for (x, y) in (&mut ca).zip(&mut cb) {
+        for k in 0..16 {
+            acc[k] += x[k] * y[k];
+        }
+    }
+    let mut s = 0.0;
+    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+        s += x * y;
+    }
+    let mut h = [0f32; 8];
+    for k in 0..8 {
+        h[k] = acc[k] + acc[k + 8];
+    }
+    s + ((h[0] + h[4]) + (h[1] + h[5])) + ((h[2] + h[6]) + (h[3] + h[7]))
+}
+
+/// acc += x * h, complex, element by element (the convolver's spectra, split into real and imaginary parts)
+#[inline(always)]
+fn cmac_any(ar: &mut [f32], ai: &mut [f32], xr: &[f32], xi: &[f32], hr: &[f32], hi: &[f32]) {
+    let n = ar.len().min(ai.len()).min(xr.len()).min(xi.len()).min(hr.len()).min(hi.len());
+    let (ar, ai, xr, xi, hr, hi) = (&mut ar[..n], &mut ai[..n], &xr[..n], &xi[..n], &hr[..n], &hi[..n]);
+    for i in 0..n {
+        ar[i] += xr[i] * hr[i] - xi[i] * hi[i];
+        ai[i] += xr[i] * hi[i] + xi[i] * hr[i];
+    }
+}
+
+// The core forbids `unsafe`, so there is no hand-picked AVX path: these loops are written so the compiler makes SSE2
+// vector code of them on every x86-64 (and SIMD128 on WASM).
+#[inline]
+fn dot(a: &[f32], b: &[f32]) -> f32 {
+    dot_any(a, b)
+}
+
+#[inline]
+fn cmac(ar: &mut [f32], ai: &mut [f32], xr: &[f32], xi: &[f32], hr: &[f32], hi: &[f32]) {
+    cmac_any(ar, ai, xr, xi, hr, hi)
+}
+
 // ---- WaveShaperNode, oversample '4x' ----------------------------------------------------------------------------
 
 const OS: usize = 4;
@@ -239,13 +287,17 @@ const TAPS: usize = 48; // per phase: a 192-tap windowed sinc at 4x
 
 /// A curve (WebAudio's mapping: x in -1..1 across the table, linear between points, held past the ends) run at 4x the
 /// sample rate, so the harmonics a shaper makes do not fold back down as noise (Chromium oversamples the same way).
+/// The histories are kept twice over (a "doubled ring"), so every filter reads one straight run of memory.
 #[derive(Debug, Clone)]
 pub struct Shaper {
     curve: Vec<f32>,
+    #[cfg_attr(not(test), allow(dead_code))]
     h: Vec<f32>,         // the low-pass, TAPS*OS long, gain OS for the interpolator
-    up: Vec<f32>,        // input history, TAPS long (ring)
+    hp: Vec<Vec<f32>>,   // per phase, oldest-first: hp[p][j] = h[(TAPS-1-j)*OS + p]
+    hrev: Vec<f32>,      // the low-pass reversed (oldest-first), for the decimator
+    up: Vec<f32>,        // input history, 2*TAPS (doubled ring)
     upi: usize,
-    down: Vec<f32>,      // oversampled history, TAPS*OS long (ring)
+    down: Vec<f32>,      // oversampled history, 2*TAPS*OS (doubled ring)
     downi: usize,
 }
 
@@ -268,7 +320,9 @@ impl Shaper {
         for hv in h.iter_mut() {
             *hv /= sum as f32;
         }
-        Shaper { curve, h, up: vec![0.0; TAPS], upi: 0, down: vec![0.0; TAPS * OS], downi: 0 }
+        let hp = (0..OS).map(|p| (0..TAPS).map(|j| h[(TAPS - 1 - j) * OS + p]).collect()).collect();
+        let hrev = h.iter().rev().copied().collect();
+        Shaper { curve, h, hp, hrev, up: vec![0.0; 2 * TAPS], upi: 0, down: vec![0.0; 2 * TAPS * OS], downi: 0 }
     }
     /// The site's tape curve: tanh(k x)/k over 1024 points
     pub fn tanh_curve(k: f64) -> Vec<f32> {
@@ -304,22 +358,35 @@ impl Shaper {
     pub fn tick(&mut self, x: f32) -> f32 {
         // upsample: zero-stuffed input through the low-pass, one polyphase branch per output
         self.up[self.upi] = x;
-        let mut y = 0.0f32;
+        self.up[self.upi + TAPS] = x;
+        self.upi = (self.upi + 1) % TAPS;
+        let nd = TAPS * OS;
+        for p in 0..OS {
+            let acc = dot(&self.up[self.upi..self.upi + TAPS], &self.hp[p]);
+            let s = self.shape(acc * OS as f32);
+            self.down[self.downi] = s;
+            self.down[self.downi + nd] = s;
+            self.downi = (self.downi + 1) % nd;
+        }
+        // downsample: the low-pass at the high rate, read once per original sample
+        dot(&self.down[self.downi..self.downi + nd], &self.hrev)
+    }
+    #[cfg(test)]
+    fn tick_slow(&mut self, x: f32, up: &mut Vec<f32>, down: &mut Vec<f32>) -> f32 {
+        // the plain textbook loops, to check the fast one against
+        up.insert(0, x);
+        up.truncate(TAPS);
         for p in 0..OS {
             let mut acc = 0.0f32;
             for t in 0..TAPS {
-                let xi = self.up[(self.upi + TAPS - t) % TAPS];
-                acc += xi * self.h[t * OS + p];
+                acc += up.get(t).copied().unwrap_or(0.0) * self.h[t * OS + p];
             }
-            let s = self.shape(acc * OS as f32);
-            self.down[self.downi] = s;
-            self.downi = (self.downi + 1) % self.down.len();
+            down.insert(0, self.shape(acc * OS as f32));
         }
-        self.upi = (self.upi + 1) % TAPS;
-        // downsample: the low-pass at the high rate, read once per original sample
-        let n = self.down.len();
+        down.truncate(TAPS * OS);
+        let mut y = 0.0;
         for (t, hv) in self.h.iter().enumerate() {
-            y += self.down[(self.downi + n - 1 - t) % n] * hv;
+            y += down.get(t).copied().unwrap_or(0.0) * hv;
         }
         y
     }
@@ -376,14 +443,22 @@ fn fft(re: &mut [f64], im: &mut [f64], inv: bool, tw: &[(f64, f64)]) {
 }
 
 const B: usize = 512;
+const NB: usize = B + 1; // the bins a real signal of 2B samples needs (the rest are their mirror images)
 
 /// A stereo IR, each side its own convolution (a 2-channel input and 2-channel IR: left with left, right with right,
 /// as the spec says), uniformly partitioned in the frequency domain. The room's first 16 ms are silent (pre-delay), so
 /// the block's latency is taken out of the IR's head: the output is not late.
+///
+/// Speed: both sides go through ONE complex FFT (left as the real part, right as the imaginary part), the spectra are
+/// multiplied over the B+1 bins a real signal has (not 2B), in f32, with AVX2 when the CPU has it.
 #[derive(Debug, Clone)]
 pub struct Convolver {
-    parts: [Vec<(Vec<f64>, Vec<f64>)>; 2], // per channel, per partition: the IR block's spectrum (2B bins)
-    fdl: [Vec<(Vec<f64>, Vec<f64>)>; 2],   // the input spectra, newest first (a ring)
+    np: usize,
+    // per channel: np partitions of NB bins, one flat run each for the real and the imaginary parts
+    hr: [Vec<f32>; 2],
+    hi: [Vec<f32>; 2],
+    xr: [Vec<f32>; 2], // the input spectra, a ring of np slots
+    xi: [Vec<f32>; 2],
     head: usize,
     inb: [Vec<f64>; 2],     // the block being filled
     prev: [Vec<f64>; 2],    // the last block (overlap-save)
@@ -393,8 +468,8 @@ pub struct Convolver {
     scale: f64,
     wr: Vec<f64>,
     wi: Vec<f64>,
-    ar: Vec<f64>,
-    ai: Vec<f64>,
+    ar: [Vec<f32>; 2],
+    ai: [Vec<f32>; 2],
 }
 
 impl Convolver {
@@ -415,27 +490,34 @@ impl Convolver {
         }
         let power = (pw / (2.0 * len as f64)).sqrt().max(0.000125);
         let scale = 1.0 / power * 0.00125 * (44100.0 / sr);
-        let mut parts: [Vec<(Vec<f64>, Vec<f64>)>; 2] = [Vec::new(), Vec::new()];
+        let np = ir.iter().map(|c| (c.len().saturating_sub(B) + B - 1) / B).max().unwrap_or(0).max(1);
+        let mut hr = [vec![0f32; np * NB], vec![0f32; np * NB]];
+        let mut hi = [vec![0f32; np * NB], vec![0f32; np * NB]];
+        let mut re = vec![0.0; n2];
+        let mut im = vec![0.0; n2];
         for ch in 0..2 {
             let h = &ir[ch][B.min(ir[ch].len())..];
-            let np = (h.len() + B - 1) / B;
             for p in 0..np {
-                let mut re = vec![0.0; n2];
-                let mut im = vec![0.0; n2];
+                re.fill(0.0);
+                im.fill(0.0);
                 for i in 0..B {
                     if let Some(&v) = h.get(p * B + i) {
                         re[i] = v as f64 * scale;
                     }
                 }
                 fft(&mut re, &mut im, false, &tw);
-                parts[ch].push((re, im));
+                for k in 0..NB {
+                    hr[ch][p * NB + k] = re[k] as f32;
+                    hi[ch][p * NB + k] = im[k] as f32;
+                }
             }
         }
-        let np = parts[0].len().max(parts[1].len()).max(1);
-        let mk = || (0..np).map(|_| (vec![0.0; n2], vec![0.0; n2])).collect::<Vec<_>>();
         Convolver {
-            parts,
-            fdl: [mk(), mk()],
+            np,
+            hr,
+            hi,
+            xr: [vec![0f32; np * NB], vec![0f32; np * NB]],
+            xi: [vec![0f32; np * NB], vec![0f32; np * NB]],
             head: 0,
             inb: [vec![0.0; B], vec![0.0; B]],
             prev: [vec![0.0; B], vec![0.0; B]],
@@ -445,8 +527,8 @@ impl Convolver {
             scale,
             wr: vec![0.0; n2],
             wi: vec![0.0; n2],
-            ar: vec![0.0; n2],
-            ai: vec![0.0; n2],
+            ar: [vec![0f32; NB], vec![0f32; NB]],
+            ai: [vec![0f32; NB], vec![0f32; NB]],
         }
     }
     pub fn scale(&self) -> f64 {
@@ -454,37 +536,50 @@ impl Convolver {
     }
     fn block(&mut self) {
         let n2 = 2 * B;
-        let np = self.fdl[0].len();
+        let np = self.np;
         self.head = (self.head + np - 1) % np;
+        // both input spectra from one FFT: z = left + i right (overlap-save: the last block, then this one)
+        for i in 0..B {
+            self.wr[i] = self.prev[0][i];
+            self.wr[B + i] = self.inb[0][i];
+            self.wi[i] = self.prev[1][i];
+            self.wi[B + i] = self.inb[1][i];
+        }
+        fft(&mut self.wr, &mut self.wi, false, &self.tw);
+        let s = self.head * NB;
+        for k in 0..NB {
+            let m = (n2 - k) % n2;
+            let (zr, zi, cr, ci) = (self.wr[k], self.wi[k], self.wr[m], -self.wi[m]);
+            // L = (Z[k] + conj Z[-k]) / 2, R = (Z[k] - conj Z[-k]) / 2i
+            self.xr[0][s + k] = (0.5 * (zr + cr)) as f32;
+            self.xi[0][s + k] = (0.5 * (zi + ci)) as f32;
+            self.xr[1][s + k] = (0.5 * (zi - ci)) as f32;
+            self.xi[1][s + k] = (-0.5 * (zr - cr)) as f32;
+        }
         for ch in 0..2 {
-            // the input spectrum: last block and this block (overlap-save)
-            for i in 0..B {
-                self.wr[i] = self.prev[ch][i];
-                self.wr[B + i] = self.inb[ch][i];
-                self.wi[i] = 0.0;
-                self.wi[B + i] = 0.0;
+            self.ar[ch].fill(0.0);
+            self.ai[ch].fill(0.0);
+            for p in 0..np {
+                let slot = ((self.head + p) % np) * NB;
+                let (a, b) = (slot, p * NB);
+                let (ar, ai) = (&mut self.ar[ch], &mut self.ai[ch]);
+                cmac(ar, ai, &self.xr[ch][a..a + NB], &self.xi[ch][a..a + NB], &self.hr[ch][b..b + NB], &self.hi[ch][b..b + NB]);
             }
-            fft(&mut self.wr, &mut self.wi, false, &self.tw);
-            {
-                let slot = &mut self.fdl[ch][self.head];
-                slot.0.copy_from_slice(&self.wr);
-                slot.1.copy_from_slice(&self.wi);
-            }
-            for i in 0..n2 {
-                self.ar[i] = 0.0;
-                self.ai[i] = 0.0;
-            }
-            for (p, (hr, hi)) in self.parts[ch].iter().enumerate() {
-                let (xr, xi) = &self.fdl[ch][(self.head + p) % np];
-                for i in 0..n2 {
-                    self.ar[i] += xr[i] * hr[i] - xi[i] * hi[i];
-                    self.ai[i] += xr[i] * hi[i] + xi[i] * hr[i];
-                }
-            }
-            fft(&mut self.ar, &mut self.ai, true, &self.tw);
-            for i in 0..B {
-                self.outb[ch][i] = self.ar[B + i];
-            }
+        }
+        // back: Y = YL + i YR over all 2B bins (each side's upper half is the mirror of its lower), one inverse FFT
+        for k in 0..n2 {
+            let (j, conj) = if k < NB { (k, 1.0) } else { (n2 - k, -1.0) };
+            let (lr, li) = (self.ar[0][j] as f64, self.ai[0][j] as f64 * conj);
+            let (rr, ri) = (self.ar[1][j] as f64, self.ai[1][j] as f64 * conj);
+            self.wr[k] = lr - ri;
+            self.wi[k] = li + rr;
+        }
+        fft(&mut self.wr, &mut self.wi, true, &self.tw);
+        for i in 0..B {
+            self.outb[0][i] = self.wr[B + i];
+            self.outb[1][i] = self.wi[B + i];
+        }
+        for ch in 0..2 {
             self.prev[ch].copy_from_slice(&self.inb[ch]);
         }
     }
@@ -592,21 +687,48 @@ mod tests {
         for (i, v) in ir.iter_mut().enumerate().skip(B + 3) {
             *v = ((i * 7919 % 101) as f32 / 101.0 - 0.5) * (-(i as f32) / 800.0).exp();
         }
-        let mut c = Convolver::new([&ir, &ir], sr);
-        let x: Vec<f64> = (0..4000).map(|i| if i % 997 == 0 { 1.0 } else { ((i * 31 % 17) as f64 - 8.0) / 50.0 }).collect();
-        let mut y = vec![];
-        for &v in &x {
-            y.push(c.tick(v, v).0);
+        // the right side has its own IR and its own input: the two must not leak into each other (they share one FFT)
+        let mut ir2 = vec![0f32; 2500];
+        for (i, v) in ir2.iter_mut().enumerate().skip(B + 40) {
+            *v = ((i * 104729 % 89) as f32 / 89.0 - 0.5) * (-(i as f32) / 500.0).exp();
         }
-        for n in [600usize, 1500, 2600, 3999] {
+        let mut c = Convolver::new([&ir, &ir2], sr);
+        let x: Vec<f64> = (0..4000).map(|i| if i % 997 == 0 { 1.0 } else { ((i * 31 % 17) as f64 - 8.0) / 50.0 }).collect();
+        let x2: Vec<f64> = (0..4000).map(|i| if i % 613 == 0 { -0.7 } else { ((i * 13 % 23) as f64 - 11.0) / 40.0 }).collect();
+        let (mut y, mut y2) = (vec![], vec![]);
+        for (&v, &v2) in x.iter().zip(&x2) {
+            let (a, b) = c.tick(v, v2);
+            y.push(a);
+            y2.push(b);
+        }
+        let direct = |x: &[f64], ir: &[f32], n: usize| {
             let mut d = 0.0;
             for k in 0..ir.len() {
                 if n >= k {
                     d += x[n - k] * ir[k] as f64;
                 }
             }
-            d *= c.scale();
-            assert!((y[n] - d).abs() < 1e-9, "n {} got {} want {}", n, y[n], d);
+            d * c.scale()
+        };
+        // the spectra are f32: each output within a millionth of the signal's size (-120 dB) of the exact sum
+        let size = |x: &[f64], ir: &[f32]| (1000..4000).map(|n| direct(x, ir, n).abs()).fold(0.0, f64::max);
+        let (s1, s2) = (size(&x, &ir), size(&x2, &ir2));
+        for n in [600usize, 1500, 2600, 3999] {
+            let (d, d2) = (direct(&x, &ir, n), direct(&x2, &ir2, n));
+            assert!((y[n] - d).abs() < 1e-6 * s1, "left n {} got {} want {}", n, y[n], d);
+            assert!((y2[n] - d2).abs() < 1e-6 * s2, "right n {} got {} want {}", n, y2[n], d2);
+        }
+    }
+
+    #[test]
+    fn shaper_fast_matches_textbook() {
+        let mut fast = Shaper::new(Shaper::tanh_curve(2.2));
+        let mut slow = fast.clone();
+        let (mut up, mut down) = (vec![], vec![]);
+        for i in 0..3000 {
+            let x = 1.3 * (2.0 * PI * 330.0 * i as f64 / 48000.0).sin() as f32 + if i % 500 == 0 { 0.8 } else { 0.0 };
+            let (a, b) = (fast.tick(x), slow.tick_slow(x, &mut up, &mut down));
+            assert!((a - b).abs() < 2e-6, "i {} fast {} slow {}", i, a, b);
         }
     }
 

@@ -51,6 +51,16 @@ fn main() {
         ((*p).activate.unwrap())(p, 48000.0, 1, 512);
         ((*p).start_processing.unwrap())(p);
         let shared = (*((*p).plugin_data as *const Instance)).shared.clone();
+        // SLIME_SET="80=1,9=2": parameters to set first (id=value), as a hand on the window would
+        for kv in std::env::var("SLIME_SET").unwrap_or_default().split(',') {
+            if let Some((k, v)) = kv.split_once('=') {
+                if let (Ok(id), Ok(v)) = (k.trim().parse::<u32>(), v.trim().parse::<f64>()) {
+                    if let Some((i, _)) = slimehedron_plugin::params::by_id(id) {
+                        shared.set_from_ui(i, v);
+                    }
+                }
+            }
+        }
 
         // the window a DAW would give us
         let hinst = GetModuleHandleW(ptr::null());
@@ -70,9 +80,11 @@ fn main() {
         let hwnd = CreateWindowExW(0, cls.as_ptr(), title.as_ptr(), WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40,
             r.right - r.left, r.bottom - r.top, ptr::null_mut(), ptr::null_mut(), hinst, ptr::null());
         let win = clap_window { api: CLAP_WINDOW_API_WIN32.as_ptr(), specific: clap_window_handle { win32: hwnd as *mut c_void } };
+        let t_open = Instant::now();
         let attached = (gui.set_parent.unwrap())(p, &win);
+        let attach_ms = t_open.elapsed().as_secs_f64() * 1000.0;
         (gui.show.unwrap())(p);
-        println!("window {}x{}, view attached: {}", w, h, attached);
+        println!("window {}x{}, view attached: {} (set_parent took {:.0} ms)", w, h, attached, attach_ms);
 
         // the audio thread, playing at 100 bpm
         let stop = Arc::new(AtomicBool::new(false));
@@ -112,14 +124,25 @@ fn main() {
         // pump the window's messages, as a DAW's UI thread does
         let t0 = Instant::now();
         let mut msg: MSG = std::mem::zeroed();
+        let (mut first, mut at2, mut polls2) = (None, 0.0, 0);
         while t0.elapsed().as_secs_f64() < secs {
+            let n = shared.page_polls.load(Ordering::Relaxed);
+            if first.is_none() && n > 0 {
+                first = Some(t_open.elapsed().as_secs_f64() * 1000.0);
+            }
+            if at2 == 0.0 && t0.elapsed().as_secs_f64() > secs - 3.0 {
+                at2 = t0.elapsed().as_secs_f64();
+                polls2 = n;
+            }
             while PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        println!("page polls in {:.0} s: {}", secs, shared.page_polls.load(Ordering::Relaxed));
+        let n = shared.page_polls.load(Ordering::Relaxed);
+        println!("page polls in {:.0} s: {}; first picture asked {:.0} ms after opening; the last {:.1} s: {:.0} pictures a second", secs, n,
+            first.unwrap_or(f64::NAN), t0.elapsed().as_secs_f64() - at2, (n - polls2) as f64 / (t0.elapsed().as_secs_f64() - at2).max(0.1));
 
         // a picture of the window, its web content included
         let hdc = GetDC(hwnd);

@@ -24,7 +24,7 @@ fn main() {
     let mut beat = 0.0;
     for _ in 0..(6.0 * 48000.0 / 512.0) as usize {
         out.clear();
-        st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4 }, &[], &mut l, &mut r, &mut out);
+        st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 }, &[], &mut l, &mut r, &mut out);
         beat += 512.0 / 48000.0 * 100.0 / 60.0;
     }
     let mut v = View::default();

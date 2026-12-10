@@ -20,8 +20,8 @@ use std::sync::Arc;
 use wry::http::{Request, Response};
 use wry::{dpi, Rect, WebContext, WebView, WebViewBuilder};
 
-pub const W: u32 = 1180;
-pub const H: u32 = 760;
+pub const W: u32 = 1440;
+pub const H: u32 = 900;
 
 pub struct Gui {
     webview: Option<WebView>,
@@ -104,20 +104,24 @@ pub fn scales_json() -> String {
     format!("[{}]", v.join(","))
 }
 
-/// the engine's picture now, every parameter's value, the steps and the pattern
-pub fn state_json(sh: &Shared) -> String {
-    let mut o = String::with_capacity(16384);
-    o.push_str("{\"p\":{");
+/// every parameter's value: "p":{id:value,...}
+fn write_params(o: &mut String, sh: &Shared) {
+    o.push_str("\"p\":{");
     for (i, p) in table().iter().enumerate() {
         if i > 0 {
             o.push(',');
         }
         let _ = write!(o, "\"{}\":{}", p.id, sh.get(i));
     }
-    o.push_str("},");
+    o.push('}');
+}
+
+/// the engine's picture now (the tank, the chord, the bar, the levels, the MIDI link), without the braces
+fn write_view(o: &mut String, sh: &Shared) {
+    let _ = write!(o, "\"mts\":{},\"mtsc\":{}", crate::mts::STATUS.load(Ordering::Relaxed), crate::mts::clients_now());
     if let Ok(v) = sh.view.lock() {
         let f = |x: f32| (x * 10.0).round() / 10.0;
-        o.push_str("\"walls\":[");
+        o.push_str(",\"walls\":[");
         for (i, w) in v.walls.iter().enumerate() {
             if i > 0 {
                 o.push(',');
@@ -138,8 +142,7 @@ pub fn state_json(sh: &Shared) -> String {
             }
             let _ = write!(o, "[{},{},{},{},{},{}]", f(q[0]), f(q[1]), f(q[2]), f(q[3]), q[4], q[5]);
         }
-        o.push_str("],");
-        o.push_str("\"faces\":[");
+        o.push_str("],\"faces\":[");
         for (i, (pts, deg, fl)) in v.faces.iter().enumerate() {
             if i > 0 {
                 o.push(',');
@@ -167,8 +170,7 @@ pub fn state_json(sh: &Shared) -> String {
             }
             let _ = write!(o, "[{},{}]", f(q[0]), f(q[1]));
         }
-        o.push_str("],");
-        o.push_str("\"balls\":[");
+        o.push_str("],\"balls\":[");
         for (i, b) in v.balls.iter().enumerate() {
             if i > 0 {
                 o.push(',');
@@ -182,9 +184,14 @@ pub fn state_json(sh: &Shared) -> String {
             }
             let _ = write!(o, "[{},{},{:.2}]", f(d[0]), f(d[1]), d[2]);
         }
-        let _ = write!(o, "],\"fill\":{:.3},\"rot\":{:.4},\"root\":{},\"chord\":{},\"next\":{},\"pc\":{},\"minor\":{},\"npc\":{},\"bar\":{},\"step\":{},\"playing\":{},\"burst\":{:.3},\"lit\":{},\"level\":[{:.4},{:.4},{:.4},{:.4}],",
+        let _ = write!(o, "],\"fill\":{:.3},\"rot\":{:.4},\"root\":{},\"chord\":{},\"next\":{},\"pc\":{},\"minor\":{},\"npc\":{},\"bar\":{},\"step\":{},\"playing\":{},\"burst\":{:.3},\"lit\":{},\"level\":[{:.4},{:.4},{:.4},{:.4}]",
             v.fill, v.rot, v.root, v.chord, v.next, v.chord_pc, v.chord_minor, v.next_pc, v.bar, v.step, v.playing, v.burst, v.seq_lit, v.level[0], v.level[1], v.level[2], v.level[3]);
+        let _ = write!(o, ",\"inbar\":{},\"spb\":{},\"meter\":[{},{}],\"bpm\":{:.2},\"asleep\":{}", v.in_bar, v.spb, v.meter[0], v.meter[1], v.bpm, v.asleep);
     }
+}
+
+/// the song's parts that are not parameters: the sequencer's steps, the step grid, the pattern
+fn write_extra(o: &mut String, sh: &Shared) {
     let e = sh.extra.lock().map(|e| e.clone()).unwrap_or_else(|e| e.into_inner().clone());
     o.push_str("\"seq\":[");
     for (r, row) in [e.a, e.b].iter().enumerate() {
@@ -228,7 +235,39 @@ pub fn state_json(sh: &Shared) -> String {
         }
         let _ = write!(o, "{}", b);
     }
-    o.push_str("]}");
+    o.push(']');
+}
+
+/// everything at once: the parameters, the picture, the steps and the pattern
+pub fn state_json(sh: &Shared) -> String {
+    let mut o = String::with_capacity(16384);
+    o.push('{');
+    write_params(&mut o, sh);
+    o.push(',');
+    write_view(&mut o, sh);
+    o.push(',');
+    write_extra(&mut o, sh);
+    o.push('}');
+    o
+}
+
+/// the picture alone, for the page's animation (asked for every frame)
+pub fn frame_json(sh: &Shared) -> String {
+    let mut o = String::with_capacity(12288);
+    o.push('{');
+    write_view(&mut o, sh);
+    o.push('}');
+    o
+}
+
+/// the controls' values alone (asked for a few times a second, and after the page changes one)
+pub fn params_json(sh: &Shared) -> String {
+    let mut o = String::with_capacity(4096);
+    o.push('{');
+    write_params(&mut o, sh);
+    o.push(',');
+    write_extra(&mut o, sh);
+    o.push('}');
     o
 }
 
@@ -360,6 +399,11 @@ fn respond(sh: &Shared, path: &str) -> Response<Cow<'static, [u8]>> {
             sh.page_polls.fetch_add(1, Ordering::Relaxed);
             ok("application/json", Cow::Owned(state_json(sh).into_bytes()))
         }
+        "/frame" => {
+            sh.page_polls.fetch_add(1, Ordering::Relaxed);
+            ok("application/json", Cow::Owned(frame_json(sh).into_bytes()))
+        }
+        "/params" => ok("application/json", Cow::Owned(params_json(sh).into_bytes())),
         "/meta" => ok("application/json", Cow::Owned(meta_json().into_bytes())),
         "/kits" => ok("application/json", Cow::Owned(kits_json().into_bytes())),
         "/scales" => ok("application/json", Cow::Owned(scales_json().into_bytes())),
@@ -449,8 +493,8 @@ unsafe extern "C" fn get_resize_hints(_p: *const clap_plugin, hints: *mut clap_g
 }
 unsafe extern "C" fn adjust_size(p: *const clap_plugin, w: *mut u32, h: *mut u32) -> bool {
     let s = gui(p).map_or(1.0, |g| g.scale);
-    *w = (*w).max((860.0 * s) as u32);
-    *h = (*h).max((560.0 * s) as u32);
+    *w = (*w).max((960.0 * s) as u32);
+    *h = (*h).max((620.0 * s) as u32);
     true
 }
 unsafe extern "C" fn set_size(p: *const clap_plugin, w: u32, h: u32) -> bool {
@@ -555,7 +599,9 @@ mod tests {
         command(&sh, "nonsense 1 2 3");
         assert_eq!(sh.cmds.lock().unwrap().len(), 1);
         // every file the page asks for is served
-        for f in ["/", "/state", "/meta", "/kits", "/scales", "/bg.webp", "/logo.png", "/kit-pop.png", "/quicksand.woff2"] {
+        assert!(frame_json(&sh).contains("\"spb\":") && !frame_json(&sh).contains("\"p\":{"), "the frame carries the picture, not the controls");
+        assert!(params_json(&sh).starts_with("{\"p\":{\"1\":60") && params_json(&sh).contains("\"seq\":["));
+        for f in ["/", "/state", "/frame", "/params", "/meta", "/kits", "/scales", "/bg.webp", "/logo.png", "/kit-pop.png", "/quicksand.woff2"] {
             assert_eq!(respond(&sh, f).status(), 200, "{}", f);
         }
         assert_eq!(respond(&sh, "/../secret").status(), 404);

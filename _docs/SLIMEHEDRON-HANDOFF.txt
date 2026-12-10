@@ -1908,6 +1908,35 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     * The agent pushed this pass to origin main on Flah's instruction. The rules files (CLAUDE.md "never push", ADR 0002,
       CODING_STANDARDS) were NOT changed: the edit was blocked as changing the agent's own guardrails. Flah decides.
     NOT CHECKED BY A MACHINE: the installer run for real (it needs an admin click: UAC), Studio One.
+  - PLUGIN 0.3.0: SPEED, THE DAW'S BAR LINES, EXACT MICROTONAL MIDI, A NEW WINDOW, 2026-12-10 (Flah: "squeeze the most
+    badassery into the vst3 ... smooth as butter, quick to load, not laggy, easy on CPU ... accurate microtonal note midi
+    ... groove templates locking in with the DAW tempo and time signature ... or the option to override ... clean and
+    intuitive interface, feel free to spread out"). Spec: _docs/specs/2026-12-10-vst3-quality/spec.md.
+    * CPU: 20.2 % -> 5.3 % of one core playing (studio_bench, this laptop). The room's convolver: one FFT for both sides,
+      B+1 bins, f32 spectra (6.27 % -> 0.59 %); the 4x oversamplers: doubled rings, contiguous dot products (1.15 % ->
+      0.27 % each). Matches the old math to 1e-6 (tests: both sides of a stereo IR, the textbook shaper). The core still
+      forbids unsafe: no AVX path, the loops are written for the compiler's SSE2. Stopped with nothing ringing for 0.5 s
+      (output under -120 dB) the engine SLEEPS: zeros, ~0 CPU, constant_mask to the host; a note or play wakes it.
+    * The meter (studio/meter.rs): bars on the DAW's own bar lines (CLAP bar_start / bar_number), right through a time
+      signature change; any n/2, n/4, n/8, n/16; the site's 3/4, 6/8 (was played as the 3/4 waltz: a bug), 5/4, 7/8, 9/8
+      note for note, every other meter from its groups of 2s and 3s (2/4, 7/4, 12/8 played no drums before); the odd
+      meters' bass as the site's BASSPAT, held to the next note. Param 81 "meter": follow the DAW, or one of 10.
+    * MIDI out (studio/midiout.rs, plugin/mts.rs): param 82 "MIDI tuning" rounded / MPE (lower zone, members 2..15, a
+      bend before each note-on, RPN 6 + RPN 0 at the switch and every start, drums on 16) / MTS-ESP (the plugin is the
+      master through ODDSound's LIBMTS.dll, 0BSD, loaded like their libMTSMaster.cpp; each note-on tunes its key on its
+      part's channel table and the shared one; keys handed out so two pitches never share one). Param 83 MPE bend range.
+      The installer adds LIBMTS.dll (ticked by default, only if missing, never uninstalled) + its license.
+    * The window: 1440x900 (min 960x620), song and band on the left (kits, on/off chips, the band's pad as an XY pad),
+      the tank in the middle, tabs on the right (sound, tank, mix, steps, drum grid, MIDI); under 1240 px wide the left
+      column folds into two more tabs. /frame (the picture, 60 a second) and /params (the controls, ~5 a second and after
+      a change) instead of one 30 Hz /state; controls repaint only on change; goo and balls stamped from sprites. Opens in
+      ~0.45 s (gui_host). The impossible shapes in 3D: the site's impSurf / impView / impPick (Mobius, Klein, torus),
+      a "chart" button for the flat view.
+    * Tests: core 123, plugin 9 (+1 ignored: the MTS-ESP one loads the downloaded DLL; running it was blocked for the
+      agent), VST3 host 26/26, Steinberg validator 537/0. Sabotaged: bars from beat 0, the override ignored, 6/8 as the
+      waltz, sleeping while playing / through the tail / never, the host's bar_start ignored: each red.
+    NOT CHECKED BY A MACHINE: MTS-ESP end to end (the DLL was not run here), MPE into a real MPE synth, Studio One, the
+    installer run (UAC), how the new window feels by hand. Not done: curved solids, the Penrose stairs' 3D view.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

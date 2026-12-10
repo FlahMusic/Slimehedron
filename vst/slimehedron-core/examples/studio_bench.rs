@@ -23,7 +23,7 @@ fn main() {
     for _ in 0..blocks {
         let b = Instant::now();
         out.clear();
-        st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4 }, &[], &mut l, &mut r, &mut out);
+        st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 }, &[], &mut l, &mut r, &mut out);
         times.push(b.elapsed().as_secs_f64() * 1000.0);
         beat += 512.0 / sr * 100.0 / 60.0;
     }

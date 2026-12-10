@@ -14,7 +14,7 @@ fn main() {
         for _ in 0..(5.0 * sr / 512.0) as usize {
             let b = Instant::now();
             out.clear();
-            st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4 }, &[], &mut l, &mut r, &mut out);
+            st.process(&Transport { playing: true, bpm: 100.0, beat, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 }, &[], &mut l, &mut r, &mut out);
             let e = b.elapsed().as_secs_f64() * 1000.0;
             if e > 5.0 { slow += 1; }
             worst = worst.max(e);

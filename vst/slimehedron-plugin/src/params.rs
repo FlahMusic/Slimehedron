@@ -4,7 +4,7 @@
 use slimehedron_core::band::{self, tables::KIT_NAME};
 use slimehedron_core::music::scales::SCALES;
 use slimehedron_core::studio::seq::{Dir, Rows};
-use slimehedron_core::studio::{touched, Settings, BASS, CHORDS, DRUMS, MEL};
+use slimehedron_core::studio::{meter, midiout, touched, Settings, BASS, CHORDS, DRUMS, MEL};
 use slimehedron_core::web::BqType;
 
 #[derive(Clone, Copy)]
@@ -29,6 +29,8 @@ pub struct P {
     pub mods: u32,
 }
 
+/// MIDI out's tuning (rounded, MPE, MTS-ESP)
+pub const ID_MIDI_TUNE: u32 = 82;
 pub const WAVES: &[&str] = &["sine", "triangle", "sawtooth", "square", "random"];
 pub const FILTS: &[&str] = &["lowpass", "highpass", "bandpass", "notch"];
 pub const ROWS: &[&str] = &["A", "A then B", "A and B in turn"];
@@ -48,7 +50,7 @@ pub fn scale_names() -> &'static [&'static str] {
 pub fn chart_names() -> &'static [&'static str] {
     static N: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     N.get_or_init(|| {
-        let mut v = vec!["auto (the band's own)"];
+        let mut v = vec!["auto"];
         v.extend(band::CHART.iter().map(|c| c.name));
         v
     })
@@ -124,6 +126,7 @@ pub fn table() -> &'static [P] {
             p!(45, "bass and chords", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.bp_mix, |s, v| s.bp_mix = v),
             p!(49, "triplets", "band", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.triplet), |s, v| s.triplet = b(v)),
             p!(39, "speed", "band", 0.0, 2.0, 0.0, Kind::Enum(SPEEDS), 0, |s| s.feel as f64, |s, v| s.feel = v.round() as u8),
+            p!(81, "meter", "band", 0.0, (meter::NAMES.len() - 1) as f64, 0.0, Kind::Enum(&meter::NAMES), 0, |s| s.meter as f64, |s, v| s.meter = v.round() as u8),
             p!(46, "feel", "band", 0.0, 6.0, 0.0, Kind::Enum(&band::GROOVE_NAMES), 0, |s| s.groove as f64, |s, v| s.groove = v.round() as u8),
             p!(47, "simple to busy", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.pad_x, |s, v| s.pad_x = v),
             p!(48, "soft to loud", "band", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.pad_y, |s, v| s.pad_y = v),
@@ -160,6 +163,9 @@ pub fn table() -> &'static [P] {
             p!(77, "humanize", "sequencer", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.seq.mac.human, |s, v| s.seq.mac.human = v),
             p!(78, "wander", "sequencer", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.seq.mac.wander, |s, v| s.seq.mac.wander = v),
             p!(79, "repeat", "sequencer", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.seq.mac.repeat, |s, v| s.seq.mac.repeat = v),
+            // ---- MIDI out
+            p!(ID_MIDI_TUNE, "MIDI tuning", "midi", 0.0, 2.0, 0.0, Kind::Enum(&midiout::MODES), 0, |s| s.midi_tune as f64, |s, v| s.midi_tune = v.round() as u8),
+            p!(83, "MPE bend range", "midi", 1.0, 96.0, 48.0, Kind::Int, 0, |s| s.mpe_range as f64, |s, v| s.mpe_range = v.round() as u8),
         ]
     })
 }

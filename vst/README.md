@@ -7,8 +7,9 @@ showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spe
 ## Install
 
 - **Installer:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-Setup.exe (run it; it puts the plugin in
-  `C:\Program Files\Common Files\VST3`, takes away the old test build, and adds an uninstaller). It is not code-signed,
-  so the first time Windows says "Windows protected your PC": **More info**, **Run anyway**.
+  `C:\Program Files\Common Files\VST3`, takes away the old test build, adds an uninstaller, and, ticked by default,
+  ODDSound's MTS-ESP library for microtonal MIDI out). It is not code-signed, so the first time Windows says "Windows
+  protected your PC": **More info**, **Run anyway**.
 - **Or by hand:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-VST3.zip, unzip it and drop the
   `Slimehedron.vst3` folder into `C:\Program Files\Common Files\VST3`.
 
@@ -26,9 +27,12 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
 
 ## What it does
 
-- **On your DAW's clock**: tempo, play/stop, the song position, the time signature (4/4 with the full band; 3/4, 6/8,
-  5/4, 7/8, 9/8 with the site's odd-meter skeletons). Stop and the notes ring out; play from bar 1 and the same song
-  plays the same way again (the random seed resets).
+- **On your DAW's clock**: tempo, play/stop, the song position, the loop, and the DAW's own bar lines (bar 1 of the
+  band is the DAW's bar 1, and after a time signature change mid-song the bars start where the DAW's do). Any time
+  signature a DAW can set: 4/4 and 2/2 with the full band; the site's 3/4 waltz, 6/8, 5/4, 7/8 and 9/8 note for note;
+  every other meter (2/4, 7/4, 5/8, 11/8, 12/8, ...) with a skeleton built from its groups of twos and threes. The
+  **meter** control can pick one over the DAW's (bars then count from the song's start). Stop and the notes ring out;
+  play from bar 1 and the same song plays the same way again (the random seed resets).
 - **The tank**: walls that are notes, balls that bounce in time (beat lock, the quantize grid), the auto-notes melody,
   the goo that fills it, walls that open every 8 bars and heal every 24, a burst when it brims (or every 128 bars with the
   slime on) and a new shape after; flat shapes of 3 to 12 walls or a solid (tetrahedron, cube, octahedron, dodecahedron,
@@ -48,15 +52,25 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   ping-pong echo, the room, the tape warmth, the slime's compressor, the limiter and the 0.891 ceiling.
 - **The step sequencer**: two rows of 8, forward / reverse / bounce / random, 16ths / 8ths / quarters, notes or drums,
   arpeggio, chance, humanize, wander, repeat.
-- **Parameters**: 71 controls the DAW can automate (ids fixed; see `slimehedron-plugin/src/params.rs`). The song is saved
+- **Parameters**: 74 controls the DAW can automate (ids fixed; see `slimehedron-plugin/src/params.rs`). The song is saved
   in your project (`state`: text, every value range-checked).
 - **MIDI in**: your keys play the melody voice at once (never quantized) and your chords steer the band's chords.
-  **MIDI out**: every part on its own channel (1 melody, 2 drums, 3 bass, 4 chords) to record or re-voice.
+  **MIDI out**: every part on its own channel (1 melody, 2 drums, 3 bass, 4 chords) to record or re-voice, with the
+  notes' exact pitches three ways (**MIDI tuning**): *rounded* (the nearest key), *MPE* (each note its own channel 2..15
+  and a pitch bend, +-48 semitones by default: 0.59 cents a step; the zone is sent at every start; drums on 16) or
+  *MTS-ESP* (plain notes; Slimehedron becomes the MTS-ESP tuning master and retunes each key it sends in every
+  listening synth: Surge XT, Vital, Pigments, u-he, ...; the installer adds ODDSound's free library).
 - **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
   so the DAW lines the plugin up with the grid.
+- **Light on the CPU**: about 5 % of one core while it plays (this laptop; it was 20 %), and nothing while the DAW is
+  stopped and the tail has rung out (it sleeps and tells the host its output is silent).
+- **The window** (1440 x 900, resizable): song and band on the left, the tank in the middle, the rest in tabs (sound,
+  tank, mix, steps, drum grid, MIDI); the tank redrawn at the screen's rate from 60 pictures a second. The impossible
+  shapes show as their real turning surfaces (the Mobius strip, the Klein bottle, the torus), or as their flat charts.
+  It opens in about half a second.
 
-Not yet (in the tracker): the impossible shapes' turning 3D surfaces (the window draws their charts, as the site's 2D
-view), curved solids. MIDI out rounds microtonal notes, as the site does by default (its MPE option is not ported).
+Not yet (in the tracker): curved solids (a solid stays in normal space), the Penrose stairs' isometric 3D view (the
+window draws their chart).
 
 ## How it is put together
 
@@ -74,7 +88,9 @@ view), curved solids. MIDI out rounds microtonal notes, as the site does by defa
 
 The core's tests render audio and measure it (pitches, timing, the band against the C, every drum piece, the mix
 staying under the ceiling, stop, the same song twice, the burst). The plugin's tests drive it through the entry point a
-host uses. `build-vst3.cmd` runs the VST3 test host. Steinberg's validator (537 / 0 on 2026-12-09):
+host uses (MPE out, the DAW's bar lines through a meter change). The MTS-ESP test loads ODDSound's library, so it runs
+only when asked: `cargo test --release -p slimehedron-plugin -- --ignored mts_esp`. `make-installer.cmd` runs the VST3
+test host. Steinberg's validator (537 / 0 on 2026-12-10):
 
     target\vst3sdk-tools\bin\Release\validator.exe -e target\vst3\Release\Slimehedron.vst3
 
