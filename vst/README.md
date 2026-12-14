@@ -38,8 +38,9 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   slime on) and a new shape after; flat shapes of 3 to 12 walls or a solid (tetrahedron, cube, octahedron, dodecahedron,
   icosahedron, the orb with a face for every note) or an impossible shape (the Mobius strip, the Klein bottle, the torus:
   their sides glued, the Klein's and torus's notes floating bars; the Penrose stairs climbing for ever in Shepard tones); normal, portal (two wormholes glide round the walls and carry balls
-  through) or curved space (the hyperbolic plane: the walls are its straight lines, the balls shrink toward the rim); on
-  auto the slime brings portal or curved in on about one new shape in three. In the window: tap to drop a note, drag from the edge to strum the
+  through) or curved space (the hyperbolic plane: the walls are its straight lines, the balls shrink toward the rim; a
+  solid in curved space lives in the hyperbolic ball, its faces bent); on auto the slime brings portal or curved in on
+  about one new shape in three (a solid: curved or normal). In the window: tap to drop a note, drag from the edge to strum the
   walls, flick inside to spin the shape, hold a spot to plant a seed that rings it once a bar (up to 6; tap it to remove).
 - **The band** (the site's, note for note: `band_golden.txt`): 11 rhythms with fills, ghost notes and the human feel,
   the seven feels (human, straight, swing, shuffle, backbeat, late, early), triplets (the 12/8 shuffle), double or half
@@ -66,11 +67,11 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   stopped and the tail has rung out (it sleeps and tells the host its output is silent).
 - **The window** (1440 x 900, resizable): song and band on the left, the tank in the middle, the rest in tabs (sound,
   tank, mix, steps, drum grid, MIDI); the tank redrawn at the screen's rate from 60 pictures a second. The impossible
-  shapes show as their real turning surfaces (the Mobius strip, the Klein bottle, the torus), or as their flat charts.
+  shapes show as their real turning surfaces (the Mobius strip, the Klein bottle, the torus) and the Penrose stairs as
+  Penrose drew them (four flights of blocks in isometric view, closing on paper), or as their flat charts.
   It opens in about half a second.
 
-Not yet (in the tracker): curved solids (a solid stays in normal space), the Penrose stairs' isometric 3D view (the
-window draws their chart).
+Not yet: a solid in portal space (the site puts its wormholes on a solid's faces; here a solid has no portals).
 
 ## How it is put together
 

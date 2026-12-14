@@ -666,7 +666,7 @@ impl Studio {
         self.key_pinned = true;
     }
 
-    /// `space`: 1 normal, 2 portal, 3 curved (a solid stays normal)
+    /// `space`: 1 normal, 2 portal, 3 curved (a solid: no portals; curved is its own, the web's hypSolidSub)
     fn tank_settings(s: &Settings, walls: usize, solid: u8, imp: u8, space: u8, swing: f64, chaos: f64) -> TankSettings {
         // an impossible shape is its own space and no solid; a solid is no impossible shape
         let (imp, solid) = if imp > 0 && solid == 0 { (imp.min(4), 0) } else { (0, solid) };
@@ -675,7 +675,7 @@ impl Studio {
             imp,
             solid,
             portal: space == 2 && solid == 0,
-            curved: space == 3 && solid == 0,
+            curved: space == 3,
             walls,
             scale: &SCALES[s.scale.min(SCALES.len() - 1)],
             octs: s.octs.clamp(1, 4),
@@ -1109,11 +1109,13 @@ impl Studio {
             }
         }
         // the space the next shape lands in (the site's rollSpace): one picked by hand holds; on auto, studio mixes portal
-        // in on about one new shape in three, and only while the slime is on (a solid stays normal here)
+        // or curved in on about one new shape in three, and only while the slime is on (a solid: curved or normal; it has
+        // no portals here, so its portal half stays normal)
         self.cur_space = match self.s.space {
             0 => {
-                if self.s.slime && self.cur_solid == 0 && self.cur_imp == 0 && self.rng.next_f32() < 1.0 / 3.0 {
-                    if self.rng.next_f32() < 0.5 { 2 } else { 3 }
+                if self.s.slime && self.cur_imp == 0 && self.rng.next_f32() < 1.0 / 3.0 {
+                    let curved = self.rng.next_f32() >= 0.5;
+                    if curved { 3 } else if self.cur_solid == 0 { 2 } else { 1 }
                 } else {
                     1
                 }
@@ -1528,7 +1530,7 @@ impl Studio {
         for e in self.tank.walls() {
             v.mids.push([e.mx as f32, e.my as f32]);
         }
-        v.disk = if self.cur_space == 3 && self.cur_solid == 0 { crate::tank::HYP_RD as f32 } else { 0.0 };
+        v.disk = if self.tank.settings().curved { crate::tank::HYP_RD as f32 } else { 0.0 };
         v.imp = self.tank.settings().imp;
         v.seams.clear();
         for q in self.tank.imp_seams() {
@@ -1544,11 +1546,23 @@ impl Studio {
         while v.faces.len() < fs.len() {
             v.faces.push((Vec::new(), 0, 0.0));
         }
+        // a curved solid's face, drawn bent (the web's drawSolidCanvas): each edge in 6 pieces, every point Klein -> ball
+        let (curved, hk, rb) = (self.tank.settings().curved, crate::tank::hkr(), crate::tank::HYP_RD);
+        let pieces = if curved { 6 } else { 1 };
         for (k, f) in fs.iter().enumerate() {
             let e = &mut v.faces[k];
             e.0.clear();
-            for p in f {
-                e.0.push([(p[0] * c - p[1] * s) as f32, (p[0] * s + p[1] * c) as f32, p[2] as f32]);
+            for (i, a) in f.iter().enumerate() {
+                let b = f[(i + 1) % f.len()];
+                for j in 0..pieces {
+                    let t = j as f64 / pieces as f64;
+                    let mut p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+                    if curved {
+                        let u = crate::tank::klein_to_ball([p[0] / hk, p[1] / hk, p[2] / hk]);
+                        p = [u[0] * rb, u[1] * rb, u[2] * rb];
+                    }
+                    e.0.push([(p[0] * c - p[1] * s) as f32, (p[0] * s + p[1] * c) as f32, p[2] as f32]);
+                }
             }
             e.1 = fd.get(k).copied().unwrap_or(0);
             e.2 = ff.get(k).copied().unwrap_or(0.0) as f32;

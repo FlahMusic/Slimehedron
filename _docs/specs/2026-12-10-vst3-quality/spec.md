@@ -39,7 +39,10 @@ old behaviour: none (the 4/4 tests use 4/4 from beat 0, the same bars either way
 
 ## Not done
 
-- Curved solids (a solid stays in normal space, as before).
-- The Penrose stairs' isometric 3D view (the window draws their chart).
+- Done 2026-12-14: curved solids (the site's hypSolidSub: the hyperbolic ball, faces flat in Klein coordinates, drawn
+  bent; studio test every_solid_curves_in_curved_space, sabotaged 3 ways: flat physics, flat faces, a straight slice)
+  and the Penrose stairs as Penrose drew them (the site's penIso / penBlock / penFrame / penWhere in the window;
+  looked at in gui_host).
+- A solid in portal space (the site puts its wormholes on a solid's faces; here a solid has no portals).
 - Not checked by a machine: MTS-ESP end to end (loading the DLL here was blocked), MPE into a real MPE synth, Studio
   One, the installer run (UAC).

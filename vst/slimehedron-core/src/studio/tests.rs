@@ -586,6 +586,59 @@ fn curved_space_bends_the_walls_and_keeps_the_balls_in_the_disk() {
 }
 
 #[test]
+fn every_solid_curves_in_curved_space() {
+    // the site's curved solids (hypSolidSub): the solid lives in hyperbolic 3-space, drawn as the Poincare ball; its
+    // faces are flat planes in Klein coordinates (px / HKR), so a ball stays inside every one of them there, and on
+    // screen its faces bow (drawn bent) and its middle slice's walls are arcs
+    use crate::tank::{solid::SOLID_R, BOXD, CX, CY, HYP_RD, SOLIDS};
+    let hkr = SOLID_R / 0.954;
+    for k in 1..=SOLIDS.len() as u8 {
+        let name = SOLIDS[k as usize - 1];
+        let mut st = Studio::new(SR, 140 + k as u64);
+        st.s.solid = k;
+        st.s.octs = 2;
+        st.s.space = 3;
+        st.changed();
+        let mut beat = 0.0;
+        let mut notes = std::collections::BTreeSet::new();
+        let (mut hits, mut worst_out, mut worst_r): (usize, f64, f64) = (0, f64::MIN, 0.0);
+        for _ in 0..12 {
+            let (_, _, m) = render(&mut st, 1.0, true, 110.0, &mut beat, &[]);
+            for (_, e) in m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on) {
+                notes.insert(e.key);
+                hits += 1;
+            }
+            let (c, s) = (st.tank.rot().cos(), st.tank.rot().sin());
+            for b in st.tank.balls() {
+                let u = [(b.x - CX) / HYP_RD, (b.y - CY) / HYP_RD, (b.z - 0.5) * BOXD / HYP_RD];
+                let r2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+                worst_r = worst_r.max(r2.sqrt());
+                let kk = [2.0 * u[0] / (1.0 + r2), 2.0 * u[1] / (1.0 + r2), 2.0 * u[2] / (1.0 + r2)];
+                for p in st.tank.planes() {
+                    let (nx, ny) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c);
+                    worst_out = worst_out.max(nx * kk[0] + ny * kk[1] + p.n[2] * kk[2] - p.d / hkr);
+                }
+            }
+        }
+        let mut v = View::default();
+        st.view(&mut v);
+        assert!(st.tank.settings().curved && v.disk > 0.0, "{name}: a solid in curved space stays normal");
+        // a face on screen: its points in the Poincare ball, and bent (more points than the flat face's corners)
+        let flat = st.tank.solid_faces().0.iter().map(|f| f.len()).sum::<usize>();
+        let drawn = v.faces.iter().map(|f| f.0.len()).sum::<usize>();
+        let far = v.faces.iter().flat_map(|f| f.0.iter()).map(|p| (p[0] as f64).hypot(p[1] as f64).hypot(p[2] as f64)).fold(0.0, f64::max);
+        assert!(drawn >= flat * 4 && far < HYP_RD, "{name}: faces drawn flat ({drawn} points for {flat} corners) or outside the ball ({far:.0})");
+        for (w, m) in v.walls.iter().zip(&v.mids) {
+            let chord = (((w[0] + w[2]) / 2.0 - CX as f32).hypot((w[1] + w[3]) / 2.0 - CY as f32)) as f64;
+            let arc = ((m[0] - CX as f32).hypot(m[1] - CY as f32)) as f64;
+            assert!(arc < chord - 2.0, "{name}: a slice wall that does not bow: chord {chord:.1} arc {arc:.1}");
+        }
+        assert!(hits >= 8 && notes.len() >= 3, "{name}: {hits} hits on {} notes", notes.len());
+        assert!(worst_out < 0.03 && worst_r < 0.99, "{name}: a ball outside the solid ({worst_out:.3} in Klein units) or the ball ({worst_r:.3})");
+    }
+}
+
+#[test]
 fn the_impossible_shapes_glue_their_sides_and_the_stairs_climb_in_shepard_tones() {
     use crate::tank::IMPS;
     for k in 1..=4u8 {

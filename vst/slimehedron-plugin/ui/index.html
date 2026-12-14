@@ -221,9 +221,9 @@ function drawSeeds(){if(!FR||!FR.seeds)return;const s=VIEW.s,t=performance.now()
 // ---- THE IMPOSSIBLE SHAPES IN 3D (the site's drawImp3D): the flat piece is a chart of a surface, so the physics runs
 // flat and the drawing bends it. Each surface turns on its own axis (a turn every 16 bars, plus the spin and a flick);
 // quads far to near; the seams vanish. A tap on the surface finds the point of the chart under it (impPick).
-const IMPV={a:0,last:0,pick:[]},CAM=1000,TR=300,TC=360,IMPN=['','mobius','klein','torus'];
+const IMPV={a:0,last:0,pick:[]},CAM=1000,TR=300,TC=360,IMPN=['','mobius','klein','torus','penrose'];
 let IMP3D=true;try{IMP3D=localStorage.getItem('slime-imp2d')!=='1';}catch(e){}
-const imp3dOn=()=>IMP3D&&FR&&FR.imp>=1&&FR.imp<=3;
+const imp3dOn=()=>IMP3D&&FR&&FR.imp>=1&&FR.imp<=4;
 function impSurf(n,u,v){
   if(n==='mobius'){const th=2*Math.PI*u,s=2*v-1,Rb=TR*0.62,w=TR*0.4,r=Rb+w*s*Math.cos(th/2);return [r*Math.cos(th),r*Math.sin(th),w*s*Math.sin(th/2)];}
   if(n==='torus'){const th=2*Math.PI*u,ph=2*Math.PI*v,Rt=TR*0.6,rt=TR*0.28,r=Rt+rt*Math.cos(ph);return [r*Math.cos(th),r*Math.sin(th),rt*Math.sin(ph)];}
@@ -241,8 +241,69 @@ function impView(n,p){const rot=FR.rot||0,A=n==='klein'?0.85*Math.sin(IMPV.a)+ro
   const f=CAM/(CAM+z);return [TC+x*f,TC+y*f,z,f,x,y];}
 function impBox(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const w of FR.walls){x0=Math.min(x0,w[0],w[2]);x1=Math.max(x1,w[0],w[2]);y0=Math.min(y0,w[1],w[3]);y1=Math.max(y1,w[1],w[3]);}
   for(const q of FR.seams||[]){x0=Math.min(x0,q[0],q[2]);x1=Math.max(x1,q[0],q[2]);y0=Math.min(y0,q[1],q[3]);y1=Math.max(y1,q[1],q[3]);}return [x0,y0,x1,y1];}
-function impProj(n,B,x,y){return impView(n,impSurf(n,(x-B[0])/(B[2]-B[0]),(y-B[1])/(B[3]-B[1])));}
+function impProj(n,B,x,y){if(n==='penrose')return penProj(B,x,y);return impView(n,impSurf(n,(x-B[0])/(B[2]-B[0]),(y-B[1])/(B[3]-B[1])));}
+// ---- THE STAIRS AS PENROSE DREW THEM (the site's penIso / penBlock / penFrame / penWhere; Penrose & Penrose 1958, Brit.
+// J. Psychol. 49:31): four flights in isometric view, the two coming toward you longer than the two going away, which is
+// what lets the climb close on itself on paper. Step i rises i*dh; its block stands on the floor. The chart's walls come
+// in pairs, step by step (the outer wall's piece, the stairwell's), so the window counts the steps from them.
+const PEN_IN=0.5,PEN_FLOOR=-1.1;let _penIso=null;
+function isoP(x,y,h){return [(x-y)*0.866,(x+y)*0.5-h];}
+function penBlock(st,Wd){const L=Math.hypot(st.dx,st.dy)||1,ax=st.dx/L,ay=st.dy/L,nx=-ay,ny=ax;   // across: toward the stairwell
+  const ext=st.last?Wd/2:0,ox=st.x-nx*Wd/2,oy=st.y-ny*Wd/2,ex=st.dx+ax*ext,ey=st.dy+ay*ext;return {ox,oy,ex,ey,nx:nx*Wd,ny:ny*Wd};}
+function penIso(S2){if(_penIso&&_penIso.S2===S2)return _penIso;
+  // flights a step apart in length (5 4 3 2 for 14 steps): of the spreads that close across the page and up and down,
+  // the one whose rise is nearest a fifth of a run (stairs, not a ramp or a wall)
+  let c=null,r3=1,dh=0.18,bd=9;const m=S2/4;
+  for(let dl=0.4;dl<=2.01;dl+=0.1){const cc=[0,1,2].map(k=>Math.max(1,Math.round(m+(1.5-k)*dl)));cc.push(S2-cc[0]-cc[1]-cc[2]);if(cc[3]<1)continue;
+    const rr=(cc[1]+cc[2]-cc[0])/cc[3];if(rr<0.6||rr>1.6)continue;const d=(cc[0]+cc[1]-cc[2]-cc[3]*rr)/(2*S2);if(d<=0.04)continue;
+    if(Math.abs(d-0.2)<bd){bd=Math.abs(d-0.2);c=cc;r3=rr;dh=d;}}
+  if(!c){const q=Math.floor(S2/4);c=[S2-3*q,q,q,q];r3=(c[1]+c[2]-c[0])/c[3];dh=(c[0]+c[1]-c[2]-c[3]*r3)/(2*S2);}
+  const r=[1,1,1,r3],D=[[1,0],[0,1],[-1,0],[0,-1]],Wd=1.25,steps=[];let x=0,y=0,i=0;
+  for(let s=0;s<4;s++)for(let j=0;j<c[s];j++){const d=D[s],run=r[s];steps.push({i,s,x,y,dx:d[0]*run,dy:d[1]*run,h:i*dh});x+=d[0]*run;y+=d[1]*run;i++;}
+  steps.forEach((st,k)=>{st.last=k===steps.length-1||steps[k+1].s!==st.s;});
+  // the frame: the whole figure fitted to the tank
+  const pts=[];for(const st of steps){const B=penBlock(st,Wd);for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]])pts.push(isoP(B.ox+B.ex*a+B.nx*b,B.oy+B.ey*a+B.ny*b,st.h));pts.push(isoP(B.ox,B.oy,st.h+PEN_FLOOR));}
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;for(const p of pts){mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mny=Math.min(mny,p[1]);mxy=Math.max(mxy,p[1]);}
+  const k=Math.min(TR*1.95/(mxx-mnx),TR*2.15/(mxy-mny)),F={k,ky:k,ox:TC-(mnx+mxx)/2*k,oy:TC-(mny+mxy)/2*k},sc=p=>[F.ox+p[0]*F.k,F.oy+p[1]*F.ky];
+  // each block's top and floor; far to near BY THE PAGE (the figure is only consistent on paper: in space the last
+  // flight runs inside the first), so a block higher up the page is further away, which is what the eye reads
+  for(const st of steps){const B=penBlock(st,Wd);st.C=[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>[B.ox+B.ex*a+B.nx*b,B.oy+B.ey*a+B.ny*b]);
+    st.top=st.C.map(c=>sc(isoP(c[0],c[1],st.h)));st.bot=st.C.map(c=>sc(isoP(c[0],c[1],st.h+PEN_FLOOR)));st.d=-(st.top[0][1]+st.top[2][1])/2;}
+  return _penIso={S2,steps,dh,Wd,c,F};}
+function penCnt(S2){const q=Math.floor(S2/4),rem=S2-4*q;return [0,1,2,3].map(s=>q+(s<rem?1:0));}
+// a point of the flat stairs -> its step, how far along it and how far across (0 the outer wall, 1 the stairwell)
+function penWhere(B,x,y,cnt){const [x0,,x1]=B,hx=(x1-x0)/2,ih=hx*PEN_IN,dx=x-TC,dy=y-TC;let s,al,ac;
+  if(Math.abs(dy)>=Math.abs(dx))s=dy<0?0:2;else s=dx>0?1:3;
+  if(s===0){al=dx;ac=hx+dy;}else if(s===1){al=dy;ac=hx-dx;}else if(s===2){al=-dx;ac=hx-dy;}else{al=-dy;ac=hx+dx;}
+  const w=Math.max(0,Math.min(1,ac/(hx-ih))),half=hx-w*(hx-ih),f=Math.max(0,Math.min(0.9999,(al+half)/(2*half)));
+  let i=0;for(let k=0;k<s;k++)i+=cnt[k];const j=Math.floor(f*cnt[s]);return {i:i+j,f:f*cnt[s]-j,w};}
+function penProj(B,x,y){const S2=Math.floor(FR.walls.length/2),P=penIso(S2),F=P.F,q=penWhere(B,x,y,penCnt(S2)),st=P.steps[Math.min(P.steps.length-1,q.i)],K=penBlock(st,P.Wd);
+  const p=isoP(K.ox+K.ex*q.f+K.nx*q.w,K.oy+K.ey*q.f+K.ny*q.w,st.h);return [F.ox+p[0]*F.k,F.oy+p[1]*F.ky,st.d,1,q.i];}
+function drawPen3D(){const B=impBox(),[x0,y0,x1,y1]=B,S2=Math.floor(FR.walls.length/2);if(S2<4)return;
+  const P=penIso(S2),cnt=penCnt(S2),ph=performance.now()*0.000012,s=VIEW.s,sc=p=>[VIEW.ox+p[0]*s,VIEW.oy+p[1]*s],items=[];
+  const lit=new Array(S2).fill(0);FR.walls.forEach((w,k)=>{const i=k>>1;if(i<S2)lit[i]=Math.max(lit[i],w[4]);});
+  for(const st of P.steps)items.push({d:st.d,kind:'step',st,lit:lit[st.i]||0,hue:st.i/S2});
+  for(const b of lerpBalls()){if(b[0]<x0-30||b[0]>x1+30||b[1]<y0-30||b[1]>y1+30)continue;const p=penProj(B,b[0],b[1]);items.push({d:p[2]-0.001,kind:'ball',p});}
+  const gs=Math.max(1,Math.ceil(FR.drops.length/220));for(let k=0;k<FR.drops.length;k+=gs){const q=FR.drops[k],p=penProj(B,q[0],q[1]);items.push({d:p[2]-0.0005,kind:'goo',p});}
+  items.sort((a,b)=>b.d-a.d);
+  const hue=chordHue(FR.pc),ball=sprite('ball',hue);
+  const poly=(pts,fill)=>{cx.beginPath();pts.forEach((p,k)=>{const q=sc(p);k?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();cx.fillStyle=fill;cx.fill();cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=1.4*s;cx.stroke();};
+  cx.save();cx.lineJoin='round';cx.lineCap='round';
+  for(const it of items){
+    if(it.kind==='step'){const st=it.st,T=st.top,Bt=st.bot,f=Math.min(1,it.lit*1.4),h=aur((it.hue+ph)%1),C=st.C,mx=(C[0][0]+C[2][0])/2,my=(C[0][1]+C[2][1])/2;
+      // the block's four sides, the ones facing away first (a side faces you when its outward normal points down the
+      // page: +x+y), the building one pale lilac stone in two shades; then the top, lit when its note plays
+      [0,1,2,3].map(k=>{const a=C[k],b=C[(k+1)%4];return {k,f:((a[0]+b[0])/2-mx)+((a[1]+b[1])/2-my),nx:(a[0]+b[0])/2-mx};}).sort((p,q)=>p.f-q.f)
+        .forEach(sd=>{const k=sd.k,k2=(k+1)%4;poly([T[k],T[k2],Bt[k2],Bt[k]],`hsla(262,28%,${sd.nx>0?72:84}%,.96)`);});
+      poly(T,`hsla(${h.toFixed(0)},${(58+30*f).toFixed(0)}%,${(70+12*f).toFixed(0)}%,.97)`);
+      if(f>0.05){cx.save();cx.globalAlpha=f;cx.shadowBlur=22*s;cx.shadowColor=`hsl(${h.toFixed(0)},90%,70%)`;poly(T,`hsla(${h.toFixed(0)},88%,80%,.5)`);cx.restore();}}
+    else if(it.kind==='goo'){const [x,y]=sc(it.p),r=5*s;cx.fillStyle=`hsla(${hue},70%,62%,.32)`;cx.beginPath();cx.ellipse(x,y-r*0.6,r,r,0,0,7);cx.fill();}
+    else{const [x,y]=sc(it.p),r=11*1.3*s;cx.drawImage(ball,x-r,y-r*1.9,2*r,2*r);}}   // standing on its step
+  cx.restore();
+  // the tap grid: a point on every step (not the stairwell)
+  IMPV.pick=[];for(let y=y0+8;y<y1;y+=24)for(let x=x0+8;x<x1;x+=24){const q=penWhere(B,x,y,cnt);if(q.w>=1)continue;const p=penProj(B,x,y);IMPV.pick.push([p[0],p[1],x,y,p[2]]);}}
 function drawImp3D(){const n=IMPN[FR.imp],now=performance.now(),dt=Math.min(100,IMPV.last?now-IMPV.last:16.7)/1000;IMPV.last=now;
+  if(n==='penrose'){drawPen3D();return;}
   const m=FR.meter||[4,4],secBar=(m[0]*4/m[1])*60/Math.max(20,FR.bpm||100);
   if(FR.playing)IMPV.a+=(2*Math.PI)*dt/(16*Math.max(0.2,secBar));   // a turn every 16 bars
   const B=impBox(),[x0,y0,x1,y1]=B,ph=now*0.000012,items=[],s=VIEW.s,sc=p=>[VIEW.ox+p[0]*s,VIEW.oy+p[1]*s];
@@ -292,7 +353,7 @@ function draw(){  requestAnimationFrame(draw);
   if(!FR)return;
   const s=VIEW.s,walls=FR.walls,n=walls.length;if(!n)return;
   const hue=chordHue(FR.pc);
-  const ib=FR.imp>=1&&FR.imp<=3;if(impBtn.style.display!==(ib?'block':'none'))impBtn.style.display=ib?'block':'none';
+  const ib=FR.imp>=1&&FR.imp<=4;if(impBtn.style.display!==(ib?'block':'none'))impBtn.style.display=ib?'block':'none';
   const it=IMP3D?'chart':'3D';if(impBtn.textContent!==it)impBtn.textContent=it;
   if(imp3dOn()){drawImp3D();drawSeeds();return;}
   // a burst: the slime bursts out in a flash of its colour, which fades over the wreckage
@@ -330,7 +391,7 @@ function draw(){  requestAnimationFrame(draw);
   const balls=lerpBalls().slice().sort((a,b)=>b[2]-a[2]),ball=sprite('ball',hue);
   const disk=FR.disk||0;
   if(disk){const [dx,dy]=P(360,360,0);cx.beginPath();cx.arc(dx,dy,disk*s,0,7);cx.strokeStyle='rgba(120,100,180,.25)';cx.setLineDash([4*s,8*s]);cx.lineWidth=1.5*s;cx.stroke();cx.setLineDash([]);}
-  for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),ks=disk?Math.max(0.08,1-((b[0]-360)**2+(b[1]-360)**2)/(disk*disk)):1,r=11*s*(1-0.26*b[2])*ks;
+  for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),ks=disk?Math.max(0.08,1-((b[0]-360)**2+(b[1]-360)**2+(faces.length?((b[2]-0.5)*360)**2:0))/(disk*disk)):1,r=11*s*(1-0.26*b[2])*ks;
     cx.drawImage(ball,x-r,y-r,2*r,2*r);}
   drawSeeds();drawWorms();
   if(faces.length){for(const f of faces)if(f.z<=0.5)face(f,true);return;}

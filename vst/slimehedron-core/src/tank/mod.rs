@@ -99,6 +99,46 @@ fn hyp_p(x: f64, y: f64) -> [f64; 3] {
     [(1.0 + r2) / d, 2.0 * ux / d, 2.0 * uy / d]
 }
 fn mdot(a: [f64; 3], b: [f64; 3]) -> f64 { -a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+fn mdot4(a: [f64; 4], b: [f64; 4]) -> f64 { -a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] }
+
+/// A CURVED SOLID (the web's hypSolidSub) lives in hyperbolic 3-space, drawn as the Poincare ball (radius HYP_RD on
+/// screen). In the Klein model of that space every face of the solid is a flat plane, so the solid's own planes still
+/// define it: Klein coordinates are the solid's px / HKR, sized so its corners sit at Klein 0.954 (Poincare 0.74,
+/// where a 2D curved shape's corners sit).
+pub fn hkr() -> f64 { solid::SOLID_R / 0.954 }
+/// A point in Klein coordinates -> the Poincare ball (both unit: the ball's rim is 1)
+pub fn klein_to_ball(k: [f64; 3]) -> [f64; 3] {
+    let r2 = k[0] * k[0] + k[1] * k[1] + k[2] * k[2];
+    let f = 1.0 / (1.0 + (1.0 - r2).max(0.0).sqrt());
+    [k[0] * f, k[1] * f, k[2] * f]
+}
+
+/// A curved wall from corner a to corner b (screen px), the shape's middle at c: the plane through the hyperboloid's
+/// origin with its normal pointing in (the web's curveEdges), and the middle of its arc in the disk.
+fn hyp_wall(ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64) -> ([f64; 3], f64, f64) {
+    let (pa, pb, pc) = (hyp_p(ax, ay), hyp_p(bx, by), hyp_p(cx, cy));
+    let c0 = pa[1] * pb[2] - pa[2] * pb[1];
+    let c1 = pa[2] * pb[0] - pa[0] * pb[2];
+    let c2 = pa[0] * pb[1] - pa[1] * pb[0];
+    let mut nv = [-c0, c1, c2];
+    let l = mdot(nv, nv).max(1e-12).sqrt();
+    nv = [nv[0] / l, nv[1] / l, nv[2] / l];
+    if mdot(pc, nv) < 0.0 { nv = [-nv[0], -nv[1], -nv[2]]; }
+    let (mut mx, mut my) = ((ax + bx) / 2.0, (ay + by) / 2.0);
+    // its circle in the disk: centre (N1, N2) / N0; the arc's middle, on the shorter way round
+    if nv[0].abs() > 1e-6 {
+        let (ccx, ccy) = (CX + nv[1] / nv[0] * HYP_RD, CY + nv[2] / nv[0] * HYP_RD);
+        let cr = ((nv[1] / nv[0]).powi(2) + (nv[2] / nv[0]).powi(2) - 1.0).max(0.0).sqrt() * HYP_RD;
+        let a0 = (ay - ccy).atan2(ax - ccx);
+        let mut d = (by - ccy).atan2(bx - ccx) - a0;
+        while d > std::f64::consts::PI { d -= std::f64::consts::TAU; }
+        while d < -std::f64::consts::PI { d += std::f64::consts::TAU; }
+        let am = a0 + d / 2.0;
+        mx = ccx + am.cos() * cr;
+        my = ccy + am.sin() * cr;
+    }
+    (nv, mx, my)
+}
 
 /// A wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every beat (the web's WORM.P).
 #[derive(Debug, Clone, Copy, Default)]
@@ -735,28 +775,7 @@ impl Tank {
             let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
             let (mut hn, mut mx, mut my) = ([0.0; 3], (ax + bx) / 2.0, (ay + by) / 2.0);
             if self.s.curved {
-                // the wall's plane through the origin of the hyperboloid (the web's curveEdges): its normal points in
-                let (pa, pb, pc) = (hyp_p(ax, ay), hyp_p(bx, by), hyp_p(cx, cy));
-                let c0 = pa[1] * pb[2] - pa[2] * pb[1];
-                let c1 = pa[2] * pb[0] - pa[0] * pb[2];
-                let c2 = pa[0] * pb[1] - pa[1] * pb[0];
-                let mut nv = [-c0, c1, c2];
-                let l = mdot(nv, nv).max(1e-12).sqrt();
-                nv = [nv[0] / l, nv[1] / l, nv[2] / l];
-                if mdot(pc, nv) < 0.0 { nv = [-nv[0], -nv[1], -nv[2]]; }
-                hn = nv;
-                // its circle in the disk: centre (N1, N2) / N0; the arc's middle, on the shorter way round
-                if nv[0].abs() > 1e-6 {
-                    let (ccx, ccy) = (CX + nv[1] / nv[0] * HYP_RD, CY + nv[2] / nv[0] * HYP_RD);
-                    let cr = ((nv[1] / nv[0]).powi(2) + (nv[2] / nv[0]).powi(2) - 1.0).max(0.0).sqrt() * HYP_RD;
-                    let a0 = (ay - ccy).atan2(ax - ccx);
-                    let mut d = (by - ccy).atan2(bx - ccx) - a0;
-                    while d > std::f64::consts::PI { d -= std::f64::consts::TAU; }
-                    while d < -std::f64::consts::PI { d += std::f64::consts::TAU; }
-                    let am = a0 + d / 2.0;
-                    mx = ccx + am.cos() * cr;
-                    my = ccy + am.sin() * cr;
-                }
+                (hn, mx, my) = hyp_wall(ax, ay, bx, by, cx, cy);
             }
             self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg: degs[i], cents: self.cents_for_degree(degs[i]), flash, broken: false, reform: 0.0, hn, mx, my, two: false, shep: false };
         }
@@ -1011,8 +1030,16 @@ impl Tank {
             n -= 1;
         }
         let n = n.min(MAX_WALLS);
+        let (hk, curved) = (hkr(), self.s.curved);
         for i in 0..n {
-            self.verts[i] = (CX + verts[i].0, CY + verts[i].1);
+            self.verts[i] = if curved {
+                // a curved solid's slice: its corners, Klein -> Poincare (the web's buildEdges); the walls between are
+                // the curved plane's straight lines (its Klein edges are straight, so this is exact)
+                let u = klein_to_ball([verts[i].0 / hk, verts[i].1 / hk, 0.0]);
+                (CX + u[0] * HYP_RD, CY + u[1] * HYP_RD)
+            } else {
+                (CX + verts[i].0, CY + verts[i].1)
+            };
         }
         for i in 0..n {
             let (ax, ay) = self.verts[i];
@@ -1025,7 +1052,8 @@ impl Tank {
             let deg = if face >= 0 { self.face_deg.get(face as usize).copied().unwrap_or(0) } else { 0 };
             let flash = if keep_flash { self.walls[i].flash } else { 0.0 };
             let (broken, reform) = if keep_flash { (self.walls[i].broken, self.walls[i].reform) } else { (false, 0.0) };
-            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform, hn: [0.0; 3], mx: (ax + bx) / 2.0, my: (ay + by) / 2.0, two: false, shep: false };
+            let (hn, mx, my) = if curved { hyp_wall(ax, ay, bx, by, CX, CY) } else { ([0.0; 3], (ax + bx) / 2.0, (ay + by) / 2.0) };
+            self.walls[i] = Wall { ax, ay, bx, by, nx, ny, deg, cents: self.cents_for_degree(deg), flash, broken, reform, hn, mx, my, two: false, shep: false };
             self.wall_face[i] = face;
         }
         self.n = n;
@@ -1043,6 +1071,8 @@ impl Tank {
     pub fn solid_faces(&self) -> (&[Vec<[f64; 3]>], &[i32], &[f64]) {
         (&self.faces, &self.face_deg, &self.face_flash)
     }
+    /// The solid's face planes (unturned; `rot` turns them about z). Empty for a prism.
+    pub fn planes(&self) -> &[solid::Plane] { &self.planes }
 
     /// ONE STEP INSIDE A SOLID (the web's `solidSub`): the ball moves in all three directions; a face it pushes out
     /// through reflects it (v - 2(v.n)n) and plays that face's note. An open face lets it out. True: it has left.
@@ -1113,6 +1143,106 @@ impl Tank {
                 let (nx, ny) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c);
                 self.goo.splash(b.x, b.y, b.z.clamp(0.0, 1.0), -nx, -ny, &mut self.rng);
                 self.jitter(b);
+            }
+        }
+        false
+    }
+
+    /// ONE STEP INSIDE A CURVED SOLID (the web's `hypSolidSub`): as `hyp_sub` in 2D, on the hyperboloid in R^{3,1}: a
+    /// straight line is P cosh s + V sinh s, a face is the plane with Minkowski normal (d / HKR, n), a bounce is the
+    /// Lorentz mirror. True: it has left (out through an open face to the rim).
+    fn hyp_solid_sub(&mut self, b: &mut Ball, isub: f64, ts: f64, now: f64) -> bool {
+        if !b.s3 {
+            b.s3 = true;
+            let a = (self.rand() - 0.5) * 1.6;
+            let sp = { let s = b.vx.hypot(b.vy); if s == 0.0 { ts } else { s } };
+            let c = a.cos();
+            b.vx *= c;
+            b.vy *= c;
+            b.vz = a.sin() * sp / BOXD;
+            if b.z < 0.08 || b.z > 0.92 { b.z = 0.5; }
+        }
+        let (rb, k) = (HYP_RD, hkr());
+        let (c, s) = (self.rot.cos(), self.rot.sin());
+        let vzp = b.vz * BOXD;
+        let sp = b.vx.hypot(b.vy).hypot(vzp);
+        let u = [(b.x - CX) / rb, (b.y - CY) / rb, (b.z - 0.5) * BOXD / rb];
+        let r2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+        if !(r2 < 0.995) { return true; }
+        let d = 1.0 - r2;
+        let mut p = [(1.0 + r2) / d, 2.0 * u[0] / d, 2.0 * u[1] / d, 2.0 * u[2] / d];
+        let mut v;
+        if sp > 1e-9 {
+            let w = [b.vx / sp, b.vy / sp, vzp / sp];
+            let uw = u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
+            v = [2.0 * uw / d, w[0] + 2.0 * u[0] * uw / d, w[1] + 2.0 * u[1] * uw / d, w[2] + 2.0 * u[2] * uw / d];
+            let ds = 2.0 * sp * isub / rb;
+            let (ch, sh) = (ds.cosh(), ds.sinh());
+            let p2 = [0, 1, 2, 3].map(|i| ch * p[i] + sh * v[i]);
+            v = [0, 1, 2, 3].map(|i| sh * p[i] + ch * v[i]);
+            p = p2;
+        } else {
+            v = [0.0, 1.0, 0.0, 0.0];
+        }
+        let sr = (2.0 * BR / rb).sinh();
+        let (mut hit, mut hvn, mut outside): (i32, f64, bool) = (-1, 0.0, false);
+        for kk in 0..self.planes.len() {
+            let pl = self.planes[kk];
+            let (nx, ny) = (pl.n[0] * c - pl.n[1] * s, pl.n[0] * s + pl.n[1] * c);
+            let mut nn = [pl.d / k, nx, ny, pl.n[2]];
+            let nl = mdot4(nn, nn).max(1e-12).sqrt();
+            nn = nn.map(|x| x / nl); // outward: mdot(P, N) > 0 is outside
+            let dd = mdot4(p, nn);
+            if dd > sr { outside = true; }
+            if self.face_open(kk) || dd <= -sr { continue; }
+            let vn = mdot4(v, nn);
+            if vn <= 0.0 {
+                if dd > 0.0 { p = [0, 1, 2, 3].map(|i| p[i] - 2.0 * dd * nn[i]); } // a face sliding in carries the ball in
+                continue;
+            }
+            v = [0, 1, 2, 3].map(|i| v[i] - 2.0 * vn * nn[i]);
+            if dd > 0.0 { p = [0, 1, 2, 3].map(|i| p[i] - 2.0 * dd * nn[i]); }
+            hit = kk as i32;
+            hvn = vn;
+            outside = false;
+        }
+        p[0] = (1.0 + p[1] * p[1] + p[2] * p[2] + p[3] * p[3]).sqrt();
+        let pv = mdot4(p, v);
+        v = [0, 1, 2, 3].map(|i| v[i] + pv * p[i]);
+        let q = 1.0 + p[0];
+        let nu = [p[1] / q, p[2] / q, p[3] / q];
+        if outside && nu[0] * nu[0] + nu[1] * nu[1] + nu[2] * nu[2] > 0.9 { return true; }
+        let du = [v[1] / q - p[1] * v[0] / (q * q), v[2] / q - p[2] * v[0] / (q * q), v[3] / q - p[3] * v[0] / (q * q)];
+        let dl = { let l = du[0].hypot(du[1]).hypot(du[2]); if l == 0.0 { 1.0 } else { l } };
+        b.x = CX + nu[0] * rb;
+        b.y = CY + nu[1] * rb;
+        b.z = nu[2] * rb / BOXD + 0.5;
+        if sp > 1e-9 {
+            b.vx = sp * du[0] / dl;
+            b.vy = sp * du[1] / dl;
+            b.vz = sp * du[2] / dl / BOXD;
+        }
+        if hit >= 0 {
+            let kk = hit as usize;
+            self.face_flash[kk] = 1.0;
+            for i in 0..self.n {
+                if self.wall_face[i] == hit { self.walls[i].flash = 1.0; }
+            }
+            self.jitter(b);
+            if now - b.last_hit > 60.0 {
+                b.last_hit = now;
+                let gd = self.goo.density(b.x, b.y, b.z);
+                let under = gd > 0.3;
+                let depth = if under { ((gd - 0.3) / 0.6).min(1.0) } else { 0.0 };
+                if under && b.visc == 0.0 { b.visc = 0.80 + self.rand() * 0.12; }
+                let goo = if under { ((0.35 + 0.65 * depth) * ((1.0 - b.visc) / 0.2)).min(1.0) } else { 0.0 };
+                let imp = (hvn.abs() * sp / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
+                let cents = self.cents_for_degree(self.face_deg[kk]);
+                let wall = (0..self.n).find(|&i| self.wall_face[i] == hit);
+                self.trigger(cents, imp, goo, false, wall, now);
+                let pl = self.planes[kk];
+                let (nx, ny) = (pl.n[0] * c - pl.n[1] * s, pl.n[0] * s + pl.n[1] * c);
+                self.goo.splash(b.x, b.y, b.z.clamp(0.0, 1.0), -nx, -ny, &mut self.rng);
             }
         }
         false
@@ -1338,7 +1468,8 @@ impl Tank {
             let mut killed = false;
             if !self.planes.is_empty() {
                 for _ in 0..sub {
-                    if self.solid_sub(&mut b, isub, ts, now) { killed = true; break; }
+                    let gone = if self.s.curved { self.hyp_solid_sub(&mut b, isub, ts, now) } else { self.solid_sub(&mut b, isub, ts, now) };
+                    if gone { killed = true; break; }
                 }
                 if killed { self.balls.remove(bi); continue; }
                 b.vz = b.vz.clamp(-0.02, 0.02);
@@ -1526,7 +1657,7 @@ impl Tank {
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
     fn hit_ticks(&self, b: &Ball) -> f64 {
         let mut best = f64::INFINITY;
-        if (self.s.curved && self.planes.is_empty()) || self.s.imp > 0 {
+        if self.s.curved || self.s.imp > 0 {
             return best; // a curved path: not steered (the note still waits at most QWAIT for the grid)
         }
         if !self.planes.is_empty() {
