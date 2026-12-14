@@ -1310,6 +1310,12 @@ static volatile uint32_t sl_key_req;        /* note keys pressed (bit k = key k,
 static volatile uint8_t sl_run;             /* PLAY: everything moves. Off at power-on: nothing plays until PLAY, so a person
                                              * can set it up first (Flah 2026-11-18); keys still play their notes */
 static volatile uint8_t sl_reform_req;      /* a new shape (at the next downbeat) */
+static volatile uint8_t sl_space_req;       /* portals switched by hand: the same tank goes on, its holes open or shut (Flah
+                                             * 2026-12-14: "toggled on/off simply without making the shit reset entirely") */
+static volatile uint32_t sl_tdbg[4];        /* (toggle-check.sh: the notes in the tank, the shapes so far, portals, how open x100) */
+#ifndef SL_SAB_SPACERESET
+#define SL_SAB_SPACERESET 0                 /* (a sabotage build, 1: the portals knob starts a new shape again: toggle-check fails) */
+#endif
 static volatile uint8_t sl_snd_req[3] = {0xFF, 0xFF, 0xFF};   /* a part's new sound (an index into its list) */
 static volatile uint8_t sl_kit_req = 0xFF, sl_scale_req = 0xFF;
 static volatile int8_t sl_root_req;         /* the key moved by hand: semitones */
@@ -1615,6 +1621,9 @@ static void slime_conduct(void)
     }
     sl_band.journey = !sl_pinned ? sl_journey_bars((double)song.g[G_BPM]) : 0;
     sl_tank.s.spin = (double)sl_spin;
+    if (sl_space_req) { sl_space_req = 0; sl_tank.s.space = sl_space ? SH_SPACE_PORTAL : SH_SPACE_NORMAL; }
+    sl_tdbg[0] = (uint32_t)sl_tank.nb; sl_tdbg[1] = sl_reforms; sl_tdbg[2] = (uint32_t)sl_tank.s.space;
+    sl_tdbg[3] = (uint32_t)(sl_tank.worm_open * 100.0);
     sl_tank.s.auto_notes = sl_auto;
     sl_tank.s.busy = SL_BUSY[sl_dens % 5u] / 8.0;
     if (!sl_run) {                                         /* stopped: a new shape (walls, portals, scale) shows at once */

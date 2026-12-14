@@ -1110,7 +1110,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
         if (sl_page == PG_HOME) {                          /* TANK: the instrument */
             if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); sl_reform_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
             if (k2) { sl_spin = (int8_t)clamp(sl_spin + accel(EN_K2, k2, 51) * 4, -100, 100); if (sl_spin) sl_say_num("spin ", sl_spin, 0); else sl_say("spin off", 0); }
-            if (k3) { sl_space = (uint8_t)(k3 > 0); sl_reform_req = 1; sl_hand_shape = 1; sl_say(sl_space ? "portals on" : "portals off", 0); }
+            if (k3) { sl_space = (uint8_t)(k3 > 0); if (SL_SAB_SPACERESET) sl_reform_req = 1; else sl_space_req = 1; sl_hand_shape = 1; sl_say(sl_space ? "portals on" : "portals off", 0); }
             if (k4) { sl_auto_on = (uint8_t)(k4 > 0); sl_say("auto notes ", sl_auto_on ? "on" : "off");   /* (short: the top line holds 29 letters) */ }   /* (2026-12-01; slime.c) */
         } else if (sl_page == PG_SONG && v == 0) {         /* SONG: tempo, rhythm, key, scale */
             if (k1) { int32_t t = clamp(song.g[G_BPM] + accel(EN_K1, k1, 161), 40, 200); song.g[G_BPM] = (int16_t)t; sl_say_num("tempo ", t, 0); }

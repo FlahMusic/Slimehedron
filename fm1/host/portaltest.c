@@ -199,6 +199,39 @@ int main(void) {
     { double mean = moves > 2 ? 2.0 * 120.0 / (double)moves : 0.0;   /* (two holes over the minute's 120 beats) */
       snprintf(m, sizeof m, "10 the FM-1 now (worm_max 2, worm_hold 16): never more than 2 holes open (%d ticks over), a hole stays %.1f beats on a wall on average, %.1f at the shortest", over, mean, gap);
       ok(over == 0 && !lost && moves > 0 && mean >= 7.0 && gap >= 5.0, m); } }
+  /* ---- 11: portals switched on and off while it plays (Flah 2026-12-14: "it should be able to be toggled on/off simply
+   *          without making the shit reset entirely"): the same tank goes on, only s.space changes. The device's settings
+   *          on a hexagon with 8 notes: switched on, holes open within 2 bars and a note goes through; switched off with a
+   *          note mid-trip, it comes back out inside the tank within a second, the holes shut within 1.5 s; every note
+   *          stays the whole time, the walls are the same walls (their notes); switched on again, notes go through again */
+  { sh_tank_settings s = sh_tank_defaults(); s.auto_notes = 0; s.walls = 6; s.worm_pop = 1; s.worm_hold = 16; s.worm_max = 2;
+    s.spin = 60; s.chaos = 0.12; s.guard = 1;
+    sh_tank_init(&T, s, 77); sh_tank_start(&T, 0); tick = 0;
+    for (int i = 0; i < 8; i++) sh_tank_add_ball(&T);
+    double cents0[SH_MAXWALLS]; int n0 = T.n, lost = 0, out = 0; for (int w = 0; w < T.n; w++) cents0[w] = T.walls[w].cents;
+    for (int i = 0; i < 4 * 60; i++) { step1(120); if (T.nb != 8) lost = 1; }
+    T.s.space = SH_SPACE_PORTAL;                           /* ON */
+    long on_at = tick, opened = -1, went = -1;
+    for (int i = 0; i < 30 * 60 && went < 0; i++) { step1(120); if (T.nb != 8) lost = 1;
+      for (int h = 0; h < T.worm_n; h++) if (opened < 0 && T.worm[h].rad > SH_BR * 1.2) opened = tick;
+      for (int b = 0; b < T.nb; b++) if (T.balls[b].warp && went < 0) went = tick; }
+    T.s.space = SH_SPACE_NORMAL;                           /* OFF, a note mid-trip */
+    long off_at = tick, back = -1, shut = -1;
+    for (int i = 0; i < 3 * 60; i++) { step1(120); if (T.nb != 8) lost = 1;
+      int warping = 0, open = 0; for (int b = 0; b < T.nb; b++) { if (T.balls[b].warp) warping = 1; else if (!sh_tank_inside(&T, T.balls[b].x, T.balls[b].y)) out++; }
+      for (int h = 0; h < T.worm_n; h++) if (T.worm[h].rad > 0.5) open = 1;
+      if (!warping && back < 0) back = tick;
+      if (!open && !T.worm_on && T.worm_open == 0.0 && shut < 0) shut = tick; }
+    T.s.space = SH_SPACE_PORTAL;                           /* ON again */
+    long again = -1, on2 = tick;
+    for (int i = 0; i < 30 * 60 && again < 0; i++) { step1(120); if (T.nb != 8) lost = 1; for (int b = 0; b < T.nb; b++) if (T.balls[b].warp) again = tick; }
+    int same = T.n == n0; for (int w = 0; same && w < T.n; w++) same = T.walls[w].cents == cents0[w];
+    snprintf(m, sizeof m, "11 portals on and off while it plays: holes open %.2f s after on, a note through at %.1f s; off mid-trip: "
+      "out %.2f s later, shut %.2f s later, %d ball-ticks outside; on again: through at %.1f s; notes kept %s, same walls %s",
+      opened < 0 ? -1.0 : (opened - on_at) / 60.0, went < 0 ? -1.0 : (went - on_at) / 60.0, back < 0 ? -1.0 : (back - off_at) / 60.0,
+      shut < 0 ? -1.0 : (shut - off_at) / 60.0, out, again < 0 ? -1.0 : (again - on2) / 60.0, lost ? "NO" : "yes", same ? "yes" : "NO");
+    ok(!lost && same && opened >= 0 && opened - on_at <= 4 * 60 && went >= 0 && back >= 0 && back - off_at <= 60
+       && shut >= 0 && shut - off_at <= 90 && out == 0 && again >= 0, m); }
   printf(fails ? "FAILED: %d\n" : "the FM-1 tank's wormholes behave like the web's, and the FM-1's own are bigger and on the grid\n", fails);
   return fails ? 1 : 0;
 }
