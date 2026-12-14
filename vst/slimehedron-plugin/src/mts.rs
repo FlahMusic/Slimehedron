@@ -1,7 +1,7 @@
 //! MTS-ESP, the microtuning link most synths that tune read (ODDSound, 0BSD: github.com/ODDSound/MTS-ESP): Slimehedron
 //! is its MASTER while MIDI out's tuning is "MTS-ESP", so a client synth on another track plays each plain MIDI note at
-//! the exact pitch Slimehedron meant. The link is ODDSound's own `LIBMTS.dll` in `Common Files\MTS-ESP` (the installer
-//! puts it there when it is missing); this loads it the way their `libMTSMaster.cpp` does and calls the same functions.
+//! the exact pitch Slimehedron meant. The link is ODDSound's own `LIBMTS.dll` in `Common Files\MTS-ESP` (copied there from
+//! the zip's MTS-ESP folder); this loads it the way their `libMTSMaster.cpp` does and calls the same functions.
 //!
 //! Register and deregister on the main thread (`on_main_thread`); the audio thread only writes notes' tunings.
 

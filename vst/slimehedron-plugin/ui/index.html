@@ -435,7 +435,7 @@ document.getElementById('slimeBtn').onclick=()=>{if(ST)setP(6,ST.p[6]>=0.5?0:1);
 // ---- the header ----------------------------------------------------------------------------------------------------
 const TXT={};
 function txt(id,t){if(TXT[id]!==t){TXT[id]=t;document.getElementById(id).textContent=t;}}
-const MTS_SAY=['','the link is on','another tuning master is running: close it, then pick MTS-ESP again','MTS-ESP is not installed: run the Slimehedron installer again and tick MTS-ESP'];
+const MTS_SAY=['','the link is on','another tuning master is running: close it, then pick MTS-ESP again','MTS-ESP is not installed: copy the MTS-ESP folder from the zip into C:\\Program Files\\Common Files'];
 function paintTop(){
   if(!FR)return;
   const root=Math.round(FR.root),sc=ST&&BYID[2]?BYID[2].opts[Math.round(ST.p[2])]:'';

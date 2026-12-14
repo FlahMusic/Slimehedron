@@ -6,21 +6,20 @@ showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spe
 
 ## Install
 
-- **Installer:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-Setup.exe (run it; it puts the plugin in
-  `C:\Program Files\Common Files\VST3`, takes away the old test build, adds an uninstaller, and, ticked by default,
-  ODDSound's MTS-ESP library for microtonal MIDI out). It is not code-signed, so the first time Windows says "Windows
-  protected your PC": **More info**, **Run anyway**.
-- **Or by hand:** https://flahmusic.github.io/Slimehedron/downloads/Slimehedron-VST3.zip, unzip it and drop the
-  `Slimehedron.vst3` folder into `C:\Program Files\Common Files\VST3`.
+`downloads/Slimehedron-VST3.zip` from the site. No installer: an unsigned exe makes Windows say "protected your PC",
+and a zip never does (Flah 2026-12-14). Its `README.txt` says it in one line: drag the zip's `VST3` and `MTS-ESP`
+folders into `C:\Program Files\Common Files` (yes to admin, yes to merging). `MTS-ESP\LIBMTS.dll` is ODDSound's library,
+only needed for MIDI out's "MTS-ESP" tuning; skip it if Windows says it is already there.
 
 Then in Studio One: rescan plugins, put **Slimehedron** (FlahMusic, VST3 instruments) on an instrument track, press play.
 
 ## Building a release (the agent's job)
 
-`vst\make-installer.cmd`: builds `Slimehedron.vst3` (Rust, CMake, Visual Studio's C++ tools; the first run fetches
+`vst\make-zip.cmd`: builds `Slimehedron.vst3` (Rust, CMake, Visual Studio's C++ tools; the first run fetches
 Steinberg's VST3 SDK and clap-wrapper, both MIT), loads it like a DAW does (`slimehedron-vst3-test`: sound, pitch,
-latency, the band on the host's clock, the window), then makes `downloads\Slimehedron-Setup.exe` (Inno Setup 6, script
-`installer\slimehedron.iss`) and `downloads\Slimehedron-VST3.zip`, which the site publishes.
+latency, the band on the host's clock, the window), then makes `downloads\Slimehedron-VST3.zip`, laid out like
+`Common Files`: `README.txt` (from `installer\README.txt`), `VST3\Slimehedron.vst3` (the GPL inside its Resources),
+`MTS-ESP\LIBMTS.dll` (from `installer\mts`). The site publishes it.
 
 The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its files live in
 `%LOCALAPPDATA%\Slimehedron\WebView2`.
@@ -60,7 +59,7 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
   notes' exact pitches three ways (**MIDI tuning**): *rounded* (the nearest key), *MPE* (each note its own channel 2..15
   and a pitch bend, +-48 semitones by default: 0.59 cents a step; the zone is sent at every start; drums on 16) or
   *MTS-ESP* (plain notes; Slimehedron becomes the MTS-ESP tuning master and retunes each key it sends in every
-  listening synth: Surge XT, Vital, Pigments, u-he, ...; the installer adds ODDSound's free library).
+  listening synth: Surge XT, Vital, Pigments, u-he, ...; the zip carries ODDSound's free library).
 - **Latency**: reported to the DAW (the site's own look-ahead: two compressors and the ceiling's oversampling, ~14 ms),
   so the DAW lines the plugin up with the grid.
 - **Light on the CPU**: about 5 % of one core while it plays (this laptop; it was 20 %), and nothing while the DAW is
@@ -89,7 +88,7 @@ The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its fil
 The core's tests render audio and measure it (pitches, timing, the band against the C, every drum piece, the mix
 staying under the ceiling, stop, the same song twice, the burst). The plugin's tests drive it through the entry point a
 host uses (MPE out, the DAW's bar lines through a meter change). The MTS-ESP test loads ODDSound's library, so it runs
-only when asked: `cargo test --release -p slimehedron-plugin -- --ignored mts_esp`. `make-installer.cmd` runs the VST3
+only when asked: `cargo test --release -p slimehedron-plugin -- --ignored mts_esp`. `make-zip.cmd` runs the VST3
 test host. Steinberg's validator (537 / 0 on 2026-12-10):
 
     target\vst3sdk-tools\bin\Release\validator.exe -e target\vst3\Release\Slimehedron.vst3
