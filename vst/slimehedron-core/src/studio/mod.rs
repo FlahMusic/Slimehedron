@@ -284,7 +284,7 @@ pub struct View {
     /// the seeds' places (tank pixels)
     pub seeds: Vec<[f32; 2]>,
     /// the wormholes (portal space): x, y (tank px), radius, the wall's normal x, y; empty when none
-    pub worms: Vec<[f32; 5]>,
+    pub worms: Vec<[f32; 7]>,
 
     pub seq_lit: i32,
     pub level: [f32; 4],
@@ -666,7 +666,7 @@ impl Studio {
         self.key_pinned = true;
     }
 
-    /// `space`: 1 normal, 2 portal, 3 curved (a solid: no portals; curved is its own, the web's hypSolidSub)
+    /// `space`: 1 normal, 2 portal, 3 curved (a solid too: its holes on its faces, or the hyperbolic ball)
     fn tank_settings(s: &Settings, walls: usize, solid: u8, imp: u8, space: u8, swing: f64, chaos: f64) -> TankSettings {
         // an impossible shape is its own space and no solid; a solid is no impossible shape
         let (imp, solid) = if imp > 0 && solid == 0 { (imp.min(4), 0) } else { (0, solid) };
@@ -674,7 +674,7 @@ impl Studio {
         TankSettings {
             imp,
             solid,
-            portal: space == 2 && solid == 0,
+            portal: space == 2,
             curved: space == 3,
             walls,
             scale: &SCALES[s.scale.min(SCALES.len() - 1)],
@@ -1109,13 +1109,12 @@ impl Studio {
             }
         }
         // the space the next shape lands in (the site's rollSpace): one picked by hand holds; on auto, studio mixes portal
-        // or curved in on about one new shape in three, and only while the slime is on (a solid: curved or normal; it has
-        // no portals here, so its portal half stays normal)
+        // or curved in on about one new shape in three, and only while the slime is on (solids too: the site's rollSpace)
         self.cur_space = match self.s.space {
             0 => {
                 if self.s.slime && self.cur_imp == 0 && self.rng.next_f32() < 1.0 / 3.0 {
                     let curved = self.rng.next_f32() >= 0.5;
-                    if curved { 3 } else if self.cur_solid == 0 { 2 } else { 1 }
+                    if curved { 3 } else { 2 }
                 } else {
                     1
                 }
@@ -1596,7 +1595,7 @@ impl Studio {
         if let Some(w) = self.tank.worms() {
             for q in w.iter() {
                 if q.rad > 1.0 {
-                    v.worms.push([(q.x + CX) as f32, (q.y + CY) as f32, q.rad as f32, q.n[0] as f32, q.n[1] as f32]);
+                    v.worms.push([(q.x + CX) as f32, (q.y + CY) as f32, q.rad as f32, q.n[0] as f32, q.n[1] as f32, (q.z / crate::tank::BOXD + 0.5) as f32, q.n[2] as f32]);
                 }
             }
         }

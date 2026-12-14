@@ -43,6 +43,8 @@ old behaviour: none (the 4/4 tests use 4/4 from beat 0, the same bars either way
   bent; studio test every_solid_curves_in_curved_space, sabotaged 3 ways: flat physics, flat faces, a straight slice)
   and the Penrose stairs as Penrose drew them (the site's penIso / penBlock / penFrame / penWhere in the window;
   looked at in gui_host).
-- A solid in portal space (the site puts its wormholes on a solid's faces; here a solid has no portals).
+- Done 2026-12-14: a solid in portal space (the site's wormFaces / wormPlace / solidSub's wormAt: the holes on its
+  faces, gliding face to face; test a_solid_in_portal_space_carries_notes_through_its_faces, sabotaged 3 ways: holes
+  off the faces, faces that never swallow, out of the same hole).
 - Not checked by a machine: MTS-ESP end to end (loading the DLL here was blocked), MPE into a real MPE synth, Studio
   One, the installer run (UAC).

@@ -140,18 +140,23 @@ fn hyp_wall(ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64) -> ([f64; 3], 
     (nv, mx, my)
 }
 
-/// A wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every beat (the web's WORM.P).
+/// A wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every beat (the web's WORM.P). In a
+/// solid it sits on a face and glides to a neighbouring face.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Worm {
     /// where, box-local px (the middle of the tank is 0, z across the box)
     pub x: f64, pub y: f64, pub z: f64,
+    /// into the tank
     pub n: [f64; 3],
     t1: [f64; 3],
+    t2: [f64; 3],
     pub rad: f64,
     want: f64,
     pub suck: f64,
     pub spit: f64,
     wall: i32,
+    /// a solid's face it is on (-1: a wall)
+    face: i32,
     cents: f64,
     from: usize,
     at: usize,
@@ -285,6 +290,7 @@ pub struct Ball {
     wc: [f64; 3],
     wn: [f64; 3],
     wt1: [f64; 3],
+    wt2: [f64; 3],
     wv: [f64; 3],
     wspd: f64,
 }
@@ -295,6 +301,9 @@ pub struct Tank {
     face_deg: Vec<i32>,
     face_flash: Vec<f64>,
     faces: Vec<Vec<[f64; 3]>>,
+    /// each face's middle and the faces it shares an edge with (where a wormhole glides next)
+    face_cen: Vec<[f64; 3]>,
+    face_nb: Vec<Vec<usize>>,
     wall_face: [i32; MAX_WALLS],
     s: TankSettings,
     rng: Rng,
@@ -343,7 +352,7 @@ pub struct Tank {
 
 impl Tank {
     pub fn new(settings: TankSettings, seed: u64) -> Self {
-        let mut t = Tank { planes: Vec::new(), face_deg: Vec::new(), face_flash: Vec::new(), faces: Vec::new(), wall_face: [-1; MAX_WALLS], s: settings, rng: Rng::new(seed), walls: [Wall::default(); MAX_WALLS], verts: [(0.0, 0.0); MAX_WALLS],
+        let mut t = Tank { planes: Vec::new(), face_deg: Vec::new(), face_flash: Vec::new(), faces: Vec::new(), face_cen: Vec::new(), face_nb: Vec::new(), wall_face: [-1; MAX_WALLS], s: settings, rng: Rng::new(seed), walls: [Wall::default(); MAX_WALLS], verts: [(0.0, 0.0); MAX_WALLS],
             n: 0, rot: 0.0, rot_v: 0.0, balls: Vec::with_capacity(MAXBALLS + 4), hits: Vec::with_capacity(MAX_HITS),
             bpm: 80.0, playing: true, now: 0.0, last_tick: 0.0, tick_count: 0, broken_order: [0; MAX_WALLS], broken_n: 0,
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
@@ -501,8 +510,17 @@ impl Tank {
     // ---- PORTAL SPACE (the web's wormPlace, wormTick, wormAt, wormEnter, wormExit, wormPull; fm1/core/tank.c's port) ----
     fn worm_dur(&self) -> f64 { (30000.0 / self.bpm).clamp(240.0, 520.0) }
     fn worm_next(&mut self, i: usize, other: usize) -> usize {
-        let n = self.n;
         let p = self.worm[i];
+        if !self.planes.is_empty() {
+            // a solid's: to a face that shares an edge with this one, never the other hole's
+            let nb = self.face_nb.get(p.at).cloned().unwrap_or_default();
+            if nb.is_empty() { return p.at; }
+            let pick: Vec<usize> = nb.iter().copied().filter(|&k| k != other).collect();
+            let pick = if pick.is_empty() { nb } else { pick };
+            let r = self.rand();
+            return pick[((r * pick.len() as f64) as usize).min(pick.len() - 1)];
+        }
+        let n = self.n;
         if n < 2 { return p.at; }
         let nb = [(p.at + 1) % n, (p.at + n - 1) % n];
         let mut pick = [0usize; 2];
@@ -517,6 +535,7 @@ impl Tank {
         pick[0]
     }
     fn worm_place(&mut self, i: usize, k: f64) {
+        if !self.planes.is_empty() { self.worm_place_face(i, k); return; }
         let n = self.n;
         let p = self.worm[i];
         let (a, b) = (p.from % n, p.at % n);
@@ -534,14 +553,60 @@ impl Tank {
         q.n = [w.nx, w.ny, 0.0];
         q.t1 = [(w.bx - w.ax) / l, (w.by - w.ay) / l, 0.0];
         q.wall = e as i32;
+        q.face = -1;
+        q.t2 = [0.0, 0.0, 1.0];
         q.cents = w.cents;
         let lim = (tt * l).min((1.0 - tt) * l).min(BOXD / 2.0 - q.z.abs());
         let room = (84.0f64).min(BOXD * 0.24).min(lim * 0.92 + 0.001);
         let sm = { let x = (lim / (room * 1.2)).clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
         q.want = if w.broken { 0.0 } else { room * sm };
     }
+    /// a solid's hole on its way from face `from` to face `at` (k = 0..1 of the way): the point of the surface the line
+    /// from the middle through the faces' middles (eased between them) meets, sized to stay clear of the face's edges
+    /// (the web's wormPlace for a solid)
+    fn worm_place_face(&mut self, i: usize, k: f64) {
+        let p = self.worm[i];
+        let nf = self.planes.len();
+        let ca = self.face_cen.get(p.from % nf.max(1)).copied().unwrap_or([0.0, 0.0, 1.0]);
+        let cb = self.face_cen.get(p.at % nf.max(1)).copied().unwrap_or(ca);
+        let u0 = [ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k, ca[2] + (cb[2] - ca[2]) * k];
+        let (c, sn) = (self.rot.cos(), self.rot.sin());
+        let u = [u0[0] * c - u0[1] * sn, u0[0] * sn + u0[1] * c, u0[2]];
+        let (mut best, mut f) = (f64::MAX, usize::MAX);
+        let nr: Vec<[f64; 3]> = self.planes.iter().map(|pl| [pl.n[0] * c - pl.n[1] * sn, pl.n[0] * sn + pl.n[1] * c, pl.n[2]]).collect();
+        for (j, pl) in self.planes.iter().enumerate() {
+            let du = nr[j][0] * u[0] + nr[j][1] * u[1] + nr[j][2] * u[2];
+            if du > 1e-6 {
+                let t = pl.d / du;
+                if t < best { best = t; f = j; }
+            }
+        }
+        if f == usize::MAX { self.worm[i].want = 0.0; return; }
+        let q = [u[0] * best, u[1] * best, u[2] * best];
+        let nk = nr[f];
+        let mut d_edge = 1e9f64;
+        for (j, pl) in self.planes.iter().enumerate() {
+            if j == f { continue; }
+            let dd = nr[j][0] * nk[0] + nr[j][1] * nk[1] + nr[j][2] * nk[2];
+            let sq = (1.0 - dd * dd).max(1e-6).sqrt();
+            d_edge = d_edge.min((pl.d - (nr[j][0] * q[0] + nr[j][1] * q[1] + nr[j][2] * q[2])) / sq);
+        }
+        let n = [-nk[0], -nk[1], -nk[2]];
+        let t1 = { let t = if n[2].abs() < 0.9 { [-n[1], n[0], 0.0] } else { [1.0, 0.0, 0.0] }; let l = t[0].hypot(t[1]).hypot(t[2]); [t[0] / l, t[1] / l, t[2] / l] };
+        let t2 = [n[1] * t1[2] - n[2] * t1[1], n[2] * t1[0] - n[0] * t1[2], n[0] * t1[1] - n[1] * t1[0]];
+        let wall = (0..self.n).find(|&w| self.wall_face[w] == f as i32).map(|w| w as i32).unwrap_or(-1);
+        let cents = self.cents_for_degree(self.face_deg.get(f).copied().unwrap_or(0));
+        let open = self.face_open(f);
+        let room = (84.0f64).min(BOXD * 0.24).min(d_edge * 0.9);
+        let sm = { let x = (d_edge / (room * 1.2 + 1e-6)).clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
+        let w = &mut self.worm[i];
+        w.x = q[0]; w.y = q[1]; w.z = q[2];
+        w.n = n; w.t1 = t1; w.t2 = t2;
+        w.face = f as i32; w.wall = wall; w.cents = cents;
+        w.want = if open { 0.0 } else { room * sm };
+    }
     fn worm_tick(&mut self, now: f64) {
-        let on = self.s.portal && self.planes.is_empty();
+        let on = self.s.portal;
         self.worm_on = on;
         self.worm_open += ((if on { 1.0 } else { 0.0 }) - self.worm_open) * 0.06;
         if !on && self.worm_open < 0.01 { self.worm_open = 0.0; }
@@ -551,10 +616,12 @@ impl Tank {
         }
         let b = now / 60000.0 * self.bpm;
         let fb = b.floor() as i64;
-        let n = self.n;
-        if self.worm_key != n as i64 {
+        let solid = !self.planes.is_empty();
+        let n = if solid { self.planes.len() } else { self.n };
+        let key = n as i64 + if solid { 10_000 } else { 0 };
+        if self.worm_key != key {
             // a new shape: the two holes start on opposite sides
-            self.worm_key = n as i64;
+            self.worm_key = key;
             self.worm_beat = fb;
             for i in 0..2 {
                 let q = &mut self.worm[i];
@@ -603,10 +670,12 @@ impl Tank {
         }
     }
     /// is a ball touching wall `idx` at box-local (x, y, z) inside a hole on it?
-    fn worm_at(&self, idx: usize, x: f64, y: f64, z: f64) -> Option<usize> {
+    fn worm_at(&self, idx: usize, x: f64, y: f64, z: f64) -> Option<usize> { self.worm_on_site(false, idx, x, y, z) }
+    /// is a ball touching wall (or a solid's face) `idx` at box-local (x, y, z) inside a hole on it?
+    fn worm_on_site(&self, face: bool, idx: usize, x: f64, y: f64, z: f64) -> Option<usize> {
         if !self.worm_on { return None; }
         for (i, p) in self.worm.iter().enumerate() {
-            if p.rad < BR * 1.2 || p.wall != idx as i32 { continue; }
+            if p.rad < BR * 1.2 || (if face { p.face } else { p.wall }) != idx as i32 { continue; }
             let (dx, dy, dz) = (x - p.x, y - p.y, z - p.z);
             let dn = dx * p.n[0] + dy * p.n[1] + dz * p.n[2];
             let (ax, ay, az) = (dx - dn * p.n[0], dy - dn * p.n[1], dz - dn * p.n[2]);
@@ -625,6 +694,7 @@ impl Tank {
         b.wc = [p.x, p.y, p.z];
         b.wn = p.n;
         b.wt1 = p.t1;
+        b.wt2 = p.t2;
         b.wv = [vx, vy, vz];
         b.wspd = { let s = (vx * vx + vy * vy + vz * vz).sqrt(); if s == 0.0 { self.ball_speed() } else { s } };
         self.worm[i].suck = 1.0;
@@ -636,29 +706,34 @@ impl Tank {
         if !force && self.worm_on && q.rad < BR * 1.6 && now - b.wt0 < b.wdur + 700.0 { return; } // B squeezing round a corner
         if !self.worm_on || q.rad < BR * 1.2 {
             // no other hole: back out of the one it went in
-            q = Worm { x: b.wc[0], y: b.wc[1], z: b.wc[2], n: b.wn, t1: b.wt1, rad: BR * 2.0, wall: -1, cents: f64::NAN, ..Worm::default() };
+            q = Worm { x: b.wc[0], y: b.wc[1], z: b.wc[2], n: b.wn, t1: b.wt1, t2: b.wt2, rad: BR * 2.0, wall: -1, face: -1, cents: f64::NAN, ..Worm::default() };
         }
-        let (v0, v1) = (b.wv[0], b.wv[1]);
-        let spd = { let s = v0.hypot(v1); if s == 0.0 { b.wspd } else { s } };
-        let a = -(v0 * b.wn[0] + v1 * b.wn[1]);
-        let c1 = v0 * b.wt1[0] + v1 * b.wt1[1];
+        // a solid turns all three directions across; the box's side walls work across only (depth has its own motion
+        // there, between the panes), so the heading across turns and the depth speed is kept
+        let sol = !self.planes.is_empty();
+        let v = if sol { b.wv } else { [b.wv[0], b.wv[1], 0.0] };
+        let spd = { let s = v[0].hypot(v[1]).hypot(v[2]); if s == 0.0 { b.wspd } else { s } };
+        let a = -(v[0] * b.wn[0] + v[1] * b.wn[1] + v[2] * b.wn[2]);
+        let c1 = v[0] * b.wt1[0] + v[1] * b.wt1[1] + v[2] * b.wt1[2];
+        let c2 = if sol { v[0] * b.wt2[0] + v[1] * b.wt2[1] + v[2] * b.wt2[2] } else { 0.0 };
         let a2 = a.max(0.55 * spd);
         let off = BR + 1.5;
-        let o = [a2 * q.n[0] + c1 * q.t1[0], a2 * q.n[1] + c1 * q.t1[1], a2 * q.n[2] + c1 * q.t1[2]];
+        let o = [a2 * q.n[0] + c1 * q.t1[0] + c2 * q.t2[0], a2 * q.n[1] + c1 * q.t1[1] + c2 * q.t2[1], a2 * q.n[2] + c1 * q.t1[2] + c2 * q.t2[2]];
         let ol = { let l = (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]).sqrt(); if l == 0.0 { 1.0 } else { l } };
         b.x = CX + q.x + q.n[0] * off;
         b.y = CY + q.y + q.n[1] * off;
         b.z = ((q.z + q.n[2] * off) / BOXD + 0.5).clamp(0.03, 0.97);
         b.vx = o[0] / ol * spd;
         b.vy = o[1] / ol * spd;
-        b.vz = b.wv[2] / BOXD;
+        b.vz = if sol { o[2] / ol * spd / BOXD } else { b.wv[2] / BOXD };
         b.warp = false;
         b.last_hit = now;
-        if q.wall >= 0 {
+        if q.wall >= 0 || q.face >= 0 {
             self.worm[b.wb.min(1)].spit = 1.0;
-            self.walls[q.wall as usize].flash = 1.0;
+            if q.wall >= 0 { self.walls[q.wall as usize].flash = 1.0; }
+            if q.face >= 0 { if let Some(f) = self.face_flash.get_mut(q.face as usize) { *f = 1.0; } }
             if !q.cents.is_nan() {
-                self.trigger(q.cents, 0.85, 0.0, false, Some(q.wall as usize), now);
+                self.trigger(q.cents, 0.85, 0.0, false, if q.wall >= 0 { Some(q.wall as usize) } else { None }, now);
             }
         }
         self.goo.splash(b.x, b.y, b.z, q.n[0], q.n[1], &mut self.rng);
@@ -931,6 +1006,8 @@ impl Tank {
         self.planes.clear();
         self.face_deg.clear();
         self.faces.clear();
+        self.face_cen.clear();
+        self.face_nb.clear();
         if self.s.solid == 0 {
             return;
         }
@@ -960,6 +1037,17 @@ impl Tank {
         }
         self.faces = solid::solid_faces(&pl).into_iter().map(|f| f.into_iter().map(|q| q.p).collect()).collect();
         self.face_flash = vec![0.0; n];
+        self.face_cen = self.faces.iter().map(|f| {
+            let mut c = [0.0; 3];
+            for p in f { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; }
+            let k = f.len().max(1) as f64;
+            [c[0] / k, c[1] / k, c[2] / k]
+        }).collect();
+        // two faces are neighbours when they share an edge (two corners)
+        self.face_nb = (0..self.faces.len()).map(|i| (0..self.faces.len()).filter(|&j| j != i && self.faces[j].len() >= 3 && {
+            let shared = self.faces[i].iter().filter(|a| self.faces[j].iter().any(|b| (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2]) < 0.5)).count();
+            shared >= 2
+        }).collect()).collect();
         self.planes = pl;
     }
 
@@ -1100,6 +1188,16 @@ impl Tank {
             if dist <= -BR { continue; }
             if self.face_open(k) { continue; }
             let vn = nx * vx + ny * vy + nz * vz;
+            if vn > 0.0 && self.worm_on {
+                // a wormhole on this face: in it goes (the web's solidSub, see PORTAL SPACE)
+                if let Some(wi) = self.worm_on_site(true, k, x - dist * nx, y - dist * ny, z - dist * nz) {
+                    b.x = x + CX;
+                    b.y = y + CY;
+                    b.z = z / BOXD + 0.5;
+                    self.worm_enter(b, wi, vx, vy, vz, now);
+                    return false;
+                }
+            }
             if vn > 0.0 {
                 vx -= 2.0 * vn * nx;
                 vy -= 2.0 * vn * ny;
@@ -1292,7 +1390,7 @@ impl Tank {
     /// A new ball where the web's `zInit` puts one: at the front glass, drifting back.
     pub fn add_ball_at(&mut self, x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64) -> bool {
         if self.balls.len() >= self.balls.capacity() { return false; }
-        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false, warp: false, wa: 0, wb: 1, wt0: 0.0, wdur: 0.0, wc: [0.0; 3], wn: [0.0; 3], wt1: [0.0; 3], wv: [0.0; 3], wspd: 0.0 });
+        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false, warp: false, wa: 0, wb: 1, wt0: 0.0, wdur: 0.0, wc: [0.0; 3], wn: [0.0; 3], wt1: [0.0; 3], wt2: [0.0; 3], wv: [0.0; 3], wspd: 0.0 });
         true
     }
 
@@ -1470,8 +1568,11 @@ impl Tank {
                 for _ in 0..sub {
                     let gone = if self.s.curved { self.hyp_solid_sub(&mut b, isub, ts, now) } else { self.solid_sub(&mut b, isub, ts, now) };
                     if gone { killed = true; break; }
+                    if b.warp { break; }
                 }
                 if killed { self.balls.remove(bi); continue; }
+                if b.warp { self.balls[bi] = b; continue; }
+                self.worm_pull(&mut b, ts);
                 b.vz = b.vz.clamp(-0.02, 0.02);
                 self.beat_lock(&mut b, now);
                 let tsb = ts * b.tq;

@@ -207,11 +207,12 @@ function lerpBalls(){if(!FR)return [];const b=FR.balls;if(!PREVB||PREVB.length!=
     if(Math.hypot(q[0]-p[0],q[1]-p[1])>60)return q;return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];});}
 // the wormholes: a swirl lying on its wall, its mouth turned into the tank
 function drawWorms(){if(!FR||!FR.worms)return;const s=VIEW.s,t=performance.now()/1000;
-  for(const w of FR.worms){const [x,y]=P(w[0],w[1],0.5),r=w[2]*s,a=Math.atan2(w[4],w[3]);
-    cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(0.42,1);
+  // a hole on a wall or a solid's face: at its depth, squashed by how far its face turns away from you
+  for(const w of FR.worms){const sol=FR.faces&&FR.faces.length,[x,y]=P(w[0],w[1],sol&&w[5]!=null?w[5]:0.5),r=w[2]*s,a=Math.atan2(w[4],w[3]),sq=sol?Math.max(0.3,Math.abs(w[6]||0)):0.42;
+    cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(sq,1);
     const g=cx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba(60,40,110,.95)');g.addColorStop(0.6,'rgba(120,80,200,.55)');g.addColorStop(1,'rgba(179,136,240,0)');
     cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r,0,7);cx.fill();
-    cx.strokeStyle='rgba(220,200,255,.8)';cx.lineWidth=2*s/0.42;for(let k=0;k<3;k++){cx.beginPath();cx.arc(0,0,r*(0.35+0.2*k),t*2+k*2.1,t*2+k*2.1+2.2);cx.stroke();}
+    cx.strokeStyle='rgba(220,200,255,.8)';cx.lineWidth=2*s/sq;for(let k=0;k<3;k++){cx.beginPath();cx.arc(0,0,r*(0.35+0.2*k),t*2+k*2.1,t*2+k*2.1+2.2);cx.stroke();}
     cx.restore();}}
 // the seeds: a little pulsing ring where a hand held, beating on the beat
 function drawSeeds(){if(!FR||!FR.seeds)return;const s=VIEW.s,t=performance.now()/1000;

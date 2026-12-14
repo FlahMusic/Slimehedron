@@ -586,6 +586,69 @@ fn curved_space_bends_the_walls_and_keeps_the_balls_in_the_disk() {
 }
 
 #[test]
+fn a_solid_in_portal_space_carries_notes_through_its_faces() {
+    // the site's portal solids (wormPlace / wormFaces / solidSub's wormAt): the two holes sit ON the solid's faces and
+    // glide face to face; a ball that meets one goes through and comes out of the other, still inside the solid
+    use crate::tank::{solid::SOLID_R, BOXD, CX, CY, SOLIDS};
+    for k in [2u8, 3, 5] {
+        let name = SOLIDS[k as usize - 1];
+        let mut st = Studio::new(SR, 170 + k as u64);
+        st.s.solid = k;
+        st.s.space = 2;
+        st.changed();
+        let mut beat = 0.0;
+        let (mut notes, mut warps, mut off_face, mut open_ticks, mut worst): (usize, usize, f64, usize, f64) = (0, 0, 0.0, 0, 0.0);
+        let mut was = std::collections::BTreeSet::new();
+        // which hole each note went into (by its place in the list), and the trips that came out of the other one
+        let (mut into, mut exits, mut other, mut nb) = (std::collections::BTreeMap::new(), 0usize, 0usize, 0usize);
+        let nearest = |st: &Studio, b: &crate::tank::Ball| -> usize {
+            let ws = st.tank.worms().unwrap();
+            let d = |q: &crate::tank::Worm| (b.x - CX - q.x).hypot(b.y - CY - q.y).hypot((b.z - 0.5) * BOXD - q.z);
+            if d(&ws[0]) <= d(&ws[1]) { 0 } else { 1 }
+        };
+        for _ in 0..2400 {
+            let (_, _, m) = render(&mut st, 1.0 / 60.0, true, 110.0, &mut beat, &[]);
+            if st.tank.balls().len() == nb && st.tank.worms().is_some() {
+                for (i, b) in st.tank.balls().iter().enumerate() {
+                    if b.warp && !was.contains(&i) { into.insert(i, nearest(&st, b)); }
+                    if !b.warp && was.contains(&i) {
+                        if let Some(&a) = into.get(&i) { exits += 1; if nearest(&st, b) != a { other += 1; } }
+                    }
+                }
+            } else {
+                into.clear();
+            }
+            nb = st.tank.balls().len();
+            notes += m.iter().filter(|(_, e)| e.ch == CH_MEL && e.on).count();
+            let (c, s) = (st.tank.rot().cos(), st.tank.rot().sin());
+            if let Some(ws) = st.tank.worms() {
+                for q in ws.iter().filter(|q| q.rad > 9.0 * 1.2) {
+                    open_ticks += 1;
+                    let d = st.tank.planes().iter().map(|p| {
+                        let (nx, ny) = (p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c);
+                        (nx * q.x + ny * q.y + p.n[2] * q.z - p.d).abs()
+                    }).fold(f64::MAX, f64::min);
+                    off_face = off_face.max(d);
+                }
+            }
+            let now: std::collections::BTreeSet<usize> = st.tank.balls().iter().enumerate().filter(|(_, b)| b.warp).map(|(i, _)| i).collect();
+            warps += now.difference(&was).count();
+            was = now;
+            let shut = st.tank.walls().iter().all(|w| !w.broken); // (an open face lets notes out: they fall away)
+            for b in st.tank.balls().iter().filter(|b| !b.warp && shut) {
+                worst = worst.max((b.x - CX).hypot(b.y - CY).hypot((b.z - 0.5) * BOXD));
+            }
+        }
+        eprintln!("{name}: {warps} trips ({other} of {exits} seen out of the OTHER hole), holes open {open_ticks} looks, at most {off_face:.2} px off a face, {notes} notes, the farthest ball {worst:.0} px");
+        assert!(exits >= 3 && other * 5 >= exits * 4, "{name}: {other} of {exits} trips came out of the other hole");
+        assert!(st.tank.settings().portal, "{name}: a solid in portal space has no portals");
+        assert!(open_ticks > 2000 && off_face < 1.0, "{name}: holes not on the faces ({open_ticks} open, {off_face:.2} px off)");
+        assert!(warps >= 3 && notes >= 30, "{name}: {warps} trips through the holes, {notes} notes in 40 s");
+        assert!(worst < SOLID_R * 1.1, "{name}: a ball {worst:.0} px out (the solid is {SOLID_R:.0})");
+    }
+}
+
+#[test]
 fn every_solid_curves_in_curved_space() {
     // the site's curved solids (hypSolidSub): the solid lives in hyperbolic 3-space, drawn as the Poincare ball; its
     // faces are flat planes in Klein coordinates (px / HKR), so a ball stays inside every one of them there, and on

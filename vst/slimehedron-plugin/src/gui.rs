@@ -161,7 +161,7 @@ fn write_view(o: &mut String, sh: &Shared) {
             if i > 0 {
                 o.push(',');
             }
-            let _ = write!(o, "[{},{},{:.1},{:.3},{:.3}]", f(q[0]), f(q[1]), q[2], q[3], q[4]);
+            let _ = write!(o, "[{},{},{:.1},{:.3},{:.3},{:.3},{:.3}]", f(q[0]), f(q[1]), q[2], q[3], q[4], q[5], q[6]);
         }
         let _ = write!(o, "],\"td\":{},\"seeds\":[", v.td);
         for (i, q) in v.seeds.iter().enumerate() {
@@ -600,6 +600,9 @@ mod tests {
         assert_eq!(sh.cmds.lock().unwrap().len(), 1);
         // every file the page asks for is served
         assert!(frame_json(&sh).contains("\"spb\":") && !frame_json(&sh).contains("\"p\":{"), "the frame carries the picture, not the controls");
+        // a wormhole on a solid's face goes out with its depth and how far its face turns (x y radius nx ny z nz)
+        sh.view.lock().unwrap().worms.push([400.0, 300.0, 40.0, 0.6, 0.0, 0.8, -0.8]);
+        assert!(frame_json(&sh).contains("\"worms\":[[400,300,40.0,0.600,0.000,0.800,-0.800]]"), "{}", frame_json(&sh));
         assert!(params_json(&sh).starts_with("{\"p\":{\"1\":60") && params_json(&sh).contains("\"seq\":["));
         for f in ["/", "/state", "/frame", "/params", "/meta", "/kits", "/scales", "/bg.webp", "/logo.png", "/kit-pop.png", "/quicksand.woff2"] {
             assert_eq!(respond(&sh, f).status(), 200, "{}", f);
