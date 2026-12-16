@@ -44,7 +44,7 @@ the device bridge shell is Linux and cannot see the Windows Rust install.
     controls: proposal first. The plugin is paused at 7668b1d; do not touch vst/.
     When the tank is locked (dev-vstparity + dev-vstmelody rerun), the plugin resumes at tickets 05 / 07 / 06.
   - Flah: try the hands-on play pass (spin, hold to loop, strum, chord jackpot, auto-notes) on a phone.
-  - Flah: try the plugin in Studio One: flahmusic.github.io/Slimehedron/downloads/Slimehedron-Setup.exe (or the -VST3.zip).
+  - Flah: try the plugin in Studio One: downloads/Slimehedron-VST3.zip (its README.txt: drag two folders into Common Files).
   - VST milestone 2, the tank headless: _docs/specs/2026-10-28-tank-headless/. Tickets 01 + 02 DONE 2026-10-28
     (web numbers in web-stats.json via _dev/dev-vstparity.js; vst/slimehedron-core/src/tank/ = walls, panes, balls,
     beat lock, spin, quantize hold, walls open/heal; 13 tank tests, sabotaged). 03 (auto-notes melody, note for note
@@ -1937,6 +1937,52 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       waltz, sleeping while playing / through the tail / never, the host's bar_start ignored: each red.
     NOT CHECKED BY A MACHINE: MTS-ESP end to end (the DLL was not run here), MPE into a real MPE synth, Studio One, the
     installer run (UAC), how the new window feels by hand. Not done: curved solids, the Penrose stairs' 3D view.
+  - 2026-12-14: FM-1 PLAYS ON THROUGH CHANGES, THE LIQUID, THE PLUGIN'S "NOT YET" LIST, A ZIP (Flah: "i dont like how
+    adding portals on/off makes it act weird and reset the entire thing"; "change shapes on fly too without it resetting
+    note data, it should flow smoothly and not jittery"; "fill up the geometry gradually with a more simplified way to
+    resemble it filling up with slime/liquid that isnt going to cause additional lag ... the built in auto slow/reverb
+    wash ... spill out or empty from broken walls ... if that is too much on the hardware then nevermind"; "start
+    working on whatever the not yet list on the vst ver"; "just put a readme in the zip root and then say where to copy").
+    * FM-1 portals (2fbc306): HOME knob 3 sets the live tank's space; the holes open or shut, notes go on. toggle-check.sh.
+    * FM-1 shapes (this pass): HOME knob 1 and a new scale no longer start a new tank. core/tank.c sh_tank_reshape: the
+      walls GLIDE into the new shape over 450 ms (the shape with more corners glides; each corner of the other takes its
+      nearest partner, the rest slide onto its sides: both ends exactly the two outlines, the hand-over invisible). The
+      pose (slime.c sl_tpose) carries the glide so the screen draws it as heard. host/reshapetest.c (7 cases, spin, shards,
+      a fast knob; sabotaged 4 ways, all red) + firmware/shape-check.sh (the same tank, 3 then 8 walls, notes played while
+      it glided; sabotage SL_SAB_SHAPERESET red). The plugin's tank is untouched (check-tank.js: every number the same).
+    * FM-1 LIQUID (this pass): one flat level, no drops (the drops were the 2026-12-01 lag). The conductor's sl_liq_T
+      (SONG x2's life, brimming at the burst; "the shape stays": to 3/4); the screen (slime_ui.c) fills toward it, a wall
+      broken under the surface pours a stream out of its lowest point (at most 30% a break, 4 s rest between pours), it
+      refills, the burst throws it out as blobs. Drawn in core/drawtank.c st_liquid: the box's outline on screen, the
+      surface level on the screen whatever the tumble, sloshing on the beat's kick, in the front glass's own pass (one
+      blend a pixel). It settles the notes (tank.c s.liq, the goo's settle) and WASHES the sound: the melody's and chords'
+      room and the melody's echo bloom, its notes up to 30% softer. NO low-pass: the muffle filter is a sample-rate job in
+      the audio interrupt (a full tank, 200 bpm, 44 s in fm1-emu: two filters 1383 frames, one 1436, none 1465).
+      liquid-check.sh (fills, washes, pours, bursts; sabotaged: no wash, no spill, not emptied at the burst: red).
+      Glossary: Reshape, Liquid. The liquid's body is an exact 50/50 blend (RGB565 0xF7DE halves: no multiply).
+    * FM-1 FLASH CACHE (2026-12-15; Flah: "smooth this shit out bud, look at other github firmware repos"). stress.sh had
+      lost 6% of its frames (3533 vs 3763), and NOT to the liquid or the glide: a control build with both off lost the
+      same. fm1-emu's FM1_TPROF (time-weighted PCs + the XIP cache's misses by line) showed 109 lines missing on EVERY
+      audio block (32 KB 4-way cache, ~300 cycles a miss: a quarter of the chip's time), the sound's code and tables
+      (mix_block, events_block, mix_part_run, digital_render, analog_render; SINE, PITCH_OCT, SVF_G), and which lines
+      miss moves with the code's layout. The other FM-1 firmwares keep their audio path in RAM (noizyboi PLAT_RAM_CODE,
+      X0X / CoralFlower .ram_text; their second core is unsafe: some units misread shared RAM). patch_sloop.py now puts
+      the two synth voices (called through the engine's pointer: RAM and flash are ~4 MB apart, past a direct call's
+      reach) in .ram_text and the three tables in .data, the voices' helpers always_inline (a helper left out of line
+      sat in the flash: the link refused it), and lets build.py's no-calls check pass a call that stays in the RAM
+      window. Integer code only (no float ops in .ram_text): no sample can change. RAM: .data+.bss 83,464 of 98,304;
+      the RAM code window 1.6 KB free. Result (the same keys): stress 4176 frames, worst 5 s 51.9 fps, audio 82% (was
+      3763 / 44.3 / 85%); a full tank at 200 bpm 1718 frames, worst 38.9 fps (was 1451 / 33.3). Next if needed:
+      mix_part_run (100k misses in 6 s) needs pointer calls both ways; mix_block / events_block are 23 KB.
+    * Plugin (92918cb, c6f698e): curved solids, the Penrose stairs in 3D, solids in portal space. vst/README's "not yet"
+      line is gone. core 125, plugin 9.
+    * Plugin ships as a ZIP (5e9d93e): downloads/Slimehedron-VST3.zip = README.txt + VST3\Slimehedron.vst3 +
+      MTS-ESP\LIBMTS.dll (drag both folders into C:\Program Files\Common Files). vst/make-zip.cmd; the Inno script,
+      make-installer.cmd and Slimehedron-Setup.exe are gone (no SmartScreen box: an unsigned exe gets one, a zip never).
+    NOT CHECKED BY A MACHINE: the FM-1 changes on a real device (fm1-emu only: never flashed; the RAM code runs inside
+    the guard's PC-limit window, as the flash driver's does, but no real FM-1 has run it), how the glide and the
+    liquid feel by hand, how the wash sounds, the portal cube in the plugin's window (its screenshot came back blank),
+    the zip dragged in for real (UAC), Studio One.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

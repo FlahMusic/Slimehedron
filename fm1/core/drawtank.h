@@ -33,6 +33,10 @@ typedef struct {
   float hx[SH_NWORM][ST_HOLE], hy[SH_NWORM][ST_HOLE], hy0[SH_NWORM], hy1[SH_NWORM]; int hn[SH_NWORM]; uint16_t hrim[SH_NWORM], hdeep[SH_NWORM];   /* the wormholes, on their walls */
   uint16_t goo, pane;
   float pymin, pymax;      /* the box's rows on screen */
+  /* THE LIQUID (the FM-1's, st_liquid: one flat level, no drops): the box's outline on screen, the surface's row at each
+   * column (x16), its colours, and the stream pouring out of an open wall */
+  st_poly hull; uint8_t liq_on, pour_on; uint16_t liq, liq_rim; float liq_top, liq_bot, pour_x, pour_y, pour_w, pour_t;
+  int16_t surf[240];                                         /* (the screen's columns: SH_SCREEN, draw.h) */
 } st_view;
 
 /* M: the camera's turn (3x3, row major: the web's _M); st_tumble makes the web's play/studio turn from two angles.
@@ -44,6 +48,13 @@ extern void (*st_bg_row)(uint16_t *row, int y, int xlo, int xhi);   /* fills a r
 /* the tank's middle on the screen and its scale (web px to screen px; ST_K is the whole screen's) */
 void st_set_frame(float cx, float cy, float k);
 void st_view_prepare(st_view *v, const sh_tank *t, const float M[9], float hue0, const float *ballHue);
+/* THE LIQUID (the FM-1's; Flah 2026-12-14: "fill up the geometry gradually with a more simplified way to resemble it filling
+ * up with slime/liquid that isnt going to cause additional lag"). After st_view_prepare: st_liquid_cap says how full the
+ * box can be with its open walls (1: none open; *gx, *gy: the lowest point of the lowest gap, where it pours), st_liquid
+ * fills it to `level` (0..1 of the box's height on screen, its surface level on the screen whatever the tumble), the
+ * surface sloshing by `slosh` px; pour > 0: a stream that wide falls from (gx, gy) off the bottom of the screen. */
+float st_liquid_cap(const st_view *v, float *gx, float *gy);
+void st_liquid(st_view *v, float level, float slosh, float phase, uint16_t col, float pour, float gx, float gy);
 /* rows y0.. of the band into buf (240 wide); only columns xlo..xhi are painted (the rest is left as it was) */
 void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg, int xlo, int xhi);
 

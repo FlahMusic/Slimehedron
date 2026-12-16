@@ -1,7 +1,18 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log -- _fm1-firmware/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-02  latest: nothing cut off on the screen, the arp sits in the mix, SEQ opens on the kit
+2026-12-15  latest: change shapes and portals while it plays, the slime is back as a liquid, and it runs faster
+  sha256 1a20b20b615a71457b1fe68460ec389c43a370fcd3625652929b1be46fd0a447
+  - HOME knob 1 (shape) and knob 3 (portals) no longer restart the tank: the notes keep flying, the walls glide into
+    the new shape in under half a second, the portals open or shut where they are. A new scale works the same way
+  - the slime fills the shape as a liquid (one smooth level, no lag): it rises over the shape's life, sloshes on the
+    beat, pours out of a broken wall and fills back up, and bursts out when the shape bursts
+  - as it fills, the melody and chords wash out: more room and echo, the notes ring softer; the balls settle a little
+  - smoother: the synth voices and their tables now run from RAM instead of the flash (the trick the other FM-1
+    firmwares use), so the screen gets more time. In the emulator, a full tank at 200 bpm: 18% more frames than the
+    last build (worst stretch 38.9 fps, was 33.3); pushed as hard as it goes: 11% more (worst 51.9, was 44.3)
+
+2026-12-02: nothing cut off on the screen, the arp sits in the mix, SEQ opens on the kit
   sha256 4ab9730acb06b5bac54247842f4ad09fa45dfc6fc1dc753e319116325645fd10
   - every word on the screen fits now (checked by turning every knob on every page): short top lines ("auto notes
     on"), the chord chart as "4/24", "c#m7b5" in a chord slot, "industrial" on the kit page

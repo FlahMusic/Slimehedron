@@ -130,6 +130,9 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-15** Added `slimehedron-2026-12-15` (round 4, now the default): shapes and portals change while it plays
+  (`fm1/firmware/shape-check.sh`, `toggle-check.sh`), the slime back as a liquid with no lag (`liquid-check.sh`), the
+  synth voices and their tables run from RAM (11-18% more frames in fm1-emu). `sw.js` v186.
 - **2026-12-02** Added `slimehedron-2026-12-02` (round 3.1, now the default): every word fits the FM-1's screen
   (`fm1/firmware/text-check.sh`), the arp at the melody's level, SEQ opens on the kit. `sw.js` v182.
 - **2026-12-01** First version (owner: "build an html page that allows you to playtest the FM1 firmware, and setup a

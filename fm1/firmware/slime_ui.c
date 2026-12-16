@@ -53,15 +53,39 @@ static uint16_t sl_blend(uint16_t a, uint16_t b, float t)   /* a toward b by t *
 /* THE BURST (the site: a full tank bursts and reforms as a new shape). At a reform the old slime and balls fly out
  * from the middle and fade over 0.6 s while the new shape starts playing. Drawn over the bands, screen space. */
 #define SL_BURST_MS 600u
-#define SL_BURST_N (SH_GOO_MAXD + SH_BALLCAP + 2 * SH_MAXWALLS)   /* drops, balls, two shards a wall */
+#define SL_BURST_LIQ 16                     /* the liquid's blobs at most (a full tank) */
+#define SL_BURST_N (SH_GOO_MAXD + SH_BALLCAP + 2 * SH_MAXWALLS + SL_BURST_LIQ)   /* drops, balls, two shards a wall, the liquid */
 static struct { int16_t x, y, vx, vy; uint8_t r; uint16_t c; } sl_bp[SL_BURST_N];
 static int sl_bn;
 static uint32_t sl_burst_t0;
+#define SL_LIQ_FILL 0.03f                   /* the liquid's level a second filling back up after a spill, at least (the shape's life fills it slower) */
+#define SL_LIQ_CATCH 0.8f                   /* and the share of what is missing a second (back in a few seconds) */
+#define SL_LIQ_DRAIN 0.15f                  /* pouring out of an open wall, a second */
+#define SL_LIQ_SPILL 0.3f                   /* the most of it one break lets out */
+#define SL_LIQ_REST 4000u                   /* ms after a pour before the next break can pour (at 200 bpm a wall breaks every few seconds:
+                                             * pouring at each, it never got past 70%: liquid-check 2026-12-14) */
+static float sl_jolt;                       /* the beat's springy kick now (the camera's), for the liquid's slosh */
 static void sl_on_reform(void)              /* (slime.c's sl_start_shape calls it; the view still shows the old tank) */
 {
     const st_view *v = (const st_view *)((((uintptr_t)(cv_px + 2u * SL_BAND_PX)) + 7u) & ~(uintptr_t)7u);
     int i;
     sl_bn = 0;
+    if (v->liq_on) {                                       /* the liquid bursts out first: blobs from all through it, as many as it was full */
+        int nl = (int)(sl_liq_level * (float)SL_BURST_LIQ + 0.5f), q;
+        float top = v->liq_top, bot = v->hull.yhi;
+        for (i = 0; i < nl && sl_bn < SL_BURST_N; i++) {
+            float y = top + (bot - top) * (0.15f + 0.7f * (float)((i * 7) % 16) / 15.0f), xl = 1e9f, xr = -1e9f, x, dx, dy, d, sp;
+            for (q = 0; q < v->hull.n; q++) { const st_edge *e = &v->hull.e[q]; if (y < e->y0 || y >= e->y1) continue;
+                x = e->x0 + (y - e->y0) * e->sl; if (x < xl) xl = x; if (x > xr) xr = x; }
+            if (xl > xr) continue;
+            x = xl + (xr - xl) * (0.1f + 0.8f * (float)((i * 11) % 16) / 15.0f);
+            dx = x - 120.0f; dy = y - 120.0f; d = sqrtf(dx * dx + dy * dy) + 1.0f; sp = 120.0f + (float)((i * 41) % 110);
+            sl_bp[sl_bn].x = (int16_t)x; sl_bp[sl_bn].y = (int16_t)y;
+            sl_bp[sl_bn].vx = (int16_t)(dx / d * sp); sl_bp[sl_bn].vy = (int16_t)(dy / d * sp - 70.0f);
+            sl_bp[sl_bn].r = (uint8_t)(5 + i % 4); sl_bp[sl_bn].c = v->liq;
+            sl_bn++;
+        }
+    }
     for (i = 0; i < v->nd + v->nb && sl_bn < SL_BURST_N; i++) {
         int ball = i >= v->nd, k = ball ? i - v->nd : i;
         float x = ball ? v->x[k] : v->dx[k], y = ball ? v->y[k] : v->dy[k], r = ball ? v->r[k] : v->dr[k];
@@ -1108,7 +1132,9 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             sl_say(p == 0 ? "melody: " : p == 1 ? "bass: " : "chords: ", sl_snd_entry(p, i)->name);
         }
         if (sl_page == PG_HOME) {                          /* TANK: the instrument */
-            if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); sl_reform_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
+            if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
+                      * walls glide into it, the notes go on; it was a new tank) */
+                      sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
             if (k2) { sl_spin = (int8_t)clamp(sl_spin + accel(EN_K2, k2, 51) * 4, -100, 100); if (sl_spin) sl_say_num("spin ", sl_spin, 0); else sl_say("spin off", 0); }
             if (k3) { sl_space = (uint8_t)(k3 > 0); if (SL_SAB_SPACERESET) sl_reform_req = 1; else sl_space_req = 1; sl_hand_shape = 1; sl_say(sl_space ? "portals on" : "portals off", 0); }
             if (k4) { sl_auto_on = (uint8_t)(k4 > 0); sl_say("auto notes ", sl_auto_on ? "on" : "off");   /* (short: the top line holds 29 letters) */ }   /* (2026-12-01; slime.c) */
@@ -1397,6 +1423,25 @@ static void sl_pose_apply(void)
         sl_rot2(&e->ax, &e->ay, SH_TCX, SH_TCY, c, sn); sl_rot2(&e->bx, &e->by, SH_TCX, SH_TCY, c, sn);
         e->nx = nx * c - ny * sn; e->ny = nx * sn + ny * c;
         e->flash = p->flash[k];
+    }
+    if (sl_tank.mo_k < 1.0 || p->mo_k < 1.0f) {            /* a reshape gliding (tank.c sh_tank_reshape): the walls where the glide was
+                                                            * then, not only turned (before it began: its start) */
+        float g = p->mo_k < 1.0f ? p->mo_k * p->mo_k * (3.0f - 2.0f * p->mo_k) : 0.0f, cr = cosf(p->rot), sr = sinf(p->rot);
+        double cx[SH_MAXWALLS], cy[SH_MAXWALLS], mx = 0.0, my = 0.0;
+        for (k = 0; k < sl_tank.n; k++) {
+            double X = sl_tank.mo_ax[k] + (sl_tank.mo_bx[k] - sl_tank.mo_ax[k]) * g, Y = sl_tank.mo_ay[k] + (sl_tank.mo_by[k] - sl_tank.mo_ay[k]) * g;
+            cx[k] = SH_TCX + X * cr - Y * sr; cy[k] = SH_TCY + X * sr + Y * cr; mx += cx[k]; my += cy[k];
+        }
+        mx /= (double)sl_tank.n; my /= (double)sl_tank.n;
+        for (k = 0; k < sl_tank.n; k++) {
+            sh_wall *e = &sl_tank.walls[k];
+            int k2 = (k + 1) % sl_tank.n;
+            double nx = -(cy[k2] - cy[k]), ny = cx[k2] - cx[k], L = sqrt(nx * nx + ny * ny);
+            if (L == 0.0) L = 1.0;
+            nx /= L; ny /= L;
+            if (nx * (mx - cx[k]) + ny * (my - cy[k]) < 0.0) { nx = -nx; ny = -ny; }
+            e->ax = cx[k]; e->ay = cy[k]; e->bx = cx[k2]; e->by = cy[k2]; e->nx = nx; e->ny = ny;
+        }
     }
     for (k = 0; k < SH_NWORM; k++) {
         sh_worm *P = &sl_tank.worm[k];
@@ -1749,6 +1794,7 @@ static void slime_ui(void)
         yaw = 0.55f * sinf(ph[0]) + 0.22f * sinf(ph[1]) + 0.07f * sinf(ph[2]);
         pitch = 0.30f + 0.20f * sinf(ph[3]) + 0.09f * sinf(ph[4]) + 0.04f * sinf(ph[5]) + 0.06f * j;
         roll = 0.11f * sinf(ph[6]) + 0.05f * sinf(ph[7]) + 0.035f * j;
+        sl_jolt = j;                                       /* (the liquid sloshes with it) */
         st_tumble3(yaw, pitch, roll, M);
         st_set_cam(760.0f);
     }
@@ -1781,6 +1827,41 @@ static void slime_ui(void)
         sl_pose_restore();
         v->goo = sl_hsv565(hue0 + (td > 0 ? (float)sl_band.chord / (float)td : 0.0f), 0.62f, 0.86f);
         for (k = 0; k < (uint32_t)v->nb; k++) { v->r[k] *= 1.35f; v->sr[k] *= 1.3f; }   /* notes that read on 240 px */
+        {   /* THE LIQUID (slime.c sl_liq_T): poured in toward the shape's life, out through an open wall's lowest point (a
+             * stream falls from it), sloshing on the beat; the burst empties it. One level, drawn in the rows st_draw_band
+             * already paints: no drops, no physics */
+            static float L, ph, floor_at = -1.0f;            /* floor_at: this spill stops here (-1: not spilling) */
+            static uint32_t seen = 0xFFFFFFFFu, last, brk_seen, poured_at;
+            float dt = last ? (float)(fm1_ms - last) * 0.001f : 0.0f, gx, gy, cap, pour = 0.0f;
+            last = fm1_ms;
+            if (dt > 0.1f) dt = 0.1f;
+            if (seen != sl_reforms) { seen = sl_reforms; L = 0.0f; }
+            cap = st_liquid_cap(v, &gx, &gy);
+            if (sl_run) {
+                if (sl_tank.walls_broke != brk_seen) {     /* a wall just broke: if the surface is over its gap, one pour */
+                    brk_seen = sl_tank.walls_broke;
+                    if (L > cap + 0.004f && (!poured_at || fm1_ms - poured_at >= SL_LIQ_REST)) { float f = L * (1.0f - SL_LIQ_SPILL); floor_at = cap > f ? cap : f; }
+                }
+                if (floor_at >= 0.0f && L > floor_at + 0.004f) {   /* pouring out, down to the gap, a share of it at most (a break
+                                                            * at the bottom emptied the tank: it never filled, liquid-check
+                                                            * 2026-12-14) */
+                    float d = L - floor_at;
+                    L -= d < SL_LIQ_DRAIN * dt ? d : SL_LIQ_DRAIN * dt;
+                    pour = 1.4f + 2.6f * (d * 6.0f > 1.0f ? 1.0f : d * 6.0f);
+                    poured_at = fm1_ms | 1u;
+                } else {                                   /* filling: back up quickly after a pour, then with the shape's life */
+                    float r = SL_LIQ_FILL + SL_LIQ_CATCH * (sl_liq_T - L);
+                    floor_at = -1.0f;
+                    if (L < sl_liq_T) { float d = sl_liq_T - L; L += d < r * dt ? d : r * dt; }
+                }
+                ph += dt * 2.3f;
+                if (ph > 6.2831853f * 8.0f) ph -= 6.2831853f * 8.0f;
+            }
+            st_liquid(v, L, (0.7f + 2.4f * (sl_jolt < 0.0f ? -sl_jolt : sl_jolt)) * (sl_page != PG_HOME ? 0.55f : 1.0f), ph, v->goo, pour, gx, gy);
+            sl_liq_level = L;
+            if (pour > 0.0f) sl_tdbg[8]++;
+            if ((uint32_t)(L * 1000.0f) > sl_tdbg[9]) sl_tdbg[9] = (uint32_t)(L * 1000.0f);
+        }
     }
     sl_prof.prep += fm1_ticks() - tk; tk = fm1_ticks();
     {
@@ -1801,6 +1882,11 @@ static void slime_ui(void)
         }
         x0 -= SL_MARGIN; x1 += SL_MARGIN;                        /* a ball or a lit rim can stand a little proud */
         y0 = (int32_t)v->pymin - SL_MARGIN; y1 = (int32_t)v->pymax + SL_MARGIN;
+        if (v->pour_on) {                                        /* the liquid's stream falls off the bottom of the screen */
+            y1 = 239;
+            if ((int32_t)v->pour_x - 8 < x0) x0 = (int32_t)v->pour_x - 8;
+            if ((int32_t)v->pour_x + 8 > x1) x1 = (int32_t)v->pour_x + 8;
+        }
         if (sl_page != last_page && !splash) {               /* the tank moves only between the tank and a page: then the whole screen */
             if ((sl_page == PG_HOME) != (last_page == PG_HOME)) full = 1;
             last_page = sl_page;

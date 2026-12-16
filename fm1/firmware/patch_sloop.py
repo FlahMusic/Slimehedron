@@ -146,4 +146,40 @@ sub("firmware/src/fx.c", """        x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)
         yl += x;
         yr += x;
         }""")
-print("patch_sloop: 25 changes applied")
+# THE FLASH CACHE (2026-12-15). The chip runs its code straight from the flash through a 32 KB cache (4 ways of 64-byte
+# lines; a miss is ~300 cycles: fm1-emu's XipCache). Under stress.sh the sound's per-block code and tables did not stay
+# in it beside the screen's: 109 lines missed on EVERY audio block (8271 times in 6 s, FM1_TPROF), a quarter of the chip's
+# time, and which ones moved with the code's layout (a build that only moved code lost 6% of its frames). Every FM-1
+# firmware keeps its hot audio path in RAM (noizyboi's PLAT_RAM_CODE, X0X's and CoralFlower's .ram_text / .c1_text);
+# here the hottest that fit: the synth voices the melody and chords play (called through their engine's pointer, so no
+# call has to reach across: RAM and flash are ~4 MB apart, a direct call's reach) and the three tables every block reads.
+# the tables in .data (RAM, copied at boot): 2,050 + 768 + 256 B
+sub("tools/gen_tables.py", '    out = [f"static const {ctype} {name}[{len(vals)}] = {{"]',
+    '    hot = name in ("SINE", "PITCH_OCT", "SVF_G")   # slimehedron: the hot tables in RAM (named: never written, the\n'
+    '    # compiler would put a plain static back with the constants)\n'
+    '    out = [f"static {\'\' if hot else \'const \'}{ctype} {name}[{len(vals)}]'
+    '{\' __attribute__((section(".data.hot")))\' if hot else \'\'} = {{"]')
+sub("firmware/src/eng_digital.c", "static void digital_render(",
+    'static __attribute__((section(".ram_text.voice"))) void digital_render(   /* slimehedron: in RAM */\n    ')
+# a RAM voice may not call into the flash, and at -Os the compiler keeps a small "static inline" helper (mulq16, clamp,
+# fm_ratio_inc) out of line, its one copy in the flash (the link refuses it: "relocation truncated to fit"): the voices'
+# helpers are always inlined
+def inline_all(rel):
+    import re
+    p = ROOT / rel
+    s, k = re.subn(r"^static inline (?!__attribute__)", "static inline __attribute__((always_inline)) ", p.read_text(encoding="utf-8"), flags=re.M)
+    if not k:
+        sys.exit(f"patch_sloop: {rel}: no static inline helper")
+    p.write_text(s, encoding="utf-8")
+for rel in ("firmware/src/dsp.c", "firmware/src/engines.c", "firmware/src/eng_digital.c", "firmware/src/eng_analog.c"):
+    inline_all(rel)
+sub("firmware/src/eng_analog.c", "static __attribute__((noinline)) void analog_render_f(",
+    'static __attribute__((noinline, section(".ram_text.voice"))) void analog_render_f(   /* slimehedron: in RAM */\n    ')
+sub("firmware/src/eng_analog.c", "static void analog_render(",
+    'static __attribute__((section(".ram_text.voice"))) void analog_render(   /* slimehedron: in RAM */\n    ')
+# .ram_text is for code that runs with the flash off, so the build refuses any call in it; a call that lands inside the
+# RAM code window (0x01C00000..0x01C07F00) never touches the flash (noizyboi's tools/ramcode.py allows the same)
+sub("tools/build.py", '    rt_calls = [ln for ln in rt.splitlines() if re.search(r"\\bcall\\b", ln)]',
+    '    rt_calls = [ln for ln in rt.splitlines() if re.search(r"\\bcall\\b", ln)\n'
+    '                and not re.search(r"call -?\\d+ <[^:>]*: 1c0[0-7][0-9a-f]{3} >", ln)]   # slimehedron: RAM to RAM')
+print("patch_sloop: 34 changes applied")

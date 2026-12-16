@@ -70,6 +70,8 @@ static double sl_next_bar_ms;
 static int sl_root = 60;         /* the key: MIDI note of the scale's degree 0 (the web keeps it in 52..64) */
 static uint32_t sl_gate_blocks;  /* how long a tank note holds its key down */
 static struct { uint32_t hits, notes, mel_notes, drums_played, late, dropped, drum_hits, bass_notes, comp_notes, fills, bars; int32_t worst_late_blocks; } sl_stat;
+static float sl_wash;                     /* the liquid's wash, 0..1, smoothed (sl_slime_morph): the sends bloom, the notes soften */
+#define SL_SOFTEN 0.3f                    /* a melody note's velocity, less at a full tank (x 0.7: ~3 dB) */
 static uint8_t sl_mel_on = 1, sl_drums_on = 1, sl_band_on = 1;
 static uint32_t sl_step;         /* band sixteenths since the band started */
 static double sl_step_left;      /* ms to the band's next sixteenth */
@@ -619,14 +621,14 @@ static void sl_band_step(double step_ms)
  * draws the pose of what the speaker is playing (slime_ui.c), not the plan. */
 #define SL_POSE_N 12u                         /* 12 ticks: 200 ms, more than the 75 ms lead and a slow frame */
 typedef struct { uint32_t id; float x, y, z; uint8_t warp; } sl_tpose_ball;
-typedef struct { uint32_t at; float rot; uint8_t nb, n; sl_tpose_ball b[SH_BALLCAP]; float flash[SH_MAXWALLS]; } sl_tpose_t;
+typedef struct { uint32_t at; float rot, mo_k; uint8_t nb, n; sl_tpose_ball b[SH_BALLCAP]; float flash[SH_MAXWALLS]; } sl_tpose_t;   /* mo_k: a reshape's glide */
 static sl_tpose_t sl_tpose[SL_POSE_N];
 static volatile uint32_t sl_pose_w;           /* poses written (the newest: sl_pose_w - 1) */
 static void sl_pose_push(uint32_t at)
 {
     sl_tpose_t *p = &sl_tpose[sl_pose_w % SL_POSE_N];
     int i;
-    p->at = at; p->rot = (float)sl_tank.rot; p->nb = (uint8_t)sl_tank.nb; p->n = (uint8_t)sl_tank.n;
+    p->at = at; p->rot = (float)sl_tank.rot; p->mo_k = (float)sl_tank.mo_k; p->nb = (uint8_t)sl_tank.nb; p->n = (uint8_t)sl_tank.n;
     for (i = 0; i < sl_tank.nb && i < SH_BALLCAP; i++) {
         const sh_ball *b = &sl_tank.balls[i];
         p->b[i].id = b->id; p->b[i].x = (float)b->x; p->b[i].y = (float)b->y; p->b[i].z = (float)b->z; p->b[i].warp = (uint8_t)b->warp;
@@ -670,7 +672,7 @@ static void slime_block(void)
             int note, fine;
             sl_split(h->cents, &note, &fine);
             e.trk = SL_TRK_MEL; e.note = (uint8_t)clamp(note, 0, 127); e.fine = (int16_t)fine;
-            e.vel = (uint8_t)clamp(h->pane ? h->vel / 2 : h->vel, 1, 127);
+            e.vel = (uint8_t)clamp((int)((float)(h->pane ? h->vel / 2 : h->vel) * (1.0f - SL_SOFTEN * sl_wash) + 0.5f), 1, 127);   /* (softer in the liquid) */
             e.at = sl_at(h->sound_ms - now_ms); e.hold = sl_gate_blocks;   /* (a note on the grid line just passed: before now, still to come for the speaker) */
             sl_stat.hits++;
             if (sl_mel_on) sl_queue(e);
@@ -986,31 +988,30 @@ static void sl_insert_of(uint32_t ch, uint32_t a, int16_t *p)
         p[P_IA] = (int16_t)a; p[P_IB] = 96; p[P_IC] = (int16_t)(96 - a / 12); p[P_IMIX] = 127;   /* (a / 5 took the drums 6.6 dB down on fuzz) */
     }
 }
-/* THE SLIME MUFFLES THE SOUND (the site's masterFilt morph, 2026-11-21, gentler; Flah 2026-11-25: the slime's
+/* THE SLIME WASHES THE SOUND (it muffled it until 2026-12-14: the site's masterFilt morph, 2026-11-21, gentler; Flah 2026-11-25: the slime's
  * modulation "not too much and accurate to the visual"). As the goo you see fills the tank (sh_goo_fill, the same
  * coverage the screen draws), the melody and the chords close a low-pass with no resonance, open at an empty tank,
  * ~3 kHz just under the burst (the site closes its whole mix to 1.4 kHz), and the melody's room send blooms a little:
  * plinky to harmonious. The bass and the drums keep the groove. The site's curve: (fill / 0.9) ^ 1.5, so a third-full
  * tank is barely touched; it follows the fill with the site's 0.6 s lag, so a burst opens it again as the goo drains.
- * Only while the slime is on (it is the slime's). A person's own FILTER wins where it is darker; a high-pass stays. */
-#define SL_MUFFLE 24                        /* P_TFLT at a full tank: cut index 127 - 24 x 1.41 = 93, 30 x 533^(93/127) = 2.9 kHz */
-#define SL_BLOOM 10                         /* the melody's reverb send, more at a full tank (of 127) */
-static float sl_muf;                        /* the slime's muffle now, 0..1 (smoothed) */
-static int8_t sl_muf_v;                     /* its low-pass on the knob's scale: 0 .. -SL_MUFFLE */
-static uint8_t sl_bloom;
-static int8_t sl_filt_of(uint32_t part, int8_t own)
-{
-    if (part != SL_P_MEL && part != SL_P_COMP) return own;
-    return own > 0 ? own : own < sl_muf_v ? own : sl_muf_v;
-}
-/* the slime's share on a synth part's filter and reverb send, over the person's own (sl_fxs) */
+ * Only while the slime is on (it is the slime's). A person's own FILTER wins where it is darker; a high-pass stays.
+ * 2026-12-14, back with the LIQUID (sl_liq_level), as a WASH with no filter: the low-pass is a sample-rate job in the audio
+ * interrupt (fm1-emu, a full tank at 200 bpm, 44 s: two filters 1383 frames, one 1436, none 1465; the worst 5 s window 30.9
+ * fps with one against 32.7). Instead the melody's and the chords' room and the melody's echo bloom as it fills (sends: no
+ * cost), and a note rings softer the fuller it is (SL_SOFTEN: the goo's "a goo-slathered hit rings softer and rounder"; the
+ * melody's sounds are darker played softer). A person's own FILTER is theirs alone again. */
+#define SL_BLOOM 16                         /* the melody's and the chords' reverb sends, more at a full tank (of 127) */
+#define SL_ECHO 12                          /* the melody's echo send, more at a full tank (of 127) */
+static uint8_t sl_bloom, sl_echo;
+/* the slime's share on a synth part's reverb and echo sends, over the person's own (sl_fxs) */
 static void sl_morph_put(uint32_t part)
 {
     const sl_fx *f = &sl_fxs[part % SL_NPARTS];
     if (part != SL_P_MEL && part != SL_P_COMP) return;
-    int r = f->space + (part == SL_P_MEL ? sl_bloom : 0);
-    trk[part].p[P_TFLT] = sl_filt_of(part, f->filt);
+    int r = f->space + sl_bloom, d = f->echo + (part == SL_P_MEL ? sl_echo : 0);
+    trk[part].p[P_TFLT] = f->filt;
     trk[part].p[P_REV] = (int16_t)(r > 127 ? 127 : r);
+    trk[part].p[P_DLY] = (int16_t)(d > 127 ? 127 : d);
 }
 /* SWING (the DRUMS page's knob 4, Flah 2026-11-25: "change the feel knob to a swing thing"; the drums felt "very rigid").
  * Measured first (the host bench, pop at 100 bpm, every hit's onset): the band's odd 16ths already landed 14 ms late at the
@@ -1027,16 +1028,15 @@ static void sl_swing_tick(float amt, uint32_t ms)
     sl_swing_want = s < 0.0 ? 0.0 : s > 0.5 ? 0.5 : s;
 }
 /* once a conductor pass (or a host block): on = the slime on and playing, fill the goo's coverage, dt the ms since */
+static float sl_liq_T, sl_liq_level;       /* the liquid: how full the shape's life makes it, how full the screen says it is (0..1) */
 static void sl_slime_morph(int on, double fill, uint32_t dt)
 {
-    float m = on ? (float)(fill / 0.9) : 0.0f, w;
-    int v;
-    m = m < 0.0f ? 0.0f : m > 1.0f ? 1.0f : m;
-    sl_muf += (m - sl_muf) * ((float)dt / (600.0f + (float)dt));   /* the site's setTargetAtTime(.., 0.6) */
-    v = -(int)((float)SL_MUFFLE * sl_muf * sqrtf(sl_muf) + 0.5f);
-    w = sl_muf * sl_muf;                                           /* the site's wash: a square taper */
-    if (v != sl_muf_v || (uint8_t)(w * SL_BLOOM + 0.5f) != sl_bloom) {
-        sl_muf_v = (int8_t)v; sl_bloom = (uint8_t)(w * SL_BLOOM + 0.5f);
+    float f = on ? (float)(fill / 0.9) : 0.0f, w;
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    sl_wash += (f - sl_wash) * ((float)dt / (600.0f + (float)dt));   /* the site's setTargetAtTime(.., 0.6) */
+    w = sl_wash * sl_wash;                                         /* the site's wash: a square taper */
+    if ((uint8_t)(w * SL_BLOOM + 0.5f) != sl_bloom || (uint8_t)(w * SL_ECHO + 0.5f) != sl_echo) {
+        sl_bloom = (uint8_t)(w * SL_BLOOM + 0.5f); sl_echo = (uint8_t)(w * SL_ECHO + 0.5f);
         sl_morph_put(SL_P_MEL); sl_morph_put(SL_P_COMP);
     }
 }
@@ -1312,7 +1312,25 @@ static volatile uint8_t sl_run;             /* PLAY: everything moves. Off at po
 static volatile uint8_t sl_reform_req;      /* a new shape (at the next downbeat) */
 static volatile uint8_t sl_space_req;       /* portals switched by hand: the same tank goes on, its holes open or shut (Flah
                                              * 2026-12-14: "toggled on/off simply without making the shit reset entirely") */
-static volatile uint32_t sl_tdbg[4];        /* (toggle-check.sh: the notes in the tank, the shapes so far, portals, how open x100) */
+static volatile uint8_t sl_shape_req;       /* a shape picked by hand: the same tank goes on, its walls gliding into the new shape
+                                             * (Flah 2026-12-14: "change shapes on fly too without it resetting note data, it
+                                             * should flow smoothly and not jittery"; tank.c sh_tank_reshape) */
+static volatile uint32_t sl_tdbg[11];       /* (toggle-check.sh / shape-check.sh / liquid-check.sh: the notes in the tank, the shapes so
+                                             * far, portals, how open x100, its walls, the glide x100, the liquid x1000, the wash
+                                             * x1000, frames it poured out of an open wall, the most it held x1000, notes played) */
+#ifndef SL_SAB_SHAPERESET
+#define SL_SAB_SHAPERESET 0                 /* (a sabotage build, 1: the shape knob starts a new shape again: shape-check fails) */
+#endif
+#ifndef SL_SAB_NOWASH
+#define SL_SAB_NOWASH 0                     /* (a sabotage build, 1: the liquid does not reach the sound: liquid-check fails) */
+#endif
+/* THE LIQUID (Flah 2026-12-14: "fill up the geometry gradually with a more simplified way to resemble it filling up with
+ * slime/liquid that isnt going to cause additional lag, so we can still incorporate the built in auto slow/reverb wash
+ * thing that gradually fills until the geometries break, or how it could spill out or empty from broken walls"). The 800
+ * drops that lagged (gone 2026-12-01) come back as one number: the conductor says how full the shape's life has made it
+ * (sl_liq_T: SONG x2's bars, brimming at the burst; "the shape stays": to three quarters and held), the screen (slime_ui.c)
+ * pours it in toward that, lets it out through an open wall, and says how full it is (sl_liq_level). That level washes
+ * the melody and the chords (their room and echo bloom, the notes soften: sl_slime_morph) and settles the notes (tank.c s.liq). */
 #ifndef SL_SAB_SPACERESET
 #define SL_SAB_SPACERESET 0                 /* (a sabotage build, 1: the portals knob starts a new shape again: toggle-check fails) */
 #endif
@@ -1357,7 +1375,7 @@ static uint8_t sl_hand_shape;               /* the walls or the portals turned b
 static volatile uint32_t sl_lit_until[27];  /* key LEDs: fm1_ms until which key k glows (the melody rang its note) */
 static volatile uint32_t sl_beat_ms;        /* the band's last downbeat */
 static uint8_t sl_started, sl_was_run = 1;
-static uint32_t sl_bars_shape, sl_seed = 7;
+static uint32_t sl_bars_shape, sl_seed = 7, sl_shard_now;   /* sl_shard_now: the shard the tank is (or is gliding into) */
 static volatile uint32_t sl_reforms;
 
 static uint32_t sl_reform_us_max;
@@ -1370,6 +1388,7 @@ static void sl_start_shape(void)
     sh_tank_settings s = sh_tank_defaults();
     s.walls = sl_walls; s.space = sl_space ? SH_SPACE_PORTAL : SH_SPACE_NORMAL; s.spin = (double)sl_spin;
     s.shard = SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed : 0u;   /* (a new shard each time) */
+    sl_shard_now = s.shard;
     s.scale = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
     s.auto_notes = sl_auto;
     s.guard = 1;                                           /* no note stuck ringing a wall (stucktest.c), the web's room */
@@ -1597,9 +1616,11 @@ static void slime_conduct(void)
         sl_sim = sl_clock;
     }
     if (sl_kit_req != 0xFFu) { sl_kit = (uint8_t)(sl_kit_req % (uint32_t)sh_band_nkits()); slime_set_kit(sl_kit); sl_kit_req = 0xFF; }
-    if (sl_scale_req != 0xFFu) {                           /* a new scale reaches everything at once: the tank's walls (the reform), the
+    if (sl_scale_req != 0xFFu) {                           /* a new scale reaches everything at once: the tank's walls (their notes, the
+                                                            * same walls and notes in the air: 2026-12-14, it was a new tank), the
                                                             * progression (its degrees, made again from the new scale) */
-        sl_scale = sl_scale_req % SL_NSCALE; sl_scale_req = 0xFF; sl_reform_at_bar = 1;
+        sl_scale = sl_scale_req % SL_NSCALE; sl_scale_req = 0xFF;
+        sh_tank_reshape(&sl_tank, sl_tank.mo_k < 1.0 && sl_tank.mo_n ? sl_tank.mo_n : sl_tank.s.walls, sl_shard_now, sh_scale_by_id(SL_SCALES[sl_scale]));
         sh_band_cm_derive(&sl_band, sh_scale_by_id(SL_SCALES[sl_scale]));
     }
     if (sl_root_req) {
@@ -1607,6 +1628,12 @@ static void slime_conduct(void)
         sl_root = nr < 48 ? 48 : nr > 71 ? 71 : nr;
     }
     if (sl_reform_req) { sl_reform_req = 0; sl_reform_at_bar = 1; }
+    if (sl_shape_req) {                                    /* a shape picked by hand: the walls glide into it, everything else goes on */
+        sl_shape_req = 0;
+        sl_shard_now = SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed++ : 0u;
+        sh_tank_reshape(&sl_tank, sl_walls, sl_shard_now, 0);
+        if (!sl_run) sh_tank_morph_finish(&sl_tank);       /* (stopped: no ticks to glide on; it shows at once) */
+    }
     if (sl_melt_req) { sl_melt_req = 0; sl_auto_melted += (uint32_t)sh_tank_melt_autos(&sl_tank); }
     {   uint32_t i, a = 0; for (i = 0; i < (uint32_t)sl_tank.nb; i++) a += sl_tank.balls[i].autob ? 1u : 0u;
         sl_adbg[0] = a; if (a > sl_adbg[1]) sl_adbg[1] = a; sl_adbg[2] = sl_auto_melted; sl_adbg[3] = sl_auto_live(); }
@@ -1624,6 +1651,8 @@ static void slime_conduct(void)
     if (sl_space_req) { sl_space_req = 0; sl_tank.s.space = sl_space ? SH_SPACE_PORTAL : SH_SPACE_NORMAL; }
     sl_tdbg[0] = (uint32_t)sl_tank.nb; sl_tdbg[1] = sl_reforms; sl_tdbg[2] = (uint32_t)sl_tank.s.space;
     sl_tdbg[3] = (uint32_t)(sl_tank.worm_open * 100.0);
+    sl_tdbg[4] = (uint32_t)sl_tank.n; sl_tdbg[5] = (uint32_t)(sl_tank.mo_k * 100.0);
+    sl_tdbg[6] = (uint32_t)(sl_liq_level * 1000.0f); sl_tdbg[7] = (uint32_t)(sl_wash * 1000.0f); sl_tdbg[10] = sl_stat.notes;
     sl_tank.s.auto_notes = sl_auto;
     sl_tank.s.busy = SL_BUSY[sl_dens % 5u] / 8.0;
     if (!sl_run) {                                         /* stopped: a new shape (walls, portals, scale) shows at once */
@@ -1637,6 +1666,16 @@ static void slime_conduct(void)
             sl_swing_tick(sl_ramt(SL_R_DRUMS), fm1_ms);
             last = fm1_ms;
         }
+    }
+    {   /* the liquid: how full the shape's life has made it, what the screen lets it be, onto the sound and the notes */
+        static uint32_t last;
+        uint32_t cyc = SL_CYCLE[sl_cycle % 4u];
+        float bf = (float)sl_bars_shape + (float)(sl_step % 16u) / 16.0f, T = cyc ? bf / (float)cyc : 0.75f * (1.0f - expf(-bf / 32.0f));
+        sl_liq_T = T > 1.0f ? 1.0f : T;
+        sl_slime_morph(!SL_SAB_NOWASH, (double)sl_liq_level, last ? fm1_ms - last : 0u);
+        last = fm1_ms;
+        {   float st = (sl_liq_level - 0.35f) / 0.5f; sl_tank.liq = st < 0.0f ? 0.0 : st > 1.0f ? 1.0 : (double)st; }   /* the notes settle
+                                                            * (the goo's "a full tank feels a touch heavier") */
     }
     bars0 = sl_stat.bars;
     slime_schedule(SL_AHEAD_BLOCKS);

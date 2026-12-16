@@ -96,6 +96,14 @@ portal: portaltest
 	./portaltest
 .PHONY: portal
 
+# the FM-1's live reshape (a new shape mid-song: the notes go on, the walls glide), on the device's no-goo build
+reshapetest: $(TANKSRC) ../core/tank.h ../core/goo.h reshapetest.c
+	$(CC) $(CFLAGS) -DSH_GOO_NONE -o $@ $(TANKSRC) reshapetest.c -lm
+
+reshape: reshapetest
+	./reshapetest
+.PHONY: reshape
+
 bandtest: ../core/band.c ../core/band.h ../core/band_tables.h ../core/music.c bandtest.c
 	$(CC) $(CFLAGS) -DSH_BAND_TEST -o $@ ../core/band.c ../core/music.c bandtest.c -lm
 

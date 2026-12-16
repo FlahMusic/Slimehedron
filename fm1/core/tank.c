@@ -54,15 +54,23 @@ static void wall_degrees(const sh_tank *t, int n, int td, int *out) {
 /* the web's buildEdges for a plain polygon, turned by rot; a spinning rebuild keeps each wall's flash and closes gaps */
 /* wall HP (s.wall_hp): each wall's share of the hits, at least 2 */
 int sh_tank_wall_hp_full(const sh_tank *t) { int n = t->s.walls > 0 ? t->s.walls : 1, h = (int)floor((double)t->s.wall_hp / (double)n + 0.5); return h < 2 ? 2 : h; }
+/* corner i of an n-wall shape (a shard: its own number), unturned, from the middle */
+static void corner_base(int n, uint32_t shard, int i, double *px, double *py) {
+  double a = -FRAC_PI_2 + (double)i * 2.0 * PI / (double)n;
+  if (shard) {   /* a shard: each corner off its even place by a fixed amount of its own (a hash of the number and i) */
+    uint32_t h = shard * 2654435761u + (uint32_t)i * 40503u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+    a += ((double)(h & 0xFFFFu) / 65535.0 - 0.5) * 0.7 * 2.0 * PI / (double)n; }
+  *px = SH_TR * cos(a); *py = SH_TR * sin(a);
+}
+static double smooth01(double x);
 static void rebuild(sh_tank *t, int keep_flash) {
   int n = t->s.walls;
   double c = cos(t->rot), s = sin(t->rot);
+  double e = t->mo_k < 1.0 ? smooth01(t->mo_k) : 1.0;   /* a live reshape: the corners on their way (sh_tank_reshape) */
   for (int i = 0; i < n; i++) {
-    double a = -FRAC_PI_2 + (double)i * 2.0 * PI / (double)n;
-    if (t->s.shard) {   /* a shard: each corner off its even place by a fixed amount of its own (a hash of the number and i) */
-      uint32_t h = t->s.shard * 2654435761u + (uint32_t)i * 40503u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-      a += ((double)(h & 0xFFFFu) / 65535.0 - 0.5) * 0.7 * 2.0 * PI / (double)n; }
-    double px = SH_TR * cos(a), py = SH_TR * sin(a);
+    double px, py;
+    if (e < 1.0) { px = t->mo_ax[i] + (t->mo_bx[i] - t->mo_ax[i]) * e; py = t->mo_ay[i] + (t->mo_by[i] - t->mo_ay[i]) * e; }
+    else corner_base(n, t->s.shard, i, &px, &py);
     t->vx[i] = SH_TCX + (px * c - py * s); t->vy[i] = SH_TCY + (px * s + py * c);
   }
   int degs[SH_MAXWALLS]; wall_degrees(t, n, total_degrees(t), degs);
@@ -100,6 +108,7 @@ void sh_tank_init(sh_tank *t, sh_tank_settings s, uint64_t seed) {
   t->broken_n = 0; t->wall_bars = 0; t->last_break = -INFINITY; t->home_root_deg = 0; t->walls_broke = t->fell = 0;
   sh_melody_init(&t->melody); t->has_mel_next = 0; t->mel_next = 0.0; t->mel_step_n = 0; t->aim_deg = -1;
   t->phi = 0.0; t->next_id = 1; t->thrown = t->melted = 0;
+  t->mo_k = 1.0; t->mo_n = 0; t->mo_shard = 0; t->liq = 0.0;
   t->room = 7; t->a_hits = t->a_bticks = t->r_n = 0;
   if (t->s.worm_hold < 1) t->s.worm_hold = 1;
   t->worm_on = 0; t->worm_key = -1; t->worm_beat = 0; t->worm_open = 0.0;
@@ -128,6 +137,83 @@ int sh_tank_inside(const sh_tank *t, double x, double y) {
   }
   return inside;
 }
+
+/* ---- THE LIVE RESHAPE (the FM-1's; Flah 2026-12-14: "change shapes on fly too without it resetting note data, it should
+ * flow smoothly and not jittery"). The notes in the air, the holes, the liquid and the clock go on; only the walls move,
+ * gliding from the old shape to the new over SH_MORPH_MS. The shape with more corners does the gliding: each corner of
+ * the fewer-cornered shape takes its nearest partner, the rest slide onto the fewer-cornered shape's sides, so both ends
+ * of the glide are exactly the two shapes. More walls: the new walls (and notes) at once, starting as the old outline.
+ * Fewer: the old walls glide onto the new outline, then the new walls take over (the same outline: nothing jumps). */
+#define SH_MORPH_MS 450.0
+static double ang_wrap(double a) { a = fmod(a, TAU); return a < 0.0 ? a + TAU : a; }
+/* where the ray from the middle at angle a meets the convex outline (px, py: its k corners) */
+static void ray_hit(const double *px, const double *py, int k, double a, double *ox, double *oy) {
+  double ux = cos(a), uy = sin(a), best = SH_TR * 2.0;
+  for (int j = 0; j < k; j++) {
+    double ax = px[j], ay = py[j], ex = px[(j + 1) % k] - ax, ey = py[(j + 1) % k] - ay, den = ux * ey - uy * ex;
+    if (fabs(den) < 1e-12) continue;
+    double r = (ax * ey - ay * ex) / den, q = (ax * uy - ay * ux) / den;   /* along the ray; along the side */
+    if (r > 0.0 && q >= -1e-9 && q <= 1.0 + 1e-9 && r < best) best = r;
+  }
+  *ox = ux * best; *oy = uy * best;
+}
+/* for each of the m corners (ax, ay), its partner on the k-cornered outline (bx, by), m >= k */
+static void partners(const double *ax, const double *ay, int m, const double *bx, const double *by, int k, double *ox, double *oy) {
+  int who[SH_MAXWALLS]; double aa[SH_MAXWALLS], ab[SH_MAXWALLS];
+  for (int i = 0; i < m; i++) { aa[i] = ang_wrap(atan2(ay[i], ax[i])); who[i] = -1; }
+  for (int j = 0; j < k; j++) ab[j] = ang_wrap(atan2(by[j], bx[j]));
+  for (int j = 0; j < k; j++) {   /* each of the k corners takes the nearest free one of the m */
+    int bi = -1; double bd = 9.0;
+    for (int i = 0; i < m; i++) { double d = fabs(aa[i] - ab[j]); if (d > PI) d = TAU - d; if (who[i] < 0 && d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) who[bi] = j;
+  }
+  for (int i = 0; i < m; i++) {
+    if (who[i] >= 0) { ox[i] = bx[who[i]]; oy[i] = by[who[i]]; continue; }
+    int p = i, q = i;   /* the partnered corners before and after it: it stays between theirs (no fold) */
+    for (int s = 1; s < m; s++) { p = (i - s + m) % m; if (who[p] >= 0) break; }
+    for (int s = 1; s < m; s++) { q = (i + s) % m; if (who[q] >= 0) break; }
+    double a0 = ab[who[p]], span = ang_wrap(ab[who[q]] - a0), d = ang_wrap(aa[i] - a0);
+    if (p == q) span = TAU;
+    if (d > span) d = d - span < TAU - d ? span : 0.0;
+    ray_hit(bx, by, k, a0 + d, &ox[i], &oy[i]);
+  }
+}
+void sh_tank_reshape(sh_tank *t, int walls, uint32_t shard, const sh_scale *scale) {
+  if (walls < 3) walls = 3;
+  if (walls > SH_MAXWALLS) walls = SH_MAXWALLS;
+  if (scale) t->s.scale = scale;
+  int target = t->mo_k < 1.0 && t->mo_n ? t->mo_n : t->s.walls; uint32_t tsh = t->mo_k < 1.0 && t->mo_n ? t->mo_shard : t->s.shard;
+  if (walls == target && shard == tsh) { if (scale) rebuild(t, 1); return; }   /* (a new scale alone: new notes, same walls) */
+  double ox[SH_MAXWALLS], oy[SH_MAXWALLS], nx[SH_MAXWALLS], ny[SH_MAXWALLS], c = cos(t->rot), s = sin(t->rot);
+  int on = t->n;
+  for (int i = 0; i < on; i++) { double x = t->vx[i] - SH_TCX, y = t->vy[i] - SH_TCY; ox[i] = x * c + y * s; oy[i] = -x * s + y * c; }   /* as drawn now, unturned */
+  for (int j = 0; j < walls; j++) corner_base(walls, shard, j, &nx[j], &ny[j]);
+  if (walls >= on) {   /* more walls (or as many): the new ones now, starting on the old outline */
+    partners(nx, ny, walls, ox, oy, on, t->mo_ax, t->mo_ay);
+    for (int j = 0; j < walls; j++) { t->mo_bx[j] = nx[j]; t->mo_by[j] = ny[j]; }
+    t->s.walls = walls; t->s.shard = shard; t->mo_n = 0;
+  } else {             /* fewer: the old walls glide onto the new outline, then hand over */
+    partners(ox, oy, on, nx, ny, walls, t->mo_bx, t->mo_by);
+    for (int i = 0; i < on; i++) { t->mo_ax[i] = ox[i]; t->mo_ay[i] = oy[i]; }
+    t->s.walls = on; t->mo_n = walls; t->mo_shard = shard;
+  }
+  t->mo_k = 0.0;
+  rebuild(t, 1);
+}
+/* a tick of the glide: the walls move; a note the outline swept past is brought back in (as the guard's spin_contain) */
+static void morph_tick(sh_tank *t) {
+  t->mo_k += SH_FIXED / SH_MORPH_MS;
+  if (t->mo_k >= 1.0) { t->mo_k = 1.0; if (t->mo_n) { t->s.walls = t->mo_n; t->s.shard = t->mo_shard; t->mo_n = 0; } }
+  rebuild(t, 1);
+  for (int bi = 0; bi < t->nb; bi++) {
+    sh_ball *b = &t->balls[bi];
+    if (b->warp || b->gone) continue;
+    for (int i = 0; i < 12 && !sh_tank_inside(t, b->x, b->y); i++) { b->x = SH_TCX + (b->x - SH_TCX) * 0.9; b->y = SH_TCY + (b->y - SH_TCY) * 0.9; }
+  }
+}
+
+int sh_tank_morphing(const sh_tank *t) { return t->mo_k < 1.0; }
+void sh_tank_morph_finish(sh_tank *t) { if (t->mo_k < 1.0) { t->mo_k = 1.0; morph_tick(t); } }
 
 int sh_tank_add_ball_at(sh_tank *t, double x, double y, double z, double vx, double vy, double vz) {
   if (t->nb >= SH_BALLCAP) return 0;
@@ -673,7 +759,7 @@ static void step(sh_tank *t, double now) {
   t->nb = k;
   if (t->nb > SH_MAXBALLS) { int any = 0; for (int i = 0; i < t->n; i++) if (t->walls[i].broken) any = 1; if (!any) break_wall(t); }
   /* gravity: a whisper, just enough drift that a full tank feels a touch heavier, never a fall */
-  double g = sh_goo_settle(&t->goo) * 0.09, ts = ball_speed(t), gy = g * 0.55;
+  double g = fmax2(sh_goo_settle(&t->goo), t->liq) * 0.09, ts = ball_speed(t), gy = g * 0.55;   /* (liq: the FM-1's liquid, 0 in the plugin's) */
   for (int bi = t->nb - 1; bi >= 0; bi--) {
     sh_ball b = t->balls[bi];
     if (b.warp) {   /* in the other dimension: no physics until the far hole spits it out */
@@ -790,6 +876,7 @@ int sh_tank_tick(sh_tank *t, double now_ms, double bpm, int playing) {
   /* the grid: drift-free, re-anchors if it fell far behind */
   double ti = tick_interval(t, t->tick_count);
   if (now - t->last_tick >= ti) { t->last_tick = now - t->last_tick > ti * 3.0 ? now : t->last_tick + ti; t->tick_count++; }
+  if (t->mo_k < 1.0) morph_tick(t);   /* a live reshape gliding (the FM-1's) */
   /* base spin: the same walls, turned; a struck one keeps its flash */
   if (t->s.spin != 0.0) { double d = t->s.spin * 0.0003; t->rot += d;
     if (t->s.guard && (t->rot > PI || t->rot < -PI)) t->rot -= TAU * floor((t->rot + PI) / TAU);   /* the device: one turn (a sine of a

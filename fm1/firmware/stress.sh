@@ -10,6 +10,8 @@
 #   (randomize added, off in this run) 26.3 twice, audio 89%, with no change on this run's path found: suspected the
 #   strict mode's flash-cache timing moving with the code's layout (not chased). The guard is 20, over the goo build's
 #   13.4 (it fails). Audio comes first, the screen gets the rest.
+#   2026-12-15: the layout suspicion confirmed (FM1_TPROF: the flash cache's misses by line): the sound's code and
+#   tables refetched every block. With the voices and tables in RAM (patch_sloop.py): 51.9 fps at worst, audio 82%.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"

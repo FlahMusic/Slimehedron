@@ -85,6 +85,12 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   (`check-drums.sh` against the browser's own render). Not SLOOP's drum synth.
 - **Popping portals** (FM-1, `s.worm_pop`): four wormholes, bigger than the site's two, each living a bar on a wall, then
   closing and opening on another; a trip ends on the grid. The site's two **gliding** holes are `worm_pop` 0.
+- **Reshape** (FM-1): a shape (or a scale) picked while it plays. The same tank goes on (the notes in the air, the
+  liquid, the clock); only the walls **glide** into the new shape in under half a second. Not a **reform** (the burst
+  into a new tank at the end of a shape's life).
+- **Liquid** (FM-1): the device's slime, one flat level instead of the site's goo drops. It rises over a shape's life,
+  brims at the burst, **pours** out of a wall broken under its surface, and muffles the melody and chords as it rises
+  (the **wash**). Not the plugin's or the site's goo.
 - **Page decorations** (FM-1, `slime_ui.c`): the lake (`fm1/host/gen-scene.py`, loaded into RAM under the splash),
   the **minis** (five pastel slimes round the edges, hop on each bar's 1) and the **worm** (the site's wiggle worm,
   bottom right). Drawn under the tank through `st_bg_row`, only where a frame repaints.

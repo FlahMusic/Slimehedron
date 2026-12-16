@@ -53,7 +53,7 @@ static void seg_make(st_seg *s, float ax, float ay, float bx, float by, float w,
 
 void st_view_prepare(st_view *v, const sh_tank *t, const float M[9], float hue0, const float *ballHue) {
   int td = t->s.scale->n * t->s.octs; float s;
-  v->n = t->n; v->pymin = 1e9f; v->pymax = -1e9f;
+  v->n = t->n; v->pymin = 1e9f; v->pymax = -1e9f; v->liq_on = v->pour_on = 0;
   for (int i = 0; i < t->n; i++) {
     const sh_wall *e = &t->walls[i];
     p3(M, e->ax, e->ay, 0.0, &v->fx[i], &v->fy[i], &s);
@@ -194,6 +194,110 @@ static void seg_row(const st_seg *s, float yc, uint16_t *row, int xlo, int xhi) 
 #define GOO_REACH 1.6f
 #define GOO_T 0.371f             /* (1 - 1 / 1.6^2)^2 */
 #define GOO_SOFT 0.22f
+/* ---- THE LIQUID ---- */
+float st_liquid_cap(const st_view *v, float *gx, float *gy) {
+  /* the box on screen: its silhouette is the outline round its front and back corners (a convex prism) */
+  float lo = v->pymin, hi = v->pymax, best = -1.0f; *gx = MID; *gy = hi;
+  if (v->n < 3 || hi - lo < 4.0f) return 1.0f;
+  for (int i = 0; i < v->n; i++) { int j = (i + 1) % v->n; if (!v->open[i]) continue;   /* an open wall: its lowest corner on screen */
+    float xs[4] = {v->fx[i], v->fx[j], v->bx[i], v->bx[j]}, ys[4] = {v->fy[i], v->fy[j], v->by[i], v->by[j]};
+    for (int k = 0; k < 4; k++) if (ys[k] > best) { best = ys[k]; *gx = xs[k]; *gy = ys[k]; } }
+  if (best < 0.0f) return 1.0f;
+  { float c = (hi - best) / (hi - lo); return c < 0.0f ? 0.0f : c > 1.0f ? 1.0f : c; }
+}
+void st_liquid(st_view *v, float level, float slosh, float phase, uint16_t col, float pour, float gx, float gy) {
+  float px[2 * SH_MAXWALLS], py[2 * SH_MAXWALLS], hx[2 * SH_MAXWALLS + 2], hy[2 * SH_MAXWALLS + 2];
+  int n = 0, h = 0;
+  v->liq_on = 0; v->pour_on = 0;
+  if (v->n < 3) return;
+  for (int i = 0; i < v->n; i++) { px[n] = v->fx[i]; py[n++] = v->fy[i]; px[n] = v->bx[i]; py[n++] = v->by[i]; }
+  for (int i = 1; i < n; i++) { float x = px[i], y = py[i]; int j = i - 1;   /* by x, then y (insertion: 32 points at most) */
+    while (j >= 0 && (px[j] > x || (px[j] == x && py[j] > y))) { px[j + 1] = px[j]; py[j + 1] = py[j]; j--; }
+    px[j + 1] = x; py[j + 1] = y; }
+  for (int pass = 0; pass < 2; pass++) {   /* the hull: lower then upper chain (Andrew's monotone chain) */
+    int base = h;
+    for (int k = 0; k < n; k++) { int i = pass ? n - 1 - k : k;
+      while (h >= base + 2 && (hx[h - 1] - hx[h - 2]) * (py[i] - hy[h - 2]) - (hy[h - 1] - hy[h - 2]) * (px[i] - hx[h - 2]) <= 0.0f) h--;
+      hx[h] = px[i]; hy[h++] = py[i]; }
+    h--; }
+  if (h < 3) return;
+  poly_make(&v->hull, hx, hy, h, col, 0.4f);
+  float lo = v->hull.ylo, hi = v->hull.yhi, base = hi - (level < 0 ? 0 : level > 1 ? 1 : level) * (hi - lo), top = 1e9f;
+  if (level > 0.004f) {
+    int x0 = (int)hx[0], x1 = (int)hx[0];
+    for (int i = 1; i < h; i++) { if ((int)hx[i] < x0) x0 = (int)hx[i]; if ((int)hx[i] > x1) x1 = (int)hx[i]; }
+    if (x0 < 0) x0 = 0;
+    if (x1 > SH_SCREEN - 1) x1 = SH_SCREEN - 1;
+    float bot = -1e9f;
+    {   /* two waves, the beat's slosh and a slow swell, stepped column to column by turning (a sine and a cosine each, no
+         * sinf a column: 360 of them were a sixth of a frame's preparing on the chip) */
+      const float c1 = 0.99639f, s1 = 0.08490f, c2 = 0.98200f, s2 = 0.18886f;   /* cos, sin of 0.085 and 0.19 rad */
+      float a1 = (float)x0 * 0.085f + phase, a2 = (float)x0 * 0.19f - phase * 1.7f;
+      float sa = sinf(a1), ca = cosf(a1), sb = sinf(a2), cb = cosf(a2), A2 = 0.45f * slosh;
+      for (int x = x0; x <= x1; x++) {
+        float y = base + slosh * sa + A2 * sb, t;
+        v->surf[x] = (int16_t)(y * 16.0f);
+        if (y < top) top = y;
+        if (y > bot) bot = y;
+        t = sa * c1 + ca * s1; ca = ca * c1 - sa * s1; sa = t;
+        t = sb * c2 + cb * s2; cb = cb * c2 - sb * s2; sb = t; } }
+    v->liq_bot = bot;
+    for (int x = 0; x < x0; x++) v->surf[x] = 32767;
+    for (int x = x1 + 1; x < SH_SCREEN; x++) v->surf[x] = 32767;
+    v->liq_top = top; v->liq_on = top < hi;
+  }
+  v->liq = col; v->liq_rim = blend565(col, 0xFFFF, 14u);
+  if (pour > 0.2f && gy < SH_SCREEN) { v->pour_on = 1; v->pour_x = gx; v->pour_y = gy; v->pour_w = pour; v->pour_t = phase; }
+}
+#define LIQ_RIM  26u   /* the surface's bright line (of 32) */
+/* the liquid under it: exactly half (2026-12-15). A 50/50 blend in RGB565 needs no multiply: each channel's low bit
+ * masked off (0xF7DE), both halved and added (the old "MMX alpha blending" trick); the liquid's half worked out once */
+#define LIQ_HALF(p, h) ((uint16_t)((((p) & 0xF7DEu) >> 1) + (h)))
+/* blend565 with b's share (expanded, times k) worked out once: ik = 32 - k */
+static inline uint16_t blend_pre(uint16_t a, uint32_t Bk, uint32_t ik) {
+  uint32_t A = (a | ((uint32_t)a << 16)) & 0x07E0F81Fu, r = ((Bk + A * ik) >> 5) & 0x07E0F81Fu;
+  return (uint16_t)(r | (r >> 16));
+}
+/* the front glass and the liquid behind it in ONE pass (the liquid blended on its own cost a fifth of the frame rate in
+ * fm1-emu with a full tank, 33.3 -> 26.8 fps: 2026-12-14): under the surface a pixel takes the liquid's colour instead of
+ * the front cap's light tint, one blend either way; only the side glass showing past the front cap costs a blend more */
+static void front_liq_row(const st_view *v, float yc, uint16_t *row, int xlo, int xhi) {
+  if (!v->liq_on || yc < v->liq_top || yc >= v->hull.yhi) { poly_row(&v->front, yc, row, xlo, xhi); return; }
+  float hl = 1e9f, hr = -1e9f, fl = 1e9f, fr = -1e9f;
+  for (int i = 0; i < v->hull.n; i++) { const st_edge *e = &v->hull.e[i]; if (yc < e->y0 || yc >= e->y1) continue;
+    float x = e->x0 + (yc - e->y0) * e->sl; if (x < hl) hl = x; if (x > hr) hr = x; }
+  if (yc >= v->front.ylo && yc < v->front.yhi)
+    for (int i = 0; i < v->front.n; i++) { const st_edge *e = &v->front.e[i]; if (yc < e->y0 || yc >= e->y1) continue;
+      float x = e->x0 + (yc - e->y0) * e->sl; if (x < fl) fl = x; if (x > fr) fr = x; }
+  int a = (int)ceilf(hl - 0.5f) + 1, b = (int)floorf(hr - 0.5f) - 1;   /* (the liquid: a pixel in from the glass) */
+  int fa = (int)ceilf(fl - 0.5f), fb = (int)floorf(fr - 0.5f);        /* (the front cap, as poly_row fills it) */
+  int lo = a < fa ? a : fa, hi = b > fb ? b : fb, y16 = (int)(yc * 16.0f);
+  uint16_t fc = v->front.col, lh = (uint16_t)((v->liq & 0xF7DEu) >> 1), rim = v->liq_rim; uint32_t fk = v->front.k;
+  if (lo < xlo) lo = xlo;
+  if (hi > xhi) hi = xhi;
+  if (yc >= v->liq_bot + 1.5f) {                           /* the whole row under the surface: straight runs, one blend a pixel with
+                                                            * its colour's share worked out once */
+    uint32_t Bf = ((uint32_t)(fc | ((uint32_t)fc << 16)) & 0x07E0F81Fu) * fk;
+    int x = lo;
+    for (; x <= hi && x < a; x++) if (x >= fa && x <= fb) row[x] = blend_pre(row[x], Bf, 32u - fk);
+    for (; x <= hi && x <= b; x++) row[x] = LIQ_HALF(row[x], lh);
+    for (; x <= hi; x++) if (x >= fa && x <= fb) row[x] = blend_pre(row[x], Bf, 32u - fk);
+    return;
+  }
+  for (int x = lo; x <= hi; x++) {
+    int d = (y16 - v->surf[x]) >> 3;                       /* half px under the surface */
+    if (d >= 0 && x >= a && x <= b) row[x] = d < 3 ? blend565(row[x], rim, LIQ_RIM) : LIQ_HALF(row[x], lh);
+    else if (x >= fa && x <= fb) row[x] = blend565(row[x], fc, fk);
+  }
+}
+static void pour_row(const st_view *v, float yc, uint16_t *row, int xlo, int xhi) {
+  if (!v->pour_on || yc < v->pour_y) return;
+  float fall = yc - v->pour_y, w = v->pour_w * (1.0f + 0.5f / (1.0f + fall * 0.05f)), cx = v->pour_x + 0.9f * sinf(fall * 0.16f - v->pour_t * 3.0f);
+  int a = (int)(cx - w), b = (int)(cx + w);
+  if (a < xlo) a = xlo;
+  if (b > xhi) b = xhi;
+  for (int x = a; x <= b; x++) row[x] = blend565(row[x], (float)x + 0.5f < cx - w * 0.3f ? v->liq_rim : v->liq, 22u);
+}
 void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg, int xlo, int xhi) {
   static int dl[SH_GOO_MAXD]; int nd = 0;   /* the drops whose field reaches this band (and these columns) */
   static float acc[SH_SCREEN];
@@ -213,7 +317,8 @@ void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg
   for (int r = 0; r < rows; r++) {
     uint16_t *row = buf + r * SH_SCREEN; float yc = (float)(y0 + r) + 0.5f;
     if (st_bg_row) st_bg_row(row, y0 + r, xlo, xhi); else for (int x = xlo; x <= xhi; x++) row[x] = bg;
-    if (yc < v->pymin - 3 || yc > v->pymax + 3) continue;   /* nothing of the box on this row */
+    if (yc < v->pymin - 3 || yc > v->pymax + 3) { pour_row(v, yc, row, xlo, xhi); continue; }   /* nothing of the box on this row (a
+                                                                  * stream pouring out falls past it) */
     poly_row(&v->back, yc, row, xlo, xhi);                                                               /* the back pane */
     for (int i = 0; i < v->nb; i++) DISC_ROW(v->sx[i], v->sy[i], v->sr[i], yc, row[px] = blend565(row[px], shade, 5u););
     for (int i = 0; i < v->nside; i++) poly_row(&v->side[i], yc, row, xlo, xhi);                         /* the side walls, glass */
@@ -241,7 +346,8 @@ void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg
       float il = 0.55f / (R * R * 1.6f), hy = (yc - v->y[i]) + R * 0.4f, hy2 = hy * hy;
       DISC_ROW(v->x[i], v->y[i], R, yc, { float hx = ddx + R * 0.35f, l = 0.55f - (hx * hx + hy2) * il;
         row[px] = blend565(row[px], l > 0 ? blend565(v->bc[i], white, k32(l)) : v->bc[i], kz); }); }
-    poly_row(&v->front, yc, row, xlo, xhi);                                                              /* the front cap, a light tint */
+    front_liq_row(v, yc, row, xlo, xhi);                                         /* the front cap, a light tint (and the FM-1's liquid) */
+    pour_row(v, yc, row, xlo, xhi);
     for (int i = 0; i < v->nover; i++) seg_row(&v->over[i], yc, row, xlo, xhi);                          /* the front rim on top */
   }
 }

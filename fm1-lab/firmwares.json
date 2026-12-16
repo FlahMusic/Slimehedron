@@ -1,8 +1,31 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-02",
+  "default": "slimehedron-2026-12-15",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-15",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 4",
+      "date": "2026-12-16",
+      "file": "firmwares/slimehedron-2026-12-15.fwsc",
+      "sha256": "1a20b20b615a71457b1fe68460ec389c43a370fcd3625652929b1be46fd0a447",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "Change shapes and portals while it plays; the slime fills the shape as a liquid; faster.",
+      "changes": [
+        "Shapes and portals change while it plays: the notes keep flying, the walls glide into the new shape",
+        "The slime is back as one smooth liquid: it fills over a shape's life, sloshes on the beat, pours out of broken walls and bursts with the shape",
+        "As it fills the melody and chords wash out: more room and echo, softer notes",
+        "Smoother: the synth voices run from RAM, 11-18% more frames a second in the emulator"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-02",
       "family": "slimehedron",

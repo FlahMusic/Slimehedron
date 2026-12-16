@@ -130,6 +130,10 @@ typedef struct {
    * measured over the last 8 bars; over the room the oldest auto ball melts into the goo */
   int room; uint32_t a_hits, a_bticks, r_hits[8], r_bticks[8], r_n;
   sh_goo goo;
+  /* the FM-1's live reshape (sh_tank_reshape): how far the glide is (1: none), the walls to hand over to when it ends
+   * (0: none), their shard, each corner's start and end, unturned, from the middle */
+  double mo_k; int mo_n; uint32_t mo_shard; double mo_ax[SH_MAXWALLS], mo_ay[SH_MAXWALLS], mo_bx[SH_MAXWALLS], mo_by[SH_MAXWALLS];
+  double liq;                     /* the FM-1's liquid (0: none, the plugin's tank): how settled it makes the notes, 0..1 */
 } sh_tank;
 
 void sh_tank_init(sh_tank *t, sh_tank_settings s, uint64_t seed);
@@ -147,6 +151,11 @@ int  sh_tank_inside(const sh_tank *t, double x, double y);
 int  sh_tank_wall_hp_full(const sh_tank *t);
 /* open wall wi now for `beats` beats (a third of the walls at most, two standing); 1 = opened */
 int  sh_tank_open_wall(sh_tank *t, int wi, double now, double beats);
+/* the FM-1's live reshape: a new shape (walls, shard; a scale, or NULL to keep it) gliding in from the one there now; the
+ * notes in the air, the holes and the clock go on */
+void sh_tank_reshape(sh_tank *t, int walls, uint32_t shard, const sh_scale *scale);
+int  sh_tank_morphing(const sh_tank *t);
+void sh_tank_morph_finish(sh_tank *t);   /* the glide done now (stopped: no ticks to glide on) */
 /* every auto-notes ball melts away now (not one in a wormhole); returns how many */
 int  sh_tank_melt_autos(sh_tank *t);
 
