@@ -11,8 +11,15 @@
 //! (ADR 0008), the burst (step 2b: a full tank stays full). The web's three hearts are one heart since it stopped
 //! budding new ones, so only heart 0 is kept (the other two were computed and never used).
 //! Nothing allocates after [`Goo::new`].
+//!
+//! SPREAD OUT (2026-12-17, Flah: "make sure they arent gonna be laggy or slow"): a full goo's tick took 1.2 ms (worst
+//! 4.4), 0.94 of it in [`Goo::relax`], all inside one audio block: at a 128-sample buffer (2.7 ms) that is a dropout.
+//! Nothing reads the goo's after-move work (relax x2, contain, the density grid) before the next tick's balls, so a
+//! deferred goo ([`Goo::set_deferred`]) does the moves and every random draw on its tick, keeps a copy of the walls,
+//! and leaves the rest to [`Goo::work`] in the audio blocks before the next tick; [`Goo::finish`] does whatever is
+//! left when that tick comes. The same operations in the same order on the same numbers: bit for bit the old goo.
 
-use super::{Ball, Wall, BOXD, BR, CX, CY, R};
+use super::{Ball, Wall, BOXD, BR, CX, CY, MAX_WALLS, R};
 use crate::Rng;
 
 /// A drop's full radius.
@@ -110,7 +117,16 @@ pub struct Goo {
     gd: Grid,
     dens: Vec<f64>,
     dens_n: usize,
+    // the work after the moves, when it is spread over the audio blocks (see the top)
+    deferred: bool,
+    stage: Stage,
+    wl: [Wall; MAX_WALLS],
+    wn: usize,
 }
+
+/// Where the after-move work is: binning for relax pass p, its pairs from drop i, the walls from drop i, done.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Stage { Idle, Bin(u8), Pairs(u8, usize), Contain(usize) }
 
 impl Goo {
     /// An empty tank. `area` is the shape's area (px^2), `room` the shortest way from the middle to a wall.
@@ -123,7 +139,7 @@ impl Goo {
         Goo { drops: Vec::with_capacity(max), cap, room, fill_beats: 0.0, measured_fill: 0.0, ticks: 0,
             lava_beat: None, axis: [1.0, 0.0, 0.0], kick: 0.0, heart: [0.0; 3], core: 0.0,
             rg, head: vec![-1; rg.len()], next: vec![-1; max], cells: vec![[0; 3]; max],
-            gd, dens: vec![0.0; gd.len()], dens_n: 0 }
+            gd, dens: vec![0.0; gd.len()], dens_n: 0, deferred: false, stage: Stage::Idle, wl: [Wall::default(); MAX_WALLS], wn: 0 }
     }
 
     pub fn drops(&self) -> &[Drop] { &self.drops }
@@ -179,11 +195,66 @@ impl Goo {
     /// One physics tick (`fillPhysics` for the 3D tank). `balls_in` says whether any ball is flying (the song clock
     /// runs while there is goo or a ball, and starts again from an empty tank).
     pub fn step(&mut self, now_ms: f64, bpm: f64, walls: &[Wall], balls: &[Ball], rng: &mut Rng) {
+        self.finish();
         self.fill_beats = if !self.drops.is_empty() || !balls.is_empty() { self.fill_beats + bpm / 3600.0 } else { 0.0 };
         self.drops.retain(|p| !(p.fade && p.age > 34)); // spray that only splashed has flown: gone (in place, no allocation)
         self.step3d(now_ms, bpm, walls, balls, rng);
         self.ticks += 1;
-        if self.ticks % 10 == 0 { self.measure(); }
+        if self.ticks % 10 == 0 { self.measure(); } // pooled drops only: the moves decide them, so the fill is exact now
+        self.wn = walls.len().min(MAX_WALLS);
+        self.wl[..self.wn].copy_from_slice(&walls[..self.wn]);
+        self.stage = Stage::Bin(0);
+        if !self.deferred { self.finish(); }
+    }
+
+    /// Spread the work after the moves over the audio blocks (the plugin), or do it all on the tick (the default).
+    pub fn set_deferred(&mut self, on: bool) {
+        self.deferred = on;
+        if !on { self.finish(); }
+    }
+
+    /// How much after-move work is left, in drops (each relax pass and the walls count every drop once).
+    pub fn pending(&self) -> usize {
+        let n = self.drops.len();
+        match self.stage {
+            Stage::Idle => 0,
+            Stage::Bin(p) => (2 - p as usize) * n + n,
+            Stage::Pairs(p, i) => (1 - p as usize) * n + (n - i.min(n)) + n,
+            Stage::Contain(i) => n - i.min(n) + 1,
+        }
+    }
+
+    /// Do up to `budget` drops of the after-move work (see the top), in order.
+    pub fn work(&mut self, mut budget: usize) {
+        while budget > 0 {
+            match self.stage {
+                Stage::Idle => return,
+                Stage::Bin(p) => { self.bin(); self.stage = Stage::Pairs(p, 0); }
+                Stage::Pairs(p, i) => {
+                    let n = self.drops.len();
+                    let e = i.saturating_add(budget).min(n);
+                    for k in i..e { self.pairs_of(k); }
+                    budget -= e - i;
+                    self.stage = if e < n { Stage::Pairs(p, e) } else if p == 0 { Stage::Bin(1) } else { Stage::Contain(0) };
+                }
+                Stage::Contain(i) => {
+                    let n = self.drops.len();
+                    let e = i.saturating_add(budget).min(n);
+                    let wl = &self.wl[..self.wn];
+                    for p in self.drops[i..e].iter_mut() { contain(p, wl); }
+                    budget -= e - i;
+                    if e < n { self.stage = Stage::Contain(e); continue; }
+                    self.build_density();
+                    self.stage = Stage::Idle;
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Whatever after-move work is left, now (the next tick's balls read the density grid).
+    pub fn finish(&mut self) {
+        if self.stage != Stage::Idle { self.work(usize::MAX); }
     }
 
     /// The fill: pooled drops over 92% of the budget (a volume is full when the drops are all in).
@@ -256,10 +327,7 @@ impl Goo {
             contain(p, walls);
         }
         self.wake(balls);
-        self.relax();
-        self.relax();
-        for p in self.drops.iter_mut() { contain(p, walls); }
-        self.build_density();
+        // then relax twice, contain against the walls, the density grid: Goo::work, now or spread over the blocks
     }
 
     /// A ball moving through the goo shoves it aside and drags a little of it along (`gooWake`).
@@ -282,11 +350,10 @@ impl Goo {
         }
     }
 
-    /// Drops push apart and trade a little speed, so the goo slumps like a liquid (`relax3D`). Each pair of
-    /// neighbours is met once: a drop looks at the drops after it in its own cell and in the 13 cells after its own.
-    fn relax(&mut self) {
+    /// Drops push apart and trade a little speed, so the goo slumps like a liquid (`relax3D`), twice a tick. A pass
+    /// bins every drop in the neighbour grid once, then [`Goo::pairs_of`] meets each pair once (in `Goo::work`).
+    fn bin(&mut self) {
         let n = self.drops.len();
-        if n == 0 { return; }
         let g = self.rg;
         self.head.fill(-1);
         for i in 0..n {
@@ -297,7 +364,12 @@ impl Goo {
             self.head[k] = i as i32;
             self.cells[i] = c; // binned once: drops move as pairs are pushed, the grid is not rebuilt mid-pass
         }
-        for i in 0..n {
+    }
+
+    /// Drop i meets the drops after it in its own cell and in the 13 cells after its own.
+    fn pairs_of(&mut self, i: usize) {
+        let g = self.rg;
+        {
             let [ca, cb, cc] = self.cells[i];
             let mut j = self.next[i];
             while j != -1 { self.pair(i, j as usize); j = self.next[j as usize]; }

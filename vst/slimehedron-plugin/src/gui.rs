@@ -53,6 +53,14 @@ static FILES: &[(&str, &str, &[u8])] = &[
     ("/kit-disco.png", "image/png", include_bytes!("../../../kits/kit-disco.png")),
     ("/kit-bossa.png", "image/png", include_bytes!("../../../kits/kit-bossa.png")),
     ("/kit-jazz.png", "image/png", include_bytes!("../../../kits/kit-jazz.png")),
+    ("/mini-pink.png", "image/png", include_bytes!("../../../minis/pink1.png")),
+    ("/mini-grn.png", "image/png", include_bytes!("../../../minis/grn.png")),
+    ("/mini-teal.png", "image/png", include_bytes!("../../../minis/teal.png")),
+    ("/mini-violet.png", "image/png", include_bytes!("../../../minis/violet.png")),
+    ("/mini-orange.png", "image/png", include_bytes!("../../../minis/orange.png")),
+    ("/mini-pear.png", "image/png", include_bytes!("../../../minis/pear1.png")),
+    ("/mini-blue.png", "image/png", include_bytes!("../../../minis/blue1.png")),
+    ("/mini-bo.png", "image/png", include_bytes!("../../../minis/bo.png")),
     ("/quicksand.woff2", "font/woff2", include_bytes!("../../../fonts/quicksand-latin.woff2")),
 ];
 

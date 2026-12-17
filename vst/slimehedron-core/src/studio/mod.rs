@@ -613,6 +613,7 @@ impl Studio {
             s,
         };
         st.apply_settings(true);
+        st.tank.set_goo_deferred(true); // the goo's work spread over the blocks (process)
         st
     }
 
@@ -1186,6 +1187,7 @@ impl Studio {
             self.cur_imp = self.s.imp;
             self.cur_space = Self::space_of(self.s.space);
             self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_imp, self.cur_space, self.s.swing, self.s.chaos), seed);
+            self.tank.set_goo_deferred(true);
             self.lead_eff = self.s.lead;
             self.chaos_eff = self.s.chaos;
             self.swing_eff = self.s.swing;
@@ -1361,6 +1363,14 @@ impl Studio {
                     _ => {}
                 }
                 self.next_tick += FIXED / 1000.0;
+            }
+            // the goo's work after its moves, spread over the blocks before the next tick (tank/goo.rs): this block
+            // takes its share, so no one block carries a whole full tank's tick (1.2 ms, up to 4) on a small buffer
+            let pend = self.tank.goo_pending();
+            if pend > 0 {
+                let blk = (t1 - t0).max(1e-9);
+                let share = blk / ((self.next_tick - t1).max(0.0) + blk);
+                self.tank.goo_work(((pend as f64 * share).ceil() as usize).max(1));
             }
         }
         self.prof[0] += pt0.elapsed().as_secs_f64();

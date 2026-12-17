@@ -1,0 +1,87 @@
+// ============================================================================================
+//  THE PLUGIN WINDOW'S LOOK (vst/slimehedron-plugin/ui/index.html), served as the plugin serves it.
+//  Flah 2026-12-17: "the VST version looked super plain compared to my background image for the site ...
+//  wheres the crayon art background i made?" and "the vst 'drum grid' button looks weird and too wordy".
+//  The art was in the window all along, under a 35% veil and an opaque card round the tank. Checks, at the
+//  window's size (1440x900) and its smallest (960x620), on every tab:
+//    1. no text is cut: every button, label, value, pill and menu shows all of its words
+//    2. a row's choices sit on one line (no lone button wrapping under the rest)
+//    3. the tabs sit on one line
+//    4. the crayon art shows: the page's veil is the site's (at most 15% white) and the tank has no card over it
+//    5. every rhythm wears a picture (no bare note sign)
+//    6. the mini slimes stand round the tank and hop on a bar's 1
+//  Needs: cargo (vst/), the Playwright the other suites use. Run from the project root: node _dev/dev-vstlook.js
+// ============================================================================================
+const {launch}=require('./browser');
+const fs=require('fs'),path=require('path'),http=require('http'),os=require('os'),{execFileSync}=require('child_process');
+const FAIL=[];const ok=(c,m)=>{console.log((c?'  PASS  ':'  FAIL  ')+m);if(!c)FAIL.push(m);};
+const ROOT=path.resolve(__dirname,'..'),VST=path.join(ROOT,'vst'),PLUG=path.join(VST,'slimehedron-plugin');
+const PAGE=process.env.VSTLOOK_PAGE||path.join(PLUG,'ui','index.html');   // a sabotaged copy can stand in
+
+// the feeds: the plugin's own JSON after 6 s of play (examples/dump_ui)
+const dump=fs.mkdtempSync(path.join(os.tmpdir(),'vstlook-'));
+execFileSync('cargo',['run','--release','-q','-p','slimehedron-plugin','--example','dump_ui','--',dump],{cwd:VST,stdio:['ignore','ignore','inherit']});
+// the files: the plugin's own list (src/gui.rs FILES), paths as served
+const FILES={};
+for(const m of fs.readFileSync(path.join(PLUG,'src','gui.rs'),'utf8').matchAll(/\("(\/[^"]+)", "([^"]+)", include_bytes!\("([^"]+)"\)\)/g))
+  FILES[m[1]]=[m[2],path.resolve(PLUG,'src',m[3])];
+const FEED={'/frame':'frame.json','/params':'params.json','/meta':'meta.json','/kits':'kits.json','/scales':'scales.json','/state':'state.json'};
+const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
+  if(u==='/'||u==='/index.html'){r.writeHead(200,{'Content-Type':'text/html'});return r.end(fs.readFileSync(PAGE));}
+  if(FEED[u]){r.writeHead(200,{'Content-Type':'application/json'});return r.end(fs.readFileSync(path.join(dump,FEED[u])));}
+  if(FILES[u]){r.writeHead(200,{'Content-Type':FILES[u][0]});return r.end(fs.readFileSync(FILES[u][1]));}
+  r.writeHead(404);r.end();});
+
+(async()=>{await new Promise(res=>srv.listen(0,'127.0.0.1',res));const URL='http://127.0.0.1:'+srv.address().port+'/';
+ const b=await launch();
+ for(const [w,h] of [[1440,900],[960,620]]){
+  const ctx=await b.newContext({viewport:{width:w,height:h}});const p=await ctx.newPage();
+  const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  await p.addInitScript(()=>{window.ipc={postMessage(){}};});
+  await p.goto(URL);await p.waitForTimeout(1500);
+  const tabs=await p.$$eval('#tabs button',bs=>bs.filter(b=>b.checkVisibility()).map(b=>b.textContent));
+  const cut=[],wrapped=[];
+  for(let i=0;i<tabs.length;i++){
+   await p.evaluate(i=>[...document.querySelectorAll('#tabs button')].filter(b=>b.checkVisibility())[i].click(),i);
+   await p.waitForTimeout(120);
+   const r=await p.evaluate(()=>{const cut=[],wrapped=[];
+     for(const e of document.querySelectorAll('button,label,.val,.pill span,select,#left h2,#left h3,#pages h3,.meter,.kn')){
+       if(!e.checkVisibility()||!e.textContent.trim())continue;const r=e.getBoundingClientRect();if(r.width<1)continue;
+       // text wider than its box (a menu: its picked option wider than the menu)
+       if(e.tagName==='SELECT'){const o=e.options[e.selectedIndex];if(!o)continue;const c=document.createElement('canvas').getContext('2d');const cs=getComputedStyle(e);
+         c.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;if(c.measureText(o.text).width>e.clientWidth-30)cut.push(o.text);continue;}   // 30: the arrow and padding
+       if(e.scrollWidth>e.clientWidth+1)cut.push(e.textContent.trim().slice(0,30));}
+     for(const g of document.querySelectorAll('.row .seg')){if(!g.checkVisibility())continue;
+       const tops=new Set([...g.children].map(c=>c.offsetTop));   /* layout, not the pressed button's 2 px dip */if(tops.size>1)wrapped.push([...g.children].map(c=>c.textContent).join('/'));}
+     return {cut,wrapped};});
+   r.cut.forEach(t=>cut.push(tabs[i]+': '+t));r.wrapped.forEach(t=>wrapped.push(tabs[i]+': '+t));
+  }
+  ok(!cut.length,`${w}x${h}: no text cut on any of the ${tabs.length} tabs`+(cut.length?' ('+[...new Set(cut)].slice(0,6).join(' | ')+')':''));
+  ok(!wrapped.length,`${w}x${h}: every row's choices on one line`+(wrapped.length?' ('+[...new Set(wrapped)].join(' | ')+')':''));
+  const tabTops=await p.$$eval('#tabs button',bs=>[...new Set(bs.filter(b=>b.checkVisibility()).map(b=>b.offsetTop))].length);
+  ok(tabTops===1,`${w}x${h}: the tabs on one line (${tabs.join(' · ')})`);
+  const look=await p.evaluate(()=>{const a=c=>{const m=c.match(/rgba?\(([^)]+)\)/);if(!m)return 0;const v=m[1].split(',').map(Number);return v.length>3?v[3]:1;};
+    const veil=getComputedStyle(document.body,'::before'),t=getComputedStyle(document.getElementById('tankWrap'));
+    return {veil:a(veil.backgroundColor),veilImg:veil.backgroundImage,art:getComputedStyle(document.body).backgroundImage,
+      tank:a(t.backgroundColor),tankImg:t.backgroundImage,
+      kitsBare:[...document.querySelectorAll('#kits button')].filter(b=>!b.querySelector('img')).map(b=>b.textContent),
+      kits:document.querySelectorAll('#kits button').length,
+      minis:[...document.querySelectorAll('#minis img')].filter(i=>i.complete&&i.naturalWidth>0&&i.checkVisibility()).length};});
+  ok(/bg\.webp/.test(look.art)&&look.veil<=0.15&&look.veilImg==='none',`${w}x${h}: the crayon art shows through the page's veil (${Math.round(look.veil*100)}% white)`);
+  ok(look.tank===0&&look.tankImg==='none',`${w}x${h}: no card over the art behind the tank`);
+  if(w===1440)ok(look.kits>=10&&!look.kitsBare.length,`every rhythm wears a picture (${look.kits} rhythms`+(look.kitsBare.length?', bare: '+look.kitsBare.join(','):'')+')');
+  if(w===1440){
+   ok(look.minis>=5,`the mini slimes stand round the tank (${look.minis} loaded)`);
+   // a bar's 1: the frame feed's bar moves on, the minis lift
+   const hop=await p.evaluate(async()=>{FR.playing=1;FR.bar=(FR.bar|0)+7;paintTop();const mi=document.getElementById('minis');const on=mi.classList.contains('hop');
+     await new Promise(r=>setTimeout(r,60));const y=mi.firstElementChild.getBoundingClientRect().top;await new Promise(r=>setTimeout(r,400));
+     return {on,lift:mi.firstElementChild.getBoundingClientRect().top-y,off:!mi.classList.contains('hop')};});
+   ok(hop.on&&hop.off&&hop.lift>2,`the minis hop on a bar's 1 and land again (lifted ${hop.lift.toFixed(1)} px)`);
+   await p.screenshot({path:path.join(os.tmpdir(),'vstlook-1440.png')});
+  }
+  ok(!errs.length,`${w}x${h}: no page errors`+(errs.length?' ('+errs[0]+')':''));
+  await ctx.close();
+ }
+ await b.close();srv.close();fs.rmSync(dump,{recursive:true,force:true});
+ console.log(FAIL.length?`\n${FAIL.length} FAILED`:'\nALL PASS');process.exit(FAIL.length?1:0);
+})().catch(e=>{console.error(e);process.exit(2);});

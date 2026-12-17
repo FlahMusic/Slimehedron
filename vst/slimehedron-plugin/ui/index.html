@@ -17,7 +17,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font-family:'Quicksand',system-ui,sans-serif;color:var(--ink);font-size:14px;user-select:none;-webkit-user-select:none}
 body{background:#e8defa url(/bg.webp) center/cover no-repeat}
-body::before{content:"";position:fixed;inset:0;background:rgba(240,232,253,.35);pointer-events:none}
+body::before{content:"";position:fixed;inset:0;background:rgba(255,255,255,.1);pointer-events:none} /* the site's veil: the crayon art shows */
 #app{position:relative;display:grid;grid-template-rows:56px minmax(0,1fr) 84px;height:100%;padding:10px;gap:10px}
 .card{background:var(--card);border:1px solid var(--card-brd);border-radius:var(--radius);box-shadow:var(--depth);min-height:0;min-width:0}
 /* top bar */
@@ -43,15 +43,22 @@ button.on{background:linear-gradient(180deg,#d9c6fb,#c4a9f5)}
 #main.narrow{grid-template-columns:minmax(0,1fr) 400px}
 #main.narrow #left{display:none}
 #left{overflow:auto;padding:4px 14px 14px}
-#left .row{grid-template-columns:88px minmax(0,1fr) 40px}
-#left .row.wide{grid-template-columns:88px minmax(0,1fr)}
+#left .row{grid-template-columns:106px minmax(0,1fr) 36px}
+#left .row.wide{grid-template-columns:106px minmax(0,1fr)}
 .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}
 .chips button{min-height:34px;padding:0 4px;font-size:12px;border-radius:10px}
 #tankWrap{position:relative;overflow:hidden}
+#tankWrap.card{background:none;border:none;box-shadow:none} /* the tank stands on the art, as the site's studio */
+#minis{position:absolute;inset:0;pointer-events:none}
+#minis img{position:absolute;width:52px;height:auto;filter:drop-shadow(0 3px 3px rgba(54,36,104,.18));transition:transform .16s cubic-bezier(.3,1.6,.6,1)}
+#minis.hop img{transform:translateY(-9px) scaleY(1.06)}
+#minis.hop img:nth-child(2n){transform:translateY(-6px) scaleY(1.04)}
+@media (prefers-reduced-motion:reduce){#minis img{transition:none}#minis.hop img,#minis.hop img:nth-child(2n){transform:none}}
 #tank{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-#tankHint{position:absolute;left:14px;right:14px;top:10px;line-height:1.3;font-weight:700;color:var(--ink-soft);font-size:13px;pointer-events:none;transition:opacity .6s}
+#tankHint{position:absolute;left:14px;top:10px;max-width:calc(100% - 28px);line-height:1.3;font-weight:700;color:var(--ink);font-size:13px;pointer-events:none;transition:opacity .6s;background:var(--card);border:1px solid var(--card-brd);border-radius:999px;padding:6px 12px;box-shadow:var(--depth)}
 #impBtn{position:absolute;right:12px;top:8px;min-height:32px;font-size:12px;padding:0 10px;display:none}
 #meters{position:absolute;right:12px;bottom:10px;display:flex;gap:6px;align-items:flex-end;pointer-events:none}
+#meters{background:var(--card);border:1px solid var(--card-brd);border-radius:12px;padding:6px 4px 4px;box-shadow:var(--depth)}
 .meter{width:44px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:700;color:var(--ink-soft)}
 .meter i{display:block;width:10px;height:64px;border-radius:6px;background:rgba(110,80,170,.14);position:relative;overflow:hidden}
 .meter i b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#9fe6cf,#b388f0);border-radius:6px;will-change:height}
@@ -61,6 +68,8 @@ button.on{background:linear-gradient(180deg,#d9c6fb,#c4a9f5)}
 #tabs button{flex:1 1 0;min-width:52px;padding:0 4px;font-size:13px;min-height:36px}
 #tabs button.wideOnly{display:none}
 #main.narrow #tabs button.wideOnly{display:block}
+#main.narrow #tabs{gap:3px;padding:8px 6px}
+#main.narrow #tabs button{min-width:0;padding:0 1px;font-size:12px}
 #pages{flex:1;overflow:auto;padding:10px 14px 14px}
 .page{display:none}.page.on{display:block}
 .row{display:grid;grid-template-columns:116px minmax(0,1fr) 50px;align-items:center;gap:8px;min-height:38px}
@@ -75,6 +84,11 @@ select{width:100%;font-family:inherit;font-weight:700;font-size:13px;color:var(-
 .toggle.on::after{left:25px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 .seg button{min-height:32px;padding:0 9px;font-size:12px;border-radius:10px}
+/* a row's choices sit on one line, equal widths (no lone button wrapping under the rest) */
+.row .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.row .seg button{padding:0 2px;overflow:hidden;text-overflow:ellipsis}
+/* a row whose choices would be cut puts them under its label, the whole width (fitSegs) */
+.row.stack,#left .row.stack{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:4px 0}
 h3{margin:16px 0 6px;font-size:13px;text-transform:lowercase;color:var(--ink-soft);letter-spacing:.02em}
 h2{margin:10px 0 2px;font-size:15px;text-transform:lowercase;letter-spacing:.02em}
 .sec+.sec{margin-top:10px;padding-top:4px;border-top:1px solid rgba(160,150,200,.25)}
@@ -132,13 +146,14 @@ h2{margin:10px 0 2px;font-size:15px;text-transform:lowercase;letter-spacing:.02e
     <div class="pill" id="chordPill"><span id="chordText">chord C</span></div>
     <div class="pill" id="barPill"><span id="state"></span><span id="barText">stopped</span></div>
     <div class="grow"></div>
-    <div class="pill off" id="midiPill" title="MIDI out: how the notes' pitches go out"><span id="midiText">MIDI out: rounded</span></div>
+    <div class="pill off" id="midiPill" title="MIDI out: how the notes' pitches go out"><span id="midiText">MIDI: rounded</span></div>
     <button id="slimeBtn" title="the slime plays along: moves the key, the shapes and the sound">slime</button>
-    <button id="clearBtn" title="empty the tank">clear tank</button>
+    <button id="clearBtn" title="empty the tank">clear</button>
   </div>
   <div id="main">
     <div id="left" class="card"></div>
     <div id="tankWrap" class="card">
+      <div id="minis"><img src="/mini-pink.png" alt="" style="left:3%;top:14%"><img src="/mini-grn.png" alt="" style="left:6%;top:40%"><img src="/mini-teal.png" alt="" style="left:2%;top:68%"><img src="/mini-violet.png" alt="" style="right:4%;top:20%"><img src="/mini-orange.png" alt="" style="right:7%;top:46%"></div>
       <canvas id="tank"></canvas>
       <div id="tankHint">tap to drop a note · hold to loop · drag from the edge to strum · flick to spin</div>
       <button id="impBtn" title="the impossible shape as its real surface, or as the flat chart the notes bounce on">chart</button>
@@ -163,13 +178,17 @@ const held={};               // params being dragged: the poll does not move the
 let paramsSoon=0;
 function setP(id,v){if(ST)ST.p[id]=v;send('p '+id+' '+v);paintParam(id,true);paramsSoon=performance.now()+120;}
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
+// the next frame is asked for as soon as one arrives, while the page waits for the screen (2026-12-17: one after the
+// other, a full tank's round trip plus the wait for the screen let only 37 of 60 a second through)
+const getFrame=()=>fetch('/frame',{cache:'no-store'}).then(r=>r.json());
 async function frameLoop(){
+  let next=getFrame();
   for(;;){
-    try{const r=await fetch('/frame',{cache:'no-store'});const f=await r.json();
+    try{const f=await next;next=getFrame();
       const now=performance.now();
       if(FR){PREVB=FR.balls;PREVT=FRT;FRDT=Math.max(8,Math.min(100,now-FRT));}
       FR=f;FRT=now;if(ST)Object.assign(ST,f);
-      paintTop();}catch(e){await new Promise(r=>setTimeout(r,200));}
+      paintTop();}catch(e){await new Promise(r=>setTimeout(r,200));next=getFrame();}
     await nextFrame();}}
 async function paramsLoop(){
   for(;;){
@@ -445,11 +464,13 @@ function paintTop(){
   document.getElementById('state').classList.toggle('on',!!FR.playing);
   const m=FR.meter||[4,4],per=Math.max(1,(FR.spb||16)/m[0]),beat=Math.floor((FR.inbar||0)/per)+1;
   txt('barText',(FR.playing?('bar '+(FR.bar+1)+' · beat '+beat):'stopped')+' · '+m[0]+'/'+m[1]+' · '+Math.round(FR.bpm||0)+' bpm');
+  // the minis hop on each bar's 1 (the FM-1's and the site's): one class flip a bar, the CSS does the rest
+  if(FR.playing&&FR.bar!==TXT.hopBar){TXT.hopBar=FR.bar;const mi=document.getElementById('minis');mi.classList.add('hop');setTimeout(()=>mi.classList.remove('hop'),170);}
   const me=document.getElementById('meters');
   if(!me.children.length)me.innerHTML=['melody','drums','bass','chords'].map(n=>`<div class="meter"><i><b></b></i>${n}</div>`).join('');
   FR.level.forEach((v,i)=>{const h=Math.min(100,Math.sqrt(v)*130).toFixed(1)+'%',b=me.children[i].firstChild.firstChild;if(b.style.height!==h)b.style.height=h;});
   if(ST){const mode=Math.round(ST.p[82]||0),pill=document.getElementById('midiPill');pill.classList.toggle('off',mode===0);
-    txt('midiText',mode===0?'MIDI out: rounded':mode===1?'MIDI out: MPE':(FR.mts===1?'MTS-ESP · '+FR.mtsc+' listening':'MTS-ESP · not linked'));
+    txt('midiText',mode===0?'MIDI: rounded':mode===1?'MIDI: MPE':(FR.mts===1?'MTS-ESP · '+FR.mtsc+' listening':'MTS-ESP · not linked'));
     const ml=document.getElementById('mtsLine');if(ml){const t=mode!==2?'':FR.mts===1?('the link is on: '+FR.mtsc+(FR.mtsc===1?' synth is':' synths are')+' listening'):MTS_SAY[FR.mts]||'linking…';
       if(TXT.mts!==t){TXT.mts=t;ml.textContent=t;ml.style.display=t?'block':'none';ml.className=FR.mts===1?'good':(FR.mts>=2?'bad':'');}}}}
 // ---- the controls, made from the plugin's own parameter list -------------------------------------------------------
@@ -474,7 +495,7 @@ function control(p){
     t.onclick=()=>setP(p.id,ST.p[p.id]>=0.5?0:1);row.appendChild(t);row.appendChild(document.createElement('span'));
     painters[p.id]=v=>t.classList.toggle('on',v>=0.5);}
   else if(p.kind==='enum'&&!SELECT.has(p.id)&&(p.opts.length<=4||(p.opts.length<=7&&p.opts.join('').length<=48))){row.className='row wide';const g=document.createElement('div');g.className='seg';
-    p.opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>setP(p.id,i);g.appendChild(b);});
+    p.opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=SHORT[o]||o;b.title=o;b.onclick=()=>setP(p.id,i);g.appendChild(b);});
     row.appendChild(g);painters[p.id]=v=>[...g.children].forEach((b,i)=>b.classList.toggle('on',i===Math.round(v)));}
   else if(p.kind==='enum'||p.id===1){row.className='row wide';const s=document.createElement('select');
     if(p.id===1){for(let k=p.min;k<=p.max;k++){const o=document.createElement('option');o.value=k;o.textContent=fmt(p,k);s.appendChild(o);}}
@@ -494,11 +515,18 @@ function paintAll(){for(const id in painters)paintParam(id);for(const f of extra
   document.getElementById('slimeBtn').classList.toggle('on',ST.p[6]>=0.5);
   document.getElementById('slimeBtn').textContent=ST.p[6]>=0.5?'slime: on':'slime: off';}
 // ---- special widgets ------------------------------------------------------------------------------------------------
+// a choice's word on its button when the full one is too long for the row (the full one is the tooltip)
+const SHORT={sawtooth:'saw','Mobius strip':'Möbius','Klein bottle':'Klein','Penrose stairs':'Penrose'};
+// a row's choices that would be cut stack under the label (measured where they show: a hidden page measures 0)
+function fitSegs(){for(const g of document.querySelectorAll('.row .seg')){if(!g.checkVisibility())continue;const row=g.parentNode;row.classList.remove('stack');
+  if([...g.children].some(b=>b.scrollWidth>b.clientWidth+1))row.classList.add('stack');}}
 const KITPIC={pop:1,rock:1,disco:1,bossa:1,jazz:1};
+// the kits with no drawing of their own wear a mini slime (the site's minis), one colour each
+const KITMINI={samba:'orange',conga:'pear',march:'blue',chip:'violet',beep:'teal',industrial:'bo'};
 function kitsWidget(){const w=document.createElement('div');
   w.innerHTML='<h3>rhythm</h3><div id="kits"></div>';const k=w.querySelector('#kits');
   BYID[42].opts.forEach((name,i)=>{const b=document.createElement('button');
-    b.innerHTML=(KITPIC[name]?`<img src="/kit-${name}.png" alt="">`:'<span style="font-size:20px;line-height:32px">♪</span>')+`<span>${name}</span>`;
+    b.innerHTML=(KITPIC[name]?`<img src="/kit-${name}.png" alt="">`:KITMINI[name]?`<img src="/mini-${KITMINI[name]}.png" alt="">`:'<span style="font-size:20px;line-height:32px">♪</span>')+`<span>${name}</span>`;
     b.onclick=()=>setP(42,i);k.appendChild(b);});
   painters[42]=v=>[...k.children].forEach((b,i)=>b.classList.toggle('on',i===Math.round(v)));return w;}
 function padWidget(){const w=document.createElement('div');w.innerHTML='<h3>how the band plays: drag the dot</h3>';
@@ -637,7 +665,7 @@ function keyboard(){const k=document.getElementById('keys');const lo=48,hi=84;co
   k.addEventListener('pointerdown',e=>{const t=e.target.closest('.wk,.bk');if(!t)return;send('note '+t.dataset.n);t.classList.add('dn');setTimeout(()=>t.classList.remove('dn'),180);});}
 // ---- build ----------------------------------------------------------------------------------------------------------
 // wide: song and band stand in their own column on the left; narrow: they become the first two tabs (moved, not copied)
-const TABS=[['song','song',1],['band','band',1],['sound','sound'],['tank','tank'],['mix','mix'],['sequencer','steps'],['grid','drum grid'],['midi','MIDI']];
+const TABS=[['song','song',1],['band','band',1],['sound','sound'],['tank','tank'],['mix','mix'],['sequencer','steps'],['grid','drums'],['midi','MIDI']];
 async function build(){
   try{META=await (await fetch('/meta')).json();}catch(e){META=[];}
   try{KITS=await (await fetch('/kits')).json();}catch(e){KITS=null;}
@@ -645,7 +673,7 @@ async function build(){
   for(const p of META)BYID[p.id]=p;
   const tabs=document.getElementById('tabs'),pages=document.getElementById('pages'),left=document.getElementById('left'),main=document.getElementById('main');
   const pageOf={},btnOf={};
-  const show=mod=>{for(const m in pageOf){pageOf[m].classList.toggle('on',m===mod);btnOf[m].classList.toggle('on',m===mod);}try{localStorage.setItem('slime-tab',mod);}catch(e){}};
+  const show=mod=>{for(const m in pageOf){pageOf[m].classList.toggle('on',m===mod);btnOf[m].classList.toggle('on',m===mod);}fitSegs();try{localStorage.setItem('slime-tab',mod);}catch(e){}};
   TABS.forEach(([mod,label,wideOnly])=>{const b=document.createElement('button');b.textContent=label;if(wideOnly)b.className='wideOnly';tabs.appendChild(b);
     const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;btnOf[mod]=b;b.onclick=()=>show(mod);});
   const order={song:[1,2,5,4,3,7],tank:[80,9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],
@@ -663,7 +691,7 @@ async function build(){
   try{cur=localStorage.getItem('slime-tab')||'sound';}catch(e){}
   const lay=()=>{const n=window.innerWidth<1240;if(n===narrow)return;narrow=n;main.classList.toggle('narrow',n);
     for(const mod of ['song','band'])(n?pageOf[mod]:left).appendChild(sec[mod]);
-    let c=cur;if(!n&&(c==='song'||c==='band'))c='sound';show(pageOf[c]?c:'sound');};
+    let c=cur;if(!n&&(c==='song'||c==='band'))c='sound';show(pageOf[c]?c:'sound');fitSegs();};
   window.addEventListener('resize',()=>{lay();});lay();
   for(const m in btnOf)btnOf[m].addEventListener('click',()=>{cur=m;});
   keyboard();fit();frameLoop();paramsLoop();requestAnimationFrame(draw);}

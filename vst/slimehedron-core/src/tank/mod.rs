@@ -334,6 +334,7 @@ pub struct Tank {
     /// The wall (as a degree across the octaves) the last floated note leaned toward. Tests read it.
     aim_deg: i32,
     goo: Goo,
+    goo_deferred: bool,
     /// The view's slow lean (the web's `_phi`): the balls fall toward its "down" as the goo grows heavy.
     phi: f64,
     /// a hand's flick: spin momentum (radians a tick) that a little friction slows (the web's SPINU)
@@ -357,7 +358,7 @@ impl Tank {
             bpm: 80.0, playing: true, now: 0.0, last_tick: 0.0, tick_count: 0, broken_order: [0; MAX_WALLS], broken_n: 0,
             wall_bars: 0, last_break: f64::NEG_INFINITY, home_root_deg: 0,
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
-            goo: Goo::new(0.0, 0.0), phi: 0.0, spin_u: 0.0,
+            goo: Goo::new(0.0, 0.0), goo_deferred: false, phi: 0.0, spin_u: 0.0,
             seams: [Seam::default(); 4], nseams: 0, imp_box: [0.0; 4],
             worm_on: false, worm_key: -1, worm_beat: 0, worm_open: 0.0, worm: [Worm::default(); 2] };
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
@@ -1462,7 +1463,18 @@ impl Tank {
     }
 
     /// One 60 Hz physics step. Returns this tick's hits.
+    /// Spread the goo's after-move work over the audio blocks between ticks (the plugin; see goo.rs). Same numbers.
+    pub fn set_goo_deferred(&mut self, on: bool) {
+        self.goo_deferred = on;
+        self.goo.set_deferred(on);
+    }
+    /// The goo's after-move work left before the next tick, in drops.
+    pub fn goo_pending(&self) -> usize { self.goo.pending() }
+    /// Do up to `budget` drops of it.
+    pub fn goo_work(&mut self, budget: usize) { self.goo.work(budget); }
+
     pub fn tick(&mut self, clock: &Clock) -> &[Hit] {
+        self.goo.finish(); // the last tick's goo work, if the blocks left any: the balls below read it
         self.hits.clear();
         self.playing = clock.playing;
         if !clock.playing { return &self.hits; } // the DAW stopped: the tank is frozen
@@ -1487,7 +1499,10 @@ impl Tank {
         if self.s.auto_notes { self.auto_notes(now); }
         self.worm_tick(now);
         self.step(now);
-        if self.s.imp == 0 { self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng); }
+        if self.s.imp == 0 {
+            self.goo.set_deferred(self.goo_deferred); // a new shape's goo starts undeferred
+            self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng);
+        }
         // the view leans round once every 16 bars (the web's `viewTick`, which the balls' gravity reads)
         self.phi += std::f64::consts::TAU * (FIXED / 1000.0) / (16.0 * (4.0 * 60.0 / self.bpm).max(0.2));
         // a healing wall fades back in (the web does this in the 3D draw, wallUpkeep)

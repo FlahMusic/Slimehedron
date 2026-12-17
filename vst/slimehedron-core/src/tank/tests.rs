@@ -350,3 +350,58 @@ fn the_goo_slows_a_ball_wading_through_it() {
     assert!(gn > 500.0, "balls hardly ever met thick goo ({} ball-ticks)", gn);
     assert!(gs / gn < cs / cn * 0.85, "a ball in thick goo is not slower ({:.2} vs {:.2})", gs / gn, cs / cn);
 }
+
+/// The goo spread over the audio blocks (the plugin, 2026-12-17) is the goo done on the tick, bit for bit: the same
+/// drops in the same places, the same notes at the same times, whatever slices the blocks cut the work into.
+#[test]
+fn the_goo_spread_over_the_blocks_is_the_goo_done_on_the_tick() {
+    let s = TankSettings::default(); // auto-notes on: the slime fills the tank by itself
+    let (mut a, mut b) = (Tank::new(s.clone(), 5), Tank::new(s, 5));
+    b.set_goo_deferred(true);
+    let mut cut = 12345u64; // the slices: 0 to 299 drops, two to five blocks a tick, sometimes left for the tick
+    let mut sliced = 0usize;
+    for i in 0..4000u64 {
+        let c = Clock { now_ms: i as f64 * MS, bpm: 200.0, playing: true };
+        let ha: Vec<String> = a.tick(&c).iter().map(|h| format!("{:?}", h)).collect();
+        let hb: Vec<String> = b.tick(&c).iter().map(|h| format!("{:?}", h)).collect();
+        assert_eq!(ha, hb, "tick {}: the notes differ", i);
+        for _ in 0..(2 + (i % 4)) {
+            cut = cut.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let n = ((cut >> 33) % 300) as usize;
+            if b.goo_pending() > 0 && n > 0 { sliced += 1; }
+            b.goo_work(n);
+        }
+        if i % 50 == 0 || i == 3999 {
+            // the deferred one may have work left: compare after it is done, as the next tick would see it
+            b.goo_work(usize::MAX);
+            assert_eq!(b.goo_pending(), 0);
+            let (da, db) = (a.goo().drops(), b.goo().drops());
+            assert_eq!(da.len(), db.len(), "tick {}: drop counts", i);
+            for (p, q) in da.iter().zip(db) {
+                for (u, v) in [(p.x, q.x), (p.y, q.y), (p.z, q.z), (p.vx, q.vx), (p.vy, q.vy), (p.vz, q.vz), (p.r, q.r)] {
+                    assert_eq!(u.to_bits(), v.to_bits(), "tick {}: a drop moved differently", i);
+                }
+            }
+            assert_eq!(a.goo().fill().to_bits(), b.goo().fill().to_bits(), "tick {}: the fill", i);
+        }
+    }
+    let n = a.goo().drops().len();
+    assert!(n > 800 && a.goo().fill() > 0.5, "the goo grew ({} drops, fill {:.2})", n, a.goo().fill());
+    assert!(sliced > 5000, "the work was really cut up ({} slices)", sliced);
+}
+
+/// The goo is the goo it was before it could be spread over the blocks (2026-12-17): 3000 ticks at 200 bpm, seed 5,
+/// every drop's and every note's bits hashed, the number the old code gave (examples/goo_print.rs prints it).
+#[test]
+fn the_goo_is_the_goo_it_was() {
+    let mut t = Tank::new(TankSettings::default(), 5);
+    let mut h: u64 = 0xcbf29ce484222325;
+    let mut mix = |v: u64| { h ^= v; h = h.wrapping_mul(0x100000001b3); };
+    for i in 0..3000u64 {
+        let hits: Vec<String> = t.tick(&Clock { now_ms: i as f64 * 1000.0 / 60.0, bpm: 200.0, playing: true }).iter().map(|x| format!("{:?}", x)).collect();
+        for s in hits { for b in s.bytes() { mix(b as u64); } }
+        for p in t.goo().drops() { for v in [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.r] { mix(v.to_bits()); } }
+    }
+    assert_eq!(t.goo().drops().len(), 909);
+    assert_eq!(format!("{:016x}", h), "809b32e1ab7fd9e4");
+}

@@ -4,7 +4,8 @@ use std::time::Instant;
 fn main() {
     let mut t = Tank::new(TankSettings::default(), 1);
     t.start(0.0);
-    for s in 0..30 {
+    let secs: usize = std::env::var("SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(30);
+    for s in 0..secs {
         let mut worst = 0f64;
         let mut sum = 0.0;
         for k in 0..60 {

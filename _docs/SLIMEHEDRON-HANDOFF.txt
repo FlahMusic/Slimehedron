@@ -1983,6 +1983,52 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     the guard's PC-limit window, as the flash driver's does, but no real FM-1 has run it), how the glide and the
     liquid feel by hand, how the wash sounds, the portal cube in the plugin's window (its screenshot came back blank),
     the zip dragged in for real (UAC), Studio One.
+  - 2026-12-17: THE PLUGIN'S WINDOW WEARS THE SITE'S ART; THE GOO OFF THE AUDIO DEADLINE; A LAG PASS (Flah: "the VST
+    version looked super plain compared to my background image for the site ... wheres the crayon art background i
+    made?"; "the vst 'drum grid' button looks weird and too wordy"; "do a pass on the site and vst versions and make
+    sure they arent gonna be laggy or slow either with the current slime engine"; "look online for any modern new
+    methods").
+    * The window (ui/index.html): the art was always there (bg.webp), under a 35% veil and an opaque card round the
+      tank. Now the site's 10% veil, the tank standing on the art (no card), its hint and meters on small cards, five
+      minis round the tank hopping on each bar's 1 (reduced motion: still), the six rhythms with no drawing wearing a
+      mini (samba orange, conga pear, march blue, chip violet, beep teal, industrial bo). Words: tabs sound / tank /
+      mix / steps / drums / MIDI ("drum grid" -> "drums"), "clear tank" -> "clear", "MIDI out: x" -> "MIDI: x",
+      sawtooth -> saw and the impossible shapes' first words on their buttons (tooltips keep the whole). A row's
+      choices sit on one line, equal widths; a row whose words would be cut stacks them under its label (fitSegs);
+      the left column's labels 106 px; the narrow window's 8 tabs on one line. dev-vstlook (new): no cut text, one
+      line a row, tabs on one line, the art through a <=15% veil, no card behind the tank, every rhythm a picture,
+      the minis loaded and hopping, at 1440x900 and 960x620; sabotaged 7 ways (35% veil, the card back, no stacking,
+      no kit minis, the narrow tabs' CSS gone, no hop, a long tab label): each red.
+    * THE GOO OFF THE AUDIO DEADLINE (core tank/goo.rs, studio): the tank ticks inside the audio callback; a full goo's
+      tick was 1.2 ms (worst 4.4, 0.94 of it relax), one block's whole burden: at a 128-sample buffer (2.7 ms) a
+      dropout. Nothing reads the goo's after-move work (relax x2, contain, the density grid) before the next tick's
+      balls, so the plugin's goo (set_goo_deferred) moves and draws its random numbers on the tick, copies the walls,
+      and the blocks before the next tick each take their share (Studio::process, by the block's part of the time
+      left); Tank::tick finishes any rest first. The fill is measured at the tick (pooled drops only: the moves decide
+      them). Bit for bit: tests the_goo_is_the_goo_it_was (3000 ticks' drops and notes hashed = the old code's
+      809b32e1ab7fd9e4, 909 drops; examples/goo_print.rs prints it) and the_goo_spread_over_the_blocks_is_the_goo_
+      done_on_the_tick (4000 ticks, 5000+ random slices, every drop's bits); sabotaged 4 ways (one relax pass, a drop's
+      pairs skipped, a wall left out, the fill measured a tick late): red. full_bench (old and new engines taking turns
+      block by block, 128 samples, 150 s to a full tank and its burst): blocks over 6x the median 509 vs 2084; the
+      99.9th percentile block at 84% full 4.83 vs 6.93 ms.
+    * MEASURED, NOT CHANGED: THIS LAPTOP THROTTLES. The same easy 20 s rendered 8 times: 1.45 s, then 2.2, 3.1, 4.5 s
+      (examples/clock_check.rs): every timing after a few seconds of load runs at about a third of the speed, so
+      compare old and new side by side, never against an earlier run. The reverb (uniform 512 partitions) adds 0.16
+      ms to every 4th 128-sample block: small, left. Denormals: flushing them changed nothing (the filters already
+      zero their tails). The plugin's sound alone: 5.6% of a core, worst 512-block 1.4 ms. The window: 1.6 ms a frame
+      to draw a 1111-drop tank. The site: a full goo (848 drops) costs 2.9 ms a tick, 5.7 ms tick+draw at 1440x900
+      (p95 13.2); under Chrome's 4x CPU throttle on the throttled laptop, 32 ms (studio) and 48 ms (play): a slow
+      phone with a brim-full tank runs near 30 fps. The site's goo is already typed arrays and a neighbour grid; the
+      next step would be its physics in goo-worker.js beside the skin (a tick behind, as the plugin's could not be).
+    * The window's feed: the page asked for the next frame only after drawing the last and waiting for the screen; a
+      full tank's round trip let 37 of 60 through (gui_host, 135 s). The next is asked for as soon as one arrives
+      (getFrame, frameLoop): 53 a second at the end, 57 over the run (was 45). Zip rebuilt (make-zip.cmd: VST3 host
+      26/26), core 127, plugin 9.
+    * Researched (sources in the reply): WebView2's shared buffers (PostSharedBufferToScript) for the window's 60 Hz
+      feed instead of fetch; scheduler.yield for long tasks; OffscreenCanvas to draw off the main thread; Web Audio's
+      renderSizeHint / playbackStats (Chrome); FTZ guards and assert_no_alloc for Rust audio threads.
+    NOT CHECKED BY A MACHINE: the window in a DAW at its DPI, how the minis' hop looks at speed, a real 128-sample
+    buffer in Studio One (full_bench is the engine alone, on a throttling laptop, not a real-time thread).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

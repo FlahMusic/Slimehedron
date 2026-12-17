@@ -36,6 +36,8 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | pages, copy, claims, offline | dev-claims, dev-naming, dev-links, dev-sw, dev-entry, dev-polish, dev-sweep, dev-monkey |
 | the tank's physics or auto-notes, when the plugin must match it | dev-vstparity (~6 min; rewrites `_docs/specs/2026-10-28-tank-headless/web-stats.json`, so commit the new numbers with the change). `SPEEDCHECK=1`: fast clock vs real clock. `SABOTAGE=quantoff` passes only if "share on grid" leaves the stored band (the instrument can tell). |
 | the web's auto-notes melody (`setDeg` / `noDrone` / `nextMelodyDeg`) | dev-vstmelody (1 s, no browser; rewrites `vst/slimehedron-core/src/tank/melody_golden.txt`, then `cargo test melody` in `vst/` must pass or the plugin's melody has drifted from the web's). |
+| the plugin's window (`vst/slimehedron-plugin/ui/index.html`): its look, labels, tabs | dev-vstlook (~1 min with cargo; no server: it serves the page as the plugin does, at 1440x900 and 960x620). `VSTLOOK_PAGE=<file>` checks another copy of the page (how it was sabotaged). |
+| the plugin's goo or audio thread | `cargo test the_goo_` in `vst/` (the old goo's fingerprint, and the goo spread over the blocks bit for bit); `cargo run --release --example full_bench` (old against new, block by block, 128-sample buffers, a full tank). |
 
 ## 3. The sweep: every suite, once, at the end of a pass, with no edits while it runs
 In the cloud workspace: `/root/run.sh <log> -- <suites...>` writes `/tmp/<log>.log`. A full sweep takes 2-3 hours.
