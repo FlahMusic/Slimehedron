@@ -52,7 +52,8 @@ It works like a groovebox: ONE BUTTON, ONE PAGE, every setting in exactly one pl
 - Every page but the tank shows its knobs' names and values on a panel under the (smaller) tank.
 
 PAGE / VIEW            BUTTON    KNOB 1        KNOB 2         KNOB 3          KNOB 4
-tank                   HOME      shape         spin           portals         auto notes
+tank: vibes            HOME      mood          energy         light           shape
+tank: advanced         HOME x2   shape         spin           portals         auto notes
 song                   SCL       tempo         key            SCALE           key journey
 song: harmony          SCL x2    a chord every new shape every -               -
 mixer: levels          GLO       melody        bass           chords          drums
@@ -73,6 +74,11 @@ midi: channels         SAVE      melody ch     bass ch        chords ch       dr
 midi: in, clock        SAVE x2   in (channel)  sync           notes (out)     clock (out)
 randomize              LFO       shapes        hands          drums           chords
 
+  vibes (how it opens): KNOB 1 picks a MOOD (sunny, sleepy, party, spooky, space, rainy, game, surprise): the scale,
+        the rhythm, the tempo and all three sounds at once, and the slime starts playing notes. KNOB 2 is its energy,
+        calm to wild (slower or faster, fewer or more notes). KNOB 3 is its light, dark to bright (the melody and
+        chords get muffled or clear). KNOB 4 is the shape. Press HOME again for the advanced knobs, and again to come
+        back; it remembers which one you like. Stopped, the top line shows the four knobs' names
   shape: triangle, square, pentagon, hexagon, heptagon, octagon, nonagon, decagon, dodecagon, and shards (4..8
         sides, every side its own length). A spinning shape tumbles like a thrown thing. Each wall has HP: it fades as
         notes hit it and breaks open for 2 bars (fewer walls, tougher walls). The front and back faces are coloured

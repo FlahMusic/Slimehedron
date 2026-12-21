@@ -130,6 +130,8 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-21** Added `slimehedron-2026-12-21` (round 5, now the default): vibes on HOME (moods, energy, light), HOME again
+  for the advanced knobs (`fm1/firmware/vibes-check.sh`, ADR 0016). `sw.js` v188.
 - **2026-12-15** Added `slimehedron-2026-12-15` (round 4, now the default): shapes and portals change while it plays
   (`fm1/firmware/shape-check.sh`, `toggle-check.sh`), the slime back as a liquid with no lag (`liquid-check.sh`), the
   synth voices and their tables run from RAM (11-18% more frames in fm1-emu). `sw.js` v186.

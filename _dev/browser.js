@@ -14,6 +14,11 @@ const path=require('path');
 function findExecutable(){
   // 1. an explicit override always wins: SLIME_CHROME=/path/to/chrome node _dev/dev-x.js
   if(process.env.SLIME_CHROME&&fs.existsSync(process.env.SLIME_CHROME))return process.env.SLIME_CHROME;
+  // 1b. Windows: the headless-only build first. The full chrome.exe flashes a blank white window on the desktop even with
+  // --headless (chromium 129; Flah 2026-12-21: "stop and hide it"); this one has no window code at all.
+  if(process.platform==='win32'){const base=path.join(process.env.USERPROFILE||'','AppData','Local','ms-playwright');
+    try{for(const d of fs.readdirSync(base).filter(d=>/^chromium_headless_shell-\d+$/.test(d)).sort((a,b)=>b.split('-')[1]-a.split('-')[1]))
+      for(const p of [['chrome-headless-shell-win64','chrome-headless-shell.exe'],['chrome-win','headless_shell.exe']]){const f=path.join(base,d,...p);if(fs.existsSync(f))return f;}}catch(e){}}
   // 2. the cloud container's pinned build, and any other version sitting beside it
   const pw=process.env.PLAYWRIGHT_BROWSERS_PATH||'/opt/pw-browsers';
   const candidates=[];
@@ -56,7 +61,7 @@ async function launch(opts){
   // WebGL in software (SwiftShader) is ALLOWED, so a suite can switch the graphics-card tank on. It is OFF by
   // default (see SLIME_GL below): drawn in software it takes ~240ms a frame here, which would turn every
   // suite's physics into slow motion, and that slowness is this machine, not the app.
-  const args=['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader'];
+  const args=['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader','--window-position=-32000,-32000'];   // (off the screen, should a full Chrome ever stand in)
   const o=Object.assign({args},opts||{});
   if(EXEC)o.executablePath=EXEC;
   try{
@@ -67,11 +72,13 @@ async function launch(opts){
     //   SLIME_VIEW=2d node _dev/dev-devices.js     SLIME_SPACE=curved node _dev/dev-band.js
     // SLIME_GL=1 lets the 3D tank load its graphics-card renderer (dev-gl.js sets it); otherwise every page
     // gets window.__noGL and the canvas draws the 3D tank, which is the same tank and the same physics.
+    // SLIME_UI=vibes opens the rooms as a person first sees them (moods and the slime pad, ADR 0016). Unset, every
+    // suite starts on 'advanced', because the controls it checks live there; dev-vibes checks the default.
     const view=(process.env.SLIME_VIEW||'').toLowerCase(),space=(process.env.SLIME_SPACE||'').toLowerCase(),gl=process.env.SLIME_GL==='1';
     {const nc=br.newContext.bind(br);
       br.newContext=async(...a)=>{const c=await nc(...a);
-        await c.addInitScript(([v,sp,g])=>{try{if(!g)window.__noGL=true;if(v)localStorage.setItem('slimehedron-view3d',v);if(sp)localStorage.setItem('slimehedron-space',sp);}catch(e){}},
-          [view==='3d'?'1':view==='2d'?'0':'',['normal','portal','curved'].includes(space)?space:'',gl]);
+        await c.addInitScript(([v,sp,g,ui])=>{try{if(ui==='all'&&!localStorage.getItem('slimehedron-ui'))localStorage.setItem('slimehedron-ui','all');if(!g)window.__noGL=true;if(v)localStorage.setItem('slimehedron-view3d',v);if(sp)localStorage.setItem('slimehedron-space',sp);}catch(e){}},
+          [view==='3d'?'1':view==='2d'?'0':'',['normal','portal','curved'].includes(space)?space:'',gl,process.env.SLIME_UI==='vibes'?'vibes':'all']);
         if(process.env.SLIME_LISTEN!=='wait')await c.addInitScript(listenKid);   // see listenKid below
         return c;};}
     return br;

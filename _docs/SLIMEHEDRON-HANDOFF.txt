@@ -2029,6 +2029,29 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       renderSizeHint / playbackStats (Chrome); FTZ guards and assert_no_alloc for Rust audio threads.
     NOT CHECKED BY A MACHINE: the window in a DAW at its DPI, how the minis' hop looks at speed, a real 128-sample
     buffer in Studio One (full_bench is the engine alone, on a throttling laptop, not a real-time thread).
+  - 2026-12-21: VIBES FIRST, EVERY CONTROL ONE SWITCH AWAY, ON ALL THREE (ADR 0016; Flah: "make every iteration better,
+    VST, web app, FM1 ... more intuitive and fun controls that rely more on vibes and less traditional boring shit ...
+    give option to switch between the default vibes and advanced controls"). Spec: _docs/specs/2026-12-21-vibes.
+    * SITE: studio opened on 697 visible controls; in vibes (body.vibes, the default) it opens on 26: the switch
+      (#uiSeg), 8 moods (MOODS; surprise mixes them), the vibe pad (a slime you drag: calm to wild = tempo x0.8..1.2 and
+      the band pad's busy; dark to bright = cut / fenv / rel), the song card. The pad moves the MODS centres, so the
+      slime's wobble goes on round the new place. A picked mood keeps its scale while the key travels (playScaleStep).
+      A lit mood is read from S.scale + drumKit + S.wave. Play: the left column is four moods + surprise (the waves in
+      advanced). Landscape phones: the moods and pad stand open beside the tank, no drawer. The rhythm is not kept over
+      a visit (it opens on pop), so a kept mood puts its own back. Keys: slimehedron-ui, slimehedron-vibe.
+    * PLUGIN WINDOW: the same moods and pad (16 controls), the same switch (localStorage slime-ui). Moods set params 2,
+      42, 20, 8, 40, 41; the pad 47, 12, 28, 30, 25. The tempo stays the DAW's. No engine change. Zip rebuilt, host 26/26.
+    * FM-1: HOME's knobs are mood (scale, rhythm, tempo, three sounds, auto notes on), energy, light, shape; HOME again:
+      shape, spin, portals, notes. Kept in the session (v7spare[0..3]; an older session opens on vibes). SL_MOOD,
+      sl_energy, sl_light, sl_mood_set (slime_ui.c). fm1-lab: slimehedron-2026-12-21, the default.
+    * TESTS: dev-vibes (new; sabotaged 5 ways), dev-vstlook 7 (1 way), fm1 vibes-check.sh (3 ways): each red. EVERY OTHER
+      SUITE NOW STARTS ON ADVANCED (browser.js); SLIME_UI=vibes opens one as a first visit does. FM-1 checks that use
+      HOME's old knobs press HOME first. fm1-emu hands a big knob turn (e2:120) over slowly: its last clicks land on
+      whatever page comes next. The liquid, toggle and shape checks now run their cuts side by side.
+    * NO WINDOWS ON FLAH'S SCREEN: the full Playwright Chromium flashed a white window for every suite. browser.js takes
+      chromium_headless_shell first (watched: 0 new windows). make-zip.cmd's host test still opens the plugin's window.
+    * SWEEP: green but for dev-look3d's rim (known flaky) and one dev-mix bass reading (SUITES.md).
+    NOT CHECKED BY A MACHINE: how the moods sound to a person, the firmware on a real FM-1, the window in a DAW.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

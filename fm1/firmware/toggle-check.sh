@@ -19,8 +19,8 @@ K="5000:PLAY,5090:PLAY^,5400:HOME,5460:HOME^,5600:e5:1,12000:e4:1,17000:e4:-1"
 cd "$EMU"
 for cut in 11800 15000 20000; do
   FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/r$cut.ram" FM1_BENCH_KEYS="$K" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \
-    --midi none --shot $cut --lcd-only > "$O/r$cut.log" 2>&1 || { tail -20 "$O/r$cut.log"; exit 1; }
-done
+    --midi none --shot $cut --lcd-only > "$O/r$cut.log" 2>&1 || tail -20 "$O/r$cut.log" &
+done; wait   # (side by side: emulated time; a run that failed leaves no RAM dump, so the read below stops)
 T1=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/r11800.ram" sl_tdbg 4)
 T2=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/r15000.ram" sl_tdbg 4)
 T3=$(python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/r20000.ram" sl_tdbg 4)

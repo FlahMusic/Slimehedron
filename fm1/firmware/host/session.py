@@ -55,7 +55,12 @@ turn(t, 3, -4); mark(t, "bass decay shorter"); t += 1000
 press(t, "ENV"); mark(t, "sound: chords"); t += 900
 turn(t, 2, 3); mark(t, "chords attack"); t += 1000
 press(t, "HOME"); mark(t, "back to the tank"); t += 900
-# 4. TANK (HOME): the shape, spin, portals on and off
+# 4. TANK (HOME), vibes: a mood, its energy, its light; HOME again, advanced: the shape, spin, portals on and off
+turn(t, 2, 1); mark(t, "mood: sunny"); t += 900
+turn(t, 2, 1); mark(t, "mood: sleepy"); t += 1300
+turn(t, 3, 6); mark(t, "energy"); t += 1000
+turn(t, 4, -5); mark(t, "light"); t += 1000
+press(t, "HOME"); mark(t, "advanced: the knobs' names"); t += 1300
 turn(t, 2, 1); mark(t, "shape +1 (stopped: at once)"); t += 1300
 turn(t, 3, 3); mark(t, "spin"); t += 1000
 turn(t, 4, 1); mark(t, "portals on"); t += 1300

@@ -118,10 +118,12 @@ async function sweep(ctx,label,url,skip){
 const b=await launch();
 const ctx=await b.newContext({viewport:{width:1280,height:900}});
 await ctx.addInitScript(SETUP);
+// pressing the vibes / advanced switch is remembered, and every load after it would open the other view: pin it
+await ctx.addInitScript(u=>{try{localStorage.setItem('slimehedron-ui',u);}catch(e){}},process.env.SLIME_UI==='vibes'?'vibes':'all');
 // skip the doors that navigate away mid-sweep, and anything that leaves the page
 await sweep(ctx,'splash','',['learn','play','studio','share slimehedron','for grown-ups','privacy','source','license','☕ support','tools']);
 await sweep(ctx,'play','?m=play',[]);
-await sweep(ctx,'studio','?m=studio',[]);
+await sweep(ctx,'studio','?m=studio',process.env.SLIME_UI==='vibes'?['songOpen','clearBtn']:[]);   // (the system's file picker; clear, on an empty tank with the drum grid out of sight)
 await sweep(ctx,'learn home','?m=learn',[]);
 await b.close();
 console.log(FAIL.length?'\n'+FAIL.length+' FAILURE(S)':'\nevery control in every mode does something you can measure');

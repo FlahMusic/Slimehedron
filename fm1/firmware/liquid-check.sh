@@ -12,6 +12,7 @@
 #   4. 47 s: burst into a new shape, the liquid gone with it, the wash opening again
 # Sabotage: SLIME_EXTRA=-DSL_SAB_NOWASH=1 (the liquid never reaches the sound): 1, 2 and 4 fail.
 #   sh fm1/firmware/liquid-check.sh
+# (HOME first: the advanced knobs, where the tempo knob's last clicks turn the shape, not the mood)
 set -eu
 FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"
@@ -19,12 +20,12 @@ O="${OUT:-$HOME/fm1w/out}/liquid"
 ELF="$(dirname "$FW")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 rm -rf "$O"; mkdir -p "$O"
-K="5000:PLAY,5090:PLAY^,5300:SCL,5360:SCL^,5500:e2:120,5800:SCL,5860:SCL^,6000:e3:-1,6300:HOME,6360:HOME^,6500:e5:1"
+K="5000:PLAY,5090:PLAY^,5100:HOME,5160:HOME^,5300:SCL,5360:SCL^,5500:e2:120,5800:SCL,5860:SCL^,6000:e3:-1,6300:HOME,6360:HOME^,6500:e5:1"
 cd "$EMU"
 for cut in ${CUTS:-12000 32000 41000 47000}; do
   FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/r$cut.ram" FM1_BENCH_KEYS="$K" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \
-    --midi none --shot $cut --lcd-only > "$O/r$cut.log" 2>&1 || { tail -20 "$O/r$cut.log"; exit 1; }
-done
+    --midi none --shot $cut --lcd-only > "$O/r$cut.log" 2>&1 || tail -20 "$O/r$cut.log" &
+done; wait   # (side by side: emulated time; a run that failed leaves no RAM dump, so the read below stops)
 rd() { python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/r$1.ram" "$2" "$3"; }
 python3 - "$(rd 12000 sl_tdbg 11)" "$(rd 32000 sl_tdbg 11)" "$(rd 41000 sl_tdbg 11)" "$(rd 47000 sl_tdbg 11)" "$(rd 12000 sl_mdbg 4)" <<'PY'
 import sys

@@ -30,6 +30,7 @@ press(t, "SCL"); t += 600
 for _ in range(8): turn(t, 2, 12); t += 120  # tempo to the top (200)
 turn(t, 3, 5); t += 400                     # the rhythm: a busy one (samba's neighbourhood)
 press(t, "HOME"); t += 500
+press(t, "HOME"); t += 500                    # HOME again: the advanced knobs (vibes are the default)
 turn(t, 2, 13); t += 500                    # the shape: the last ones (dodecagon / shards)
 turn(t, 3, 12); t += 400                    # spin up
 turn(t, 4, 1); t += 400                     # portals on

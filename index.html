@@ -1438,6 +1438,40 @@ main{flex:1;display:flex;gap:18px;padding:6px 18px 18px;min-height:0}
 #humanize .hzHead::before{content:'▸';font-size:11px;color:var(--ink-soft);transition:transform .18s}
 #humanize details[open]>.hzHead::before{transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){#humanize .hzHead::before{transition:none}}
+/* VIBES / ADVANCED (ADR 0016). body.vibes = the default: moods and one slime to drag. Without it: every control. */
+#uiSeg{display:none;flex:none;gap:4px;padding:4px;border-radius:16px;background:rgba(235,226,250,.86);box-shadow:inset 0 2px 5px rgba(110,80,170,.2)}
+.mode-studio #uiSeg{display:flex}
+#uiSeg button{flex:1 1 0;min-width:0;min-height:var(--tap);border:0;border-radius:12px;background:none;font:800 15px 'Quicksand',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+#uiSeg button[aria-pressed="true"]{background:var(--cream);box-shadow:var(--depth)}
+#vibeCard{display:none}
+body.vibes.mode-studio #vibeCard{display:block}
+body.vibes.mode-studio aside>:not(#uiSeg):not(#vibeCard):not(#recCard):not(#songCard):not(#dragBar){display:none!important}
+body.vibes.mode-studio #studioBar{display:none!important}
+body.vibes.mode-studio #chordBtn{visibility:hidden!important}   /* its place is kept: without it play, record and the slime slid 28 px between play and studio */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (orientation:portrait){body.vibes.mode-studio aside{width:clamp(340px,30vw,440px)}}
+body.vibes.mode-studio main{padding-top:14px}   /* no strip to clear */
+body.vibes:not(.keyPinned) #hcKey{display:none}   /* the chord alone, as in play: "in G harmonic minor" took two lines */
+@media (max-width:820px) and (orientation:portrait) and (max-height:760px){body.vibes.mode-studio aside{max-height:86vh}body.vibes .moodBtn{min-height:64px;padding:5px 2px}body.vibes .moodBtn img,body.vibes .moodBtn svg{height:32px}body.vibes #vibePad{aspect-ratio:2.2/1}}
+#moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.moodBtn{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0;min-height:84px;padding:8px 2px 7px;border:1px solid rgba(255,255,255,.8);border-radius:18px;
+  background:linear-gradient(180deg,#fff,var(--mc,#eee));box-shadow:var(--depth);font:800 14px 'Quicksand',system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.moodBtn img,.moodBtn svg{height:44px;width:auto;max-width:92%;object-fit:contain;transform-origin:50% 100%;pointer-events:none}
+.moodBtn[aria-pressed="true"]{box-shadow:0 0 0 3px #8f6ae0,var(--depthIn);transform:translateY(2px)}
+.moodBtn.hop img,.moodBtn.hop svg,.psBtn.hop.mood img,.psBtn.hop.mood svg{animation:sigHop .3s ease-out}
+.psBtn.mood img{width:84%;height:84%;object-fit:contain;position:relative;z-index:1}
+body.vibes #psWaves .psItem:not(.md),body:not(.vibes) #psWaves .psItem.md{display:none}
+#vibePad{position:relative;width:100%;aspect-ratio:1.45/1;margin-top:12px;border-radius:20px;overflow:hidden;cursor:grab;touch-action:none;border:2px solid rgba(255,255,255,.9);
+  background:linear-gradient(0deg,rgba(72,66,140,.62),rgba(150,130,214,.34) 45%,rgba(255,240,180,.72)),linear-gradient(90deg,#a9dcef,#d9c8fa 50%,#ffb4c9);box-shadow:inset 0 3px 12px rgba(80,60,140,.22)}
+#vibePad:active{cursor:grabbing}
+#vibePad:focus-visible{outline:3px solid #8f6ae0;outline-offset:3px}
+#vibePad .vx{position:absolute;font:800 13px 'Quicksand',system-ui,sans-serif;color:#2f2a44;background:rgba(255,255,255,.72);border-radius:9px;padding:2px 8px;pointer-events:none}
+#vibePad .vx.l{left:8px;top:50%;transform:translateY(-50%)} #vibePad .vx.r{right:8px;top:50%;transform:translateY(-50%)}
+#vibePad .vx.t{top:8px;left:50%;transform:translateX(-50%)} #vibePad .vx.b{bottom:8px;left:50%;transform:translateX(-50%)}
+#vibePuck{position:absolute;left:50%;top:50%;width:68px;margin:-34px 0 0 -34px;pointer-events:none;z-index:1}
+#vibePuck img{display:block;width:100%;transform-origin:50% 100%;transform:scale(var(--vsx,1),var(--vsy,1));filter:drop-shadow(0 5px 4px rgba(50,40,100,.35));animation:vibeSway var(--vdur,1.2s) ease-in-out infinite alternate}
+@keyframes vibeSway{from{rotate:calc(var(--vrot,6deg) * -1)}to{rotate:var(--vrot,6deg)}}
+@media (prefers-reduced-motion:reduce){#vibePuck img,.moodBtn.hop img,.moodBtn.hop svg{animation:none}}
+#moodTint{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.26;transition:background-color 1.4s}
 #humanize .hzHead b{font:900 14px system-ui,sans-serif;color:var(--ink)}
 #humanize .hzHead span{font:700 11.5px system-ui,sans-serif;color:var(--ink-soft)}
 #humanize .hzKnobs{display:flex;justify-content:center;gap:clamp(10px,5vw,40px);margin-top:8px;flex-wrap:wrap}
@@ -2307,6 +2341,15 @@ body.lp.mode-studio #triMix svg{width:88px!important}
 body.lp.mode-studio.kb-open #triMixBar{display:none!important}   /* the keys up: the mixer steps aside (studio's sheet has every part's fader) */
 body.lp.mode-studio #menuBtn{bottom:calc(var(--floor,0px) + 2px)!important;right:8px!important}
 body.lp.mode-studio #chordBtn{top:auto!important;bottom:calc(var(--floor,0px) + 6px + var(--sab))!important;right:70px!important}
+/* vibes on a landscape phone: the moods and the pad stand open beside the tank, no drawer (the song's buttons are upright) */
+body.lp.vibes.mode-studio aside{left:calc(var(--lpL) + var(--sal));right:calc(8px + var(--sar));top:calc(60px + var(--sat));bottom:calc(84px + var(--sab));max-height:none;padding:0;gap:6px;transform:none;background:none;box-shadow:none;border-radius:0;overflow:hidden;z-index:71}
+body.lp.vibes.mode-studio.kb-open aside,body.lp.vibes.mode-studio #songCard,body.lp.vibes.mode-studio #recCard,body.lp.vibes.mode-studio #dragBar,body.lp.vibes.mode-studio #menuBtn{display:none!important}
+body.lp.vibes.mode-studio #vibeCard{display:flex;flex:1 1 0;min-height:0;gap:6px;padding:5px}
+body.lp.vibes.mode-studio #moods{flex:0 0 max(212px,54%);min-width:0;gap:4px}
+body.lp.vibes.mode-studio .moodBtn{min-height:44px;padding:4px 0;font-size:clamp(10.5px,1.6vw,13px);border-radius:13px}
+body.lp.vibes.mode-studio .moodBtn img,body.lp.vibes.mode-studio .moodBtn svg{height:min(34px,9vh)}
+body.lp.vibes.mode-studio #vibePad{flex:1 1 0;min-width:0;width:auto;aspect-ratio:auto;margin:0}
+body.lp.vibes.mode-studio #vibePuck{width:52px;margin:-26px 0 0 -26px}
 /* STUDIO ON A SHORT PORTRAIT PHONE: the mixer has its own strip at the foot; the tank ends above it (it sat on the tank's
    lower corner), and the tank starts under the strip, however tall the strip wrapped. A tall phone keeps the old size. */
 @media (max-width:820px) and (orientation:portrait){
@@ -2533,6 +2576,11 @@ body.lp.mode-studio #chordBtn{top:auto!important;bottom:calc(var(--floor,0px) + 
   </div>
   <aside>
     <div id="dragBar"></div>
+    <div id="uiSeg" role="group" aria-label="which controls to show"><button type="button" data-ui="vibes" aria-pressed="true" title="moods and one slime to drag">vibes</button><button type="button" data-ui="all" aria-pressed="false" title="every control: the drum grid, sequencer, mixer, filters, scales">advanced</button></div>
+    <div class="card" id="vibeCard">
+      <div id="moods" role="group" aria-label="mood: sets the whole band"></div>
+      <div id="vibePad" role="slider" tabindex="0" title="drag the slime" aria-label="Drag the slime. Left and right arrows: calmer or wilder. Up and down arrows: brighter or darker." aria-valuetext="in the middle"><span class="vx t">bright</span><span class="vx b">dark</span><span class="vx l">calm</span><span class="vx r">wild</span><div id="vibePuck"><img src="slimelogo.png" alt="" draggable="false"></div></div>
+    </div>
     <div class="card" id="recCard" style="display:none">
       <h2>my recordings</h2>
       <div id="recList"></div>
@@ -3906,7 +3954,8 @@ function layLand(){
   if(B.style.getPropertyValue('--floor')!==floor+'px')B.style.setProperty('--floor',floor+'px');
   const hd=document.querySelector('header'),hb=hd&&hd.checkVisibility()?hd.getBoundingClientRect().bottom:sT;
   if(cl.contains('mode-studio')){unset();
-    const S=Math.max(110,Math.floor(innerHeight-sB-floor-8-(hb+6)));   // the tank's side: the room between the header and the floor
+    let S=Math.max(110,Math.floor(innerHeight-sB-floor-8-(hb+6)));if(cl.contains('vibes')&&!floor)S=Math.min(S,Math.floor(innerWidth*.42));   /* vibes: the moods beside the tank need 44 px each */
+      // the tank's side: the room between the header and the floor
     const pl=Math.round(sL+8+S+14);                                    // the panel's left edge
     B.style.setProperty('--lpL',(pl-sL)+'px');
     B.style.setProperty('--lpPR',Math.max(8,Math.round(innerWidth-sR-pl+14))+'px');
@@ -4206,6 +4255,7 @@ const PLAY_HOME=['major','minor'];
 const PLAY_AWAY=['dorian','mixolydian','lydian','pentaMaj','pentaMin','blues','harmMin','hijaz','phrygian','wholeTone'];
 let _awayLog=[];
 function playScaleStep(){const cur=S.scale;
+  {const m=window._moodNow&&window._moodNow();if(m&&m.n!=='sunny')return {scale:m.scale,move:true};}   /* a mood picked by hand keeps its colour: only the key travels */
   if(PLAY_HOME.includes(cur)){let pool=PLAY_AWAY.filter(k=>!_awayLog.includes(k));if(!pool.length){_awayLog=[];pool=PLAY_AWAY.slice();}
     const k=pool[Math.floor(Math.random()*pool.length)];_awayLog.push(k);if(_awayLog.length>6)_awayLog.shift();return {scale:k,move:false};}
   return {scale:isMinorScale()?'minor':'major',move:Math.random()<0.6};}
@@ -7869,8 +7919,8 @@ $("waveSeg").addEventListener('click',e=>{const b=e.target.closest('button');if(
   const wl=$("psWaves");if(wl)wl.innerHTML=WV.map(([w,c1,c2,st,d,nm],i)=>{
     const icon=(d==='DICE')?`<svg viewBox="0 0 24 24">${DIE.replace(/STK/g,st)}</svg>`:`<svg viewBox="0 0 24 24" fill="none" stroke="${st}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
     return `<div class="psItem"><button class="psBtn${w==='triangle'?' on':''}" data-w="${w}" title="${nm} wave" style="background:linear-gradient(160deg,${c1},${c2})">${icon}<i class="rim"><i></i></i></button><span class="psLbl">${nm}</span></div>`;}).join('');
-  wl&&wl.addEventListener('pointerdown',e=>{const b=e.target.closest('.psBtn');if(!b)return;
-    wl.querySelectorAll('.psBtn').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  wl&&wl.addEventListener('pointerdown',e=>{const b=e.target.closest('.psBtn[data-w]');if(!b)return;
+    wl.querySelectorAll('.psBtn[data-w]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
     const wb=$("waveSeg").querySelector(`button[data-w="${b.dataset.w}"]`);if(wb)wb.click();
     const vt=$("voiceTop");if(vt)vt.value=b.dataset.w;});
   // four buttons spread around the colour wheel so none clash with each other OR with the pale-yellow cymbal in the
@@ -7912,7 +7962,7 @@ $("waveSeg").addEventListener('click',e=>{const b=e.target.closest('button');if(
   const dsel=$("drumKit");if(dsel)dsel.addEventListener('change',()=>setTimeout(syncKits,0));
   // same for the sound: anything that changes the wave (a song, a shared link, undo) lights the right button
   const ws=$("waveSeg");if(ws&&wl)ws.addEventListener('click',()=>setTimeout(()=>{
-    const w=(ws.querySelector('.active')||{}).dataset;if(w&&w.w)wl.querySelectorAll('.psBtn').forEach(x=>x.classList.toggle('on',x.dataset.w===w.w));},0));
+    const w=(ws.querySelector('.active')||{}).dataset;if(w&&w.w)wl.querySelectorAll('.psBtn[data-w]').forEach(x=>x.classList.toggle('on',x.dataset.w===w.w));},0));
 })();
 // THE MIXER (studio): a volume, mute and solo per part. It multiplies the triangle, it does not replace it.
 // It belongs to studio: a part muted there is not silently missing in play or learn.
@@ -11330,6 +11380,82 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
   try{document.fonts&&document.fonts.ready&&document.fonts.ready.then(setTop);}catch(e){}
   setTimeout(setTop,300); setTimeout(setTop,1200);
 })();
+// ---------- VIBES (ADR 0016): moods, one slime to drag, and the switch to every control ----------
+// A MOOD sets the band at once: scale, rhythm, wave, tempo, space, and where the slime sits on the pad. The same seven in
+// the plugin (ui/index.html MOODS) and the FM-1 (slime_ui.c SL_MOOD); dev-vibes fails if the three lists drift apart.
+const MOODS=[
+  {n:'sunny', scale:'major',     kit:'pop',   wave:'triangle',bpm:100,x:.5, y:.6, pic:'orange',c:'#ffdcc2',tint:'transparent'},
+  {n:'sleepy',scale:'pentaMaj',  kit:'bossa', wave:'sine',    bpm:66, x:.15,y:.3, pic:'blue1', c:'#cfe2f6',tint:'#7f96d8'},
+  {n:'party', scale:'mixolydian',kit:'disco', wave:'sawtooth',bpm:120,x:.8, y:.8, pic:'pink1', c:'#ffd0de',tint:'#ff9cc4'},
+  {n:'spooky',scale:'harmMin',   kit:'march', wave:'square',  bpm:84, x:.35,y:.2, pic:'violet',c:'#e0cdf4',tint:'#5b3fa0'},
+  {n:'space', scale:'lydian',    kit:'beep',  wave:'sine',    bpm:90, x:.3, y:.55,pic:'teal',  c:'#c3ecf0',tint:'#3f6fc0',space:'curved'},
+  {n:'rainy', scale:'dorian',    kit:'jazz',  wave:'triangle',bpm:76, x:.3, y:.35,pic:'bo',    c:'#d9e6d8',tint:'#6f93a8'},
+  {n:'game',  scale:'pentaMin',  kit:'chip',  wave:'square',  bpm:132,x:.75,y:.85,pic:'pear1', c:'#d5efc4',tint:'#9be08a'}];
+(function(){try{
+  const KEY='slimehedron-vibe',UI='slimehedron-ui',pad=$("vibePad"),puck=$("vibePuck"),host=$("moods"),wl=$("psWaves");
+  const V={m:'',x:.5,y:.5,space:false},cl=v=>Math.max(0,Math.min(1,v));
+  let picked=false;
+  // the mood is the band's own state, never a flag of ours: change the rhythm and the mood is no longer lit
+  const now=()=>MOODS.find(m=>m.scale===S.scale&&m.kit===drumKit&&m.wave===S.wave)||null;
+  window._moodNow=()=>picked?now():null;
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({x:V.x,y:V.y,m:picked?V.m:'',s:V.space}));}catch(e){}};
+  // THE PAD. Sideways is energy (tempo, how busy the band is), up and down is light (the filter, how long notes ring).
+  // With the slime on, its slow wobble goes on around the new place: the pad moves each wobble's centre.
+  const pace=x=>.8+.4*x;
+  const centre=(id,c,live)=>{const m=MODS.find(q=>q.id===id);if(m)m.c=c;if(!live)return;const e=$(id);if(!e)return;
+    delete e.dataset.touched;if(_modSnap)_modSnap[id]=String(c);e.value=c;e.dispatchEvent(Object.assign(new Event('input'),{_wob:1}));};
+  const light=live=>{centre('cut',26+62*V.y,live);centre('fenv',22+40*V.y,live);centre('rel',28-20*V.y,live);};
+  function paintPad(){puck.style.left=(12+76*V.x)+'%';puck.style.top=(80-60*V.y)+'%';
+    puck.style.setProperty('--vsy',(.78+.42*V.y).toFixed(3));puck.style.setProperty('--vsx',(1.16-.26*V.y).toFixed(3));
+    puck.style.setProperty('--vdur',(1.7-1.45*V.x).toFixed(2)+'s');puck.style.setProperty('--vrot',(3+11*V.x).toFixed(1)+'deg');
+    pad.setAttribute('aria-valuetext',(V.x<.34?'calm':V.x>.66?'wild':'in the middle')+', '+(V.y<.34?'dark':V.y>.66?'bright':'medium light'));
+    pad.setAttribute('aria-valuenow',Math.round(V.x*100));}
+  function move(x,y){const base=S.bpm/pace(V.x);V.x=cl(x);V.y=cl(y);setBpm(base*pace(V.x));PAD.x=V.x;if(window._paintPad)window._paintPad();light(true);paintPad();}
+  let drag=false;
+  const at=e=>{const r=pad.getBoundingClientRect();move(((e.clientX-r.left)/r.width-.12)/.76,(.8-(e.clientY-r.top)/r.height)/.6);};
+  pad.addEventListener('pointerdown',e=>{drag=true;pad.setPointerCapture(e.pointerId);at(e);e.preventDefault();});
+  pad.addEventListener('pointermove',e=>{if(drag)at(e);});
+  const end=()=>{if(drag){drag=false;save();}};pad.addEventListener('pointerup',end);pad.addEventListener('lostpointercapture',end);
+  pad.addEventListener('keydown',e=>{const d=.1,k={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,d],ArrowDown:[0,-d]}[e.key];if(!k)return;
+    e.preventDefault();e.stopPropagation();move(V.x+k[0],V.y+k[1]);save();});
+  // A MOOD
+  const tint=document.createElement('div');tint.id='moodTint';tint.setAttribute('aria-hidden','true');document.body.prepend(tint);
+  function paint(){const m=now(),n=m?m.n:'';document.querySelectorAll('[data-mood]').forEach(b=>{const on=b.dataset.mood===n;
+      b.setAttribute('aria-pressed',String(on));if(b.classList.contains('psBtn'))b.classList.toggle('on',on);});
+    const c=picked&&m&&S.mode!=='learn'?m.tint:'transparent';if(tint.style.backgroundColor!==c)tint.style.backgroundColor=c;}
+  function rhythm(k){const st=styleOfKit(k),ks=$("kitStyle");if(ks.value!==st){ks.value=st;ks.dispatchEvent(new Event('change'));}
+    const dk=$("drumKit");dk.value=k;dk.dispatchEvent(new Event('change'));}
+  function mood(name){const any=()=>MOODS[Math.floor(Math.random()*MOODS.length)];
+    const m=name==='surprise'?{scale:any().scale,kit:any().kit,wave:any().wave,bpm:70+Math.round(Math.random()*60),x:Math.random(),y:.25+.6*Math.random()}:MOODS.find(q=>q.n===name);if(!m)return;
+    initAudio();if(AC&&AC.state==='suspended')AC.resume();
+    _keyProgrammatic=true;try{const sc=$("scale");sc.value=m.scale;sc.dispatchEvent(new Event('change'));}finally{_keyProgrammatic=false;}   /* the key can still travel */
+    rhythm(m.kit);
+    const w=$("waveSeg").querySelector('[data-w="'+m.wave+'"]');if(w)w.click();
+    if(m.space||V.space){window.setSpace(m.space||'auto');V.space=!!m.space;}   /* only a space a mood set is taken back */
+    V.m=name;V.x=m.x;V.y=m.y;setBpm(m.bpm);move(m.x,m.y);picked=true;
+    if(!drumOn)$("drumBtn").click();if(!bandOn)$("bandBtn").click();if(!S.playing)setPlaying(true);
+    save();paint();}
+  const DIE='<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.4" fill="#fff" stroke="#5a4f78" stroke-width="2"/><g fill="#5a4f78"><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></g></svg>';
+  const pic=m=>m.pic?'<img src="minis/'+m.pic+'.png" alt="" draggable="false">':DIE,ALL=MOODS.concat([{n:'surprise',c:'#e4dcf5'}]);
+  host.innerHTML=ALL.map(m=>'<button type="button" class="moodBtn" data-mood="'+m.n+'" aria-pressed="false" style="--mc:'+m.c+'">'+pic(m)+'<span>'+m.n+'</span></button>').join('');
+  // play: the left column (four moods and the die: the column holds five)
+  if(wl)wl.insertAdjacentHTML('beforeend',ALL.filter(m=>['sunny','sleepy','party','spooky','surprise'].includes(m.n)).map(m=>
+    '<div class="psItem md"><button type="button" class="psBtn mood" data-mood="'+m.n+'" aria-label="'+m.n+'" aria-pressed="false" style="background:linear-gradient(160deg,#fff,'+m.c+')">'+pic(m)+'<i class="rim"><i></i></i></button><span class="psLbl">'+m.n+'</span></div>').join(''));
+  document.querySelectorAll('[data-mood]').forEach(b=>b.addEventListener('click',()=>{mood(b.dataset.mood);
+    b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');}));
+  setInterval(()=>{if(!document.hidden)paint();},500);
+  // THE SWITCH
+  function ui(v,keep){document.body.classList.toggle('vibes',v!=='all');
+    document.querySelectorAll('#uiSeg button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.ui==='all')===(v==='all'))));
+    if(keep)try{localStorage.setItem(UI,v);}catch(e){}
+    try{placeStudioBar();window.dispatchEvent(new Event('resize'));}catch(e){}}
+  document.querySelectorAll('#uiSeg button').forEach(b=>b.addEventListener('click',()=>ui(b.dataset.ui,true)));
+  try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y)){V.x=cl(o.x);V.y=cl(o.y);V.space=o.s===true;V.m=String(o.m||'');picked=!!V.m;light(false);
+    const m=MOODS.find(q=>q.n===V.m);   /* the rhythm is not kept over a visit (it opens on pop): the mood brings its own back */
+    if(m&&m.scale===S.scale&&m.wave===S.wave&&drumKit!==m.kit)rhythm(m.kit);}}catch(e){}
+  let v='vibes';try{if(localStorage.getItem(UI)==='all')v='all';}catch(e){}
+  paintPad();ui(v);paint();window._setUI=ui;
+}catch(e){console.warn('vibes skipped:',e);}})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
 </script>
 <!-- LEARN LAB: the tank-driven curriculum. This is the one that runs. -->

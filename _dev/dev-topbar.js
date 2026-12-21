@@ -67,7 +67,9 @@ const SIZES=[['desktop',1440,900],['laptop',1180,760],['tablet',900,700],['phone
      // The tank is a SQUARE in a tall box, so on a phone it is width-limited and centres itself with
      // slack above and below. That is fine; what is NOT fine is chrome eating the top. So the test is
      // "is the tank centred in the room left under the chrome", not "is it glued to the bar".
-     const room=innerHeight-chromeBot, above=cb.t-chromeBot, below=innerHeight-cb.b;
+     // (a phone's studio keeps the foot for the band triangle: the tank's room ends at its top)
+     const tm=document.getElementById('triMix'),foot=innerWidth<=820&&innerHeight>innerWidth&&document.body.classList.contains('mode-studio')&&vis(tm)&&box(tm).t>cb.b-2?box(tm).t:innerHeight;
+     const room=foot-chromeBot, above=cb.t-chromeBot, below=foot-cb.b;
      return {off,rows,hits,gap:Math.round(cb.t-chromeBot),skew:Math.round(Math.abs(above-below)),
              room:Math.round(room),tankH:Math.round(cb.h),vh:innerHeight,overlapTank,
              chip:vis(document.getElementById('hdrChord')),sw:vis(document.getElementById('slimeBig'))};});

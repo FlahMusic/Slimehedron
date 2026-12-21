@@ -449,7 +449,7 @@ static void sl_say_num(const char *a, int32_t v, const char *unit)
  * lives in exactly one place; an encoder means the same kind of thing on every page: SELECT picks WHAT the page works on
  * (a part, a chord, a lane), the four knobs are its values (named, with their values, on the page's panel), ALGORITHM and
  * PRESETS are the page's two extras. A page's button again: back to the tank.
- *   HOME  TANK    shape  spin  portals  -                          (the tank alone, full size; shape by name)
+ *   HOME  TANK    vibes (the default): mood  energy  light  shape; HOME again, advanced: shape  spin  portals  auto notes
  *   SCL   SONG    tempo  rhythm  key  scale (all 52)  | chord every  key pinned  shape every
  *   GLO   MIXER   levels | pan | delay sends | reverb sends (the four parts); keys: 4 white mute, the next 4 solo
  *   FX    FX      filter (left low-pass, right high-pass)  drive  effect  amount, for melody | bass | chords | drums;
@@ -466,6 +466,37 @@ static void sl_say_num(const char *a, int32_t v, const char *unit)
  * the 3 knobs on the left next to master just control presets for the 3 parts"), so a page has the four knobs only. */
 enum { PG_HOME, PG_SONG, PG_MIX, PG_FX, PG_SOUND, PG_CHORDS, PG_DRUMS, PG_MIDI, PG_ARP, PG_PROJ, PG_RAND, PG_N };
 static uint8_t sl_page, sl_pview;
+/* VIBES / ADVANCED (ADR 0016; Flah 2026-12-21: "controls that rely more on vibes ... give option to switch between the default
+ * vibes and advanced controls"). HOME's four knobs: a MOOD (the scale, the rhythm, the tempo and the three sounds at once), its
+ * energy (calm to wild: tempo and notes) and its light (dark to bright: the melody's and chords' filter), and the shape. HOME
+ * again: the tank's own knobs. The moods are the site's (index.html MOODS; dev-vibes fails if they drift). Kept in the session */
+typedef struct { const char *name, *scale, *kit; uint8_t bpm, snd[3], x, y, portals; } sl_mood_t;
+#define SL_NMOOD 7u
+static const sl_mood_t SL_MOOD[SL_NMOOD] = {   /* tempo; melody, bass, chords (slime.c SL_MEL_SND ...); energy, light (0..100) */
+    {"sunny", "major", "pop", 100, {0, 0, 0}, 50, 60, 0},             /* kalimba, big mono, smooth ep */
+    {"sleepy", "pentaMaj", "bossa", 66, {3, 3, 8}, 15, 30, 0},        /* music box, sub, soft keys */
+    {"party", "mixolydian", "disco", 120, {6, 4, 4}, 80, 80, 0},      /* fm pluck, funk bass, m1 piano */
+    {"spooky", "harmMin", "march", 84, {4, 8, 7}, 35, 20, 0},         /* celesta, cz bass, 80s poly */
+    {"space", "lydian", "beep", 90, {11, 3, 6}, 30, 55, 1},           /* sh bell, sub, dream stab */
+    {"rainy", "dorian", "jazz", 76, {7, 7, 1}, 30, 35, 0},            /* thumb pno, bass gtr, rhodes */
+    {"game", "pentaMin", "chip", 132, {9, 9, 2}, 75, 85, 0},          /* game lead, gb bass, dx rhodes */
+};
+#ifndef SL_SAB_NOLIGHT                      /* (vibes-check.sh's sabotages) */
+#define SL_SAB_NOLIGHT 0
+#endif
+#ifndef SL_SAB_NOADV
+#define SL_SAB_NOADV 0
+#endif
+#ifndef SL_SAB_CREEP
+#define SL_SAB_CREEP 0
+#endif
+static uint8_t sl_adv;                      /* HOME: 0 vibes, 1 advanced */
+static uint8_t sl_mood = 0xFF;              /* the last mood picked (SL_NMOOD: surprise; 0xFF: none yet) */
+static uint8_t sl_vx = 50, sl_vy = 0xFF;    /* energy, light (0xFF: never touched, the sounds' own filter) */
+static uint32_t sl_vibe_base; static int32_t sl_vibe_last;   /* the mood's middle tempo, x100; the tempo the energy last set */
+static uint8_t sl_light_due;                /* the parts (bits) whose filter waits for their new sound to load */
+static int32_t sl_light_filt(void) { return sl_vy >= 70u ? 0 : -(int32_t)(70u - sl_vy) * 36 / 70; }   /* open from 70 up */
+static const char *const SL_HOME_KNOBS[2] = {"mood  energy  light  shape", "shape  spin  portals  notes"};
 #define SL_DV_PAT 1u                        /* DRUMS: the pattern's view (SEQ opens on the kit: Flah 2026-12-01, "the first thing that
                                              * should come up is the one with the rhythm ... the kit") */
 static const uint8_t SL_NVIEW[PG_N] = {1, 2, 4, 5, 3, 2, 2, 2, 1, 1, 1};
@@ -777,6 +808,7 @@ UI_SMALL static void sl_song_take(sl_song *g)
     if (sl_loop_state == SL_LOOP_PLAY) {
         /* (the loop is no longer kept: REC's loop is gone, 2026-11-25) */
     }
+    g->v7spare[0] = sl_adv; g->v7spare[1] = (uint8_t)(sl_mood + 1u); g->v7spare[2] = sl_vx; g->v7spare[3] = (uint8_t)(sl_vy + 1u);   /* (an older record's 0s: vibes, none, -, none) */
     g->sum = sl_song_hash(g);
 }
 UI_SMALL static int sl_song_ok(const sl_song *g) { return g->magic == SL_SONG_MAGIC && g->size == sizeof *g && g->sum == sl_song_hash(g); }
@@ -838,12 +870,65 @@ UI_SMALL static void sl_song_put(const sl_song *g)   /* (requests, as a hand's: 
         sl_band.pat_on = g->pat_on ? 1 : 0; sl_band.human = g->human ? 1 : 0; memcpy(sl_band.pat, g->pat, sizeof g->pat);
         sh_band_cm_derive(&sl_band, sh_scale_by_id(SL_SCALES[g->scale % SL_NSCALE]));   /* (the chords from their degrees, in the session's scale) */
     }
+    sl_adv = g->v7spare[0] ? 1u : 0u; sl_mood = (uint8_t)(g->v7spare[1] && g->v7spare[1] <= SL_NMOOD + 1u ? g->v7spare[1] - 1u : 0xFFu);
+    sl_vy = (uint8_t)(g->v7spare[3] && g->v7spare[3] <= 101u ? g->v7spare[3] - 1u : 0xFFu); sl_vx = (uint8_t)(sl_vy == 0xFFu && !g->v7spare[1] ? 50 : clamp(g->v7spare[2], 0, 100));
+    sl_vibe_last = 0;
+    for (sl_light_due = 0, p = 0; p < 3u; p++) if (p != SL_P_BASS && sl_vy != 0xFFu && g->fx[p].filt == sl_light_filt()) sl_light_due |= (uint8_t)(1u << p);   /* (its
+     * filter was the light's when it was kept, not one set since on FX: put it back once the sound is in) */
     slime_levels();
     fm1_irq_off();
     sl_loop_clear();
     /* (a session's loop is not played back: REC's loop went 2026-11-25, its kept loops were "phantom notes" at power-on) */
     fm1_irq_on();
 }
+/* ---- vibes: what the three knobs do ---- */
+static void sl_energy(int32_t x)            /* 0..100: the site's pad sideways: 0.8 to 1.2 of the mood's middle tempo; how many notes fall */
+{
+    if (SL_SAB_CREEP || song.g[G_BPM] != sl_vibe_last || !sl_vibe_base) sl_vibe_base = (uint32_t)song.g[G_BPM] * 100000u / (800u + 4u * sl_vx);   /* (a tempo set on SONG: from there) */
+    sl_vx = (uint8_t)clamp(x, 0, 100);
+    song.g[G_BPM] = (int16_t)clamp((int32_t)((sl_vibe_base * (800u + 4u * sl_vx) + 50000u) / 100000u), 40, 200);
+    sl_vibe_last = song.g[G_BPM];
+    sl_dens = (uint8_t)((sl_vx * 4u + 50u) / 100u);
+}
+static void sl_light(int32_t y)             /* 0..100: the melody's and the chords' low-pass, open from 70 up */
+{
+    sl_vy = (uint8_t)clamp(y, 0, 100);
+    sl_light_due = (uint8_t)((1u << SL_P_MEL) | (1u << SL_P_COMP));
+}
+static void sl_light_poll(void)             /* once the part's new sound is in (loading one opens its filter again) */
+{
+    uint32_t p;
+    for (p = 0; p < 3u; p++) if (((sl_light_due >> p) & 1u) && sl_snd_req[p] == 0xFFu) {
+        sl_light_due &= (uint8_t)~(1u << p);
+        sl_fxs[p].filt = (int8_t)sl_light_filt();
+        sl_morph_put(p);
+    }
+}
+static uint32_t sl_scale_by_name(const char *s)
+{
+    uint32_t i, k;
+    for (i = 0; i < SL_NSCALE; i++) { for (k = 0; s[k] && s[k] == SL_SCALES[i][k]; k++) {} if (s[k] == SL_SCALES[i][k]) return i; }
+    return 0;
+}
+static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a mix of them */
+{
+    const sl_mood_t *a, *b, *c, *d;
+    uint32_t p, r = (fm1_ms ^ (fm1_ticks() * 2654435761u)) * 2654435761u, portals;
+    int sur = i >= SL_NMOOD;
+    a = b = c = d = &SL_MOOD[i % SL_NMOOD];
+    if (sur) { a = &SL_MOOD[(r >> 4) % SL_NMOOD]; b = &SL_MOOD[(r >> 11) % SL_NMOOD]; c = &SL_MOOD[(r >> 18) % SL_NMOOD]; d = &SL_MOOD[(r >> 25) % SL_NMOOD]; }
+    sl_mood = (uint8_t)(sur ? SL_NMOOD : i);
+    sl_scale_req = (uint8_t)sl_scale_by_name(a->scale);
+    sl_kit_req = (uint8_t)sh_band_kit_by_name(b->kit);
+    for (p = 0; p < 3u; p++) { sl_snd_req[p] = c->snd[p]; sl_env_on[p] = 0; }
+    portals = a->portals;
+    if (portals != sl_space) { sl_space = (uint8_t)portals; sl_space_req = 1; }
+    song.g[G_BPM] = d->bpm; sl_vx = d->x; sl_vibe_base = 0; sl_energy(d->x); song.g[G_BPM] = d->bpm; sl_vibe_last = d->bpm;
+    sl_light(d->y);
+    sl_auto_on = 1;                                        /* (a mood is something to listen to; a hand on the keys takes over, as ever) */
+    sl_say("mood: ", sur ? "surprise" : a->name);
+}
+static const char *sl_word5(const char *const *w, uint32_t v) { return w[v < 13u ? 0 : v < 38u ? 1 : v < 63u ? 2 : v < 88u ? 3 : 4]; }
 static uint32_t sl_changed_ms, sl_auto_hash;   /* the last hand on the panel; what the session in flash holds */
 static uint8_t sl_restored;                    /* the session has been read back (after the splash): only then is one written */
 UI_SMALL static int sl_song_read(uint32_t obj)
@@ -1082,7 +1167,9 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             last = fm1_ms;
         }
     }
-    if (SL_PRESSED(B_HOME) && sl_page != PG_HOME) { sl_page = PG_HOME; sl_pview = 0; sl_say("tank", 0); }   /* (its "new shape"
+    if (SL_PRESSED(B_HOME) && sl_page == PG_HOME) { sl_adv = (uint8_t)(!sl_adv && !SL_SAB_NOADV); sl_say(SL_HOME_KNOBS[sl_adv], 0); sl_label_until = fm1_ms + 3500u; }   /* the other set
+                                                            * of knobs, by their names */
+    else if (SL_PRESSED(B_HOME)) { sl_page = PG_HOME; sl_pview = 0; sl_say("tank", 0); }   /* (its "new shape"
                                                            * at the tank went 2026-11-21: it did what KNOB 1, walls, does) */
     if (SL_PRESSED(B_SCL)) sl_goto(PG_SONG);
     if (SL_PRESSED(B_GLO)) sl_goto(PG_MIX);
@@ -1131,7 +1218,15 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             sl_snd_req[p] = (uint8_t)i; sl_env_on[p] = 0;
             sl_say(p == 0 ? "melody: " : p == 1 ? "bass: " : "chords: ", sl_snd_entry(p, i)->name);
         }
-        if (sl_page == PG_HOME) {                          /* TANK: the instrument */
+        if (sl_vy != 0xFFu && !sl_adv && (snd[0] || snd[2])) sl_light_due |= (uint8_t)((snd[0] ? 1u << SL_P_MEL : 0u) | (snd[2] ? 1u << SL_P_COMP : 0u));   /* a new sound keeps the light */
+        if (sl_light_due && !SL_SAB_NOLIGHT) sl_light_poll();
+        if (sl_page == PG_HOME && !sl_adv) {               /* TANK, vibes */
+            static const char *const EN[5] = {"calm", "easy", "steady", "lively", "wild"}, *const LI[5] = {"dark", "dim", "warm", "bright", "brightest"};
+            if (k1) sl_mood_set(sl_mood == 0xFFu ? (k1 > 0 ? 0u : SL_NMOOD) : (uint32_t)sl_wrap(sl_mood, k1 > 0 ? 1 : -1, (int32_t)SL_NMOOD + 1));
+            if (k2) { sl_energy((int32_t)sl_vx + accel(EN_K2, k2, 51) * 4); sl_say("energy: ", sl_word5(EN, sl_vx)); }
+            if (k3) { sl_light((int32_t)(sl_vy == 0xFFu ? 70u : sl_vy) + accel(EN_K3, k3, 51) * 4); sl_say("light: ", sl_word5(LI, sl_vy)); }
+            if (k4) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k4, 0, (int32_t)SL_NSHAPE - 1)); sl_shape_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
+        } else if (sl_page == PG_HOME) {                   /* TANK, advanced */
             if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
                       * walls glide into it, the notes go on; it was a new tank) */
                       sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
@@ -1916,7 +2011,7 @@ static void slime_ui(void)
             uint32_t q;
             if (on && (int32_t)(sl_label_until - fm1_ms) <= 0) {
                 if (panel) { for (q = 0; q < sizeof sl_label - 1u && sl_pm.head[q]; q++) sl_label[q] = sl_pm.head[q]; sl_label[q] = 0; }
-                else if (!sl_run) { const char *pp = "press play"; for (q = 0; pp[q]; q++) sl_label[q] = pp[q]; sl_label[q] = 0; }
+                else if (!sl_run) { const char *pp = (fm1_ms / 2500u) & 1u ? SL_HOME_KNOBS[sl_adv] : "press play";   /* (in turn with the four knobs' names) */ for (q = 0; pp[q]; q++) sl_label[q] = pp[q]; sl_label[q] = 0; }
                 else sl_status_line(sl_label, sizeof sl_label);
             }
             if (!on) sl_label[0] = 0;

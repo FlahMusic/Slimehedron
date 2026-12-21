@@ -14,6 +14,12 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **Copy the Beat**: the drum-grid echo (id `sayplay`, ADR 0013). **Drum colours**: kick purple, snare red, hi-hat
   yellow, in learn and in studio's step grid.
 - **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine) that borrow studio's live controls.
+- **Vibes / advanced** (ADR 0016): the two sets of controls. Vibes is the default (moods and the vibe pad); advanced is every
+  control. Site: `body.vibes`, `#uiSeg`. Plugin: the same switch in its window. FM-1: HOME pressed on HOME.
+- **Mood**: one tap that sets the whole band (scale, rhythm, wave, tempo, pad spot; `MOODS`, the FM-1's `SL_MOOD`). Seven, and
+  **surprise**. Lit only while the band really is that. Not a kit and not a scale.
+- **Vibe pad**: the slime you drag: calm to wild (tempo, how busy), dark to bright (the filter). The FM-1's **energy** and
+  **light** knobs. Not the band pad in advanced (`PAD`), which it moves.
 - **Splash / doors**: the first screen with learn / play / studio / tools.
 - **Phone** (`PHONE_Q`): narrower than 820 px, or landscape and at most 500 px tall. Every phone rule uses it.
   A **landscape phone** (`body.lp`, `layLand`): studio's tank on the left with a **panel** on its right; play's floor

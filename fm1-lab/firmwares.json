@@ -1,8 +1,30 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-15",
+  "default": "slimehedron-2026-12-21",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-21",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 5",
+      "date": "2026-12-21",
+      "file": "firmwares/slimehedron-2026-12-21.fwsc",
+      "sha256": "9c0c48c1dec607ecc74e58ebece65fd251869db9ea932aeb2db09c38eb24f880",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "Vibes: pick a mood, turn it calm or wild, dark or bright. Every old knob is one press away.",
+      "changes": [
+        "HOME knob 1 picks a mood: the scale, rhythm, tempo and all three sounds at once",
+        "Knob 2 goes calm to wild, knob 3 dark to bright, knob 4 changes the shape",
+        "HOME again brings the advanced knobs: shape, spin, portals, auto notes"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-15",
       "family": "slimehedron",

@@ -33,12 +33,12 @@ def run(name, btn, views, sounds=False, mixkeys=False):
         for e in (0, 1, 6): sweep(e, 16)
     for _ in range(2 if btn == "EDIT" else 1):
         for v in range(views):
-            if btn != "HOME" or v == 0: press(btn)
+            press(btn)                                 # (HOME: advanced, then vibes)
             for e in (2, 3, 4, 5): sweep(e, 56 if (btn, v, e) == ("SCL", 0, 4) else 30)
             if mixkeys and v == 0:
                 for k in WK[:8] + WK[:8]: ev.append(f"{t}:n{k}"); ev.append(f"{t + 80}:n{k}^"); t += 400
     open(f"{O}/{name}.keys", "w").write(",".join(ev)); open(f"{O}/{name}.ms", "w").write(str(t + 1500))
-run("home", "HOME", 1, sounds=True)
+run("home", "HOME", 2, sounds=True)
 run("song", "SCL", 2); run("mix", "GLO", 4, mixkeys=True); run("fx", "FX", 5); run("sound", "ENV", 3)
 run("chords", "EDIT", 2); run("drums", "SEQ", 2); run("midi", "SAVE", 2); run("arp", "ARP", 1); run("rand", "LFO", 1); run("proj", "REC", 1)
 # the top line playing: key c#, then every scale, back at the tank for 1.8 s each
