@@ -615,7 +615,7 @@ export function start(){
     let n=0;
     const shGlass=fill&&edges._space!=='curved'?glassList():null;   // the glass the shadows fall on, once a frame
     for(const b of balls){if(n>=MAXB)break;
-      let bx=lerpX(b),by=lerpY(b),bz=(b.pz==null?(b.z||0):b.pz+((b.z||0)-b.pz)*_alpha);
+      let bx=lerpX(b),by=lerpY(b),bz=lerpZ(b);
       if(b.px!=null&&Math.hypot(b.x-b.px,b.y-b.py)>BR*2.2){bx=b.x;by=b.y;bz=b.z||0;}
       const wv=window.wormView?wormView(b,now):null;if(wv&&wv.hide){if(SQ.has(b))SQ.delete(b);continue;}   // in the other dimension: not here at all
       let r=BR*ballScale(bx,by,bz)*noteScale()*(b.melt==null?1:Math.max(0,b.melt)),x=bx-CX,y=by-CY,z=zl(bz);const under=fill&&gooAt(b.x,b.y,b.z)>0.3;
@@ -639,7 +639,7 @@ export function start(){
       n++;}
     ballMesh.count=n;ballMesh.instanceMatrix.needsUpdate=true;if(ballMesh.instanceColor)ballMesh.instanceColor.needsUpdate=true;
     // spray that has not landed yet: little droplets at their own depth
-    for(const p of particles){if(p.pooled)continue;if(p.d)HUE.setRGB(liqRGB[0]/255,liqRGB[1]/255,liqRGB[2]/255,T.SRGBColorSpace);else hueCol(p.hue||0,0.7,0.62,HUE);gooPos(p,_q);   /* a droplet is the slime: the chord's colour (THE CHORD COLOUR), never the note's */
+    for(const p of particles){if(p.pooled||p.out)continue;if(p.d)HUE.setRGB(liqRGB[0]/255,liqRGB[1]/255,liqRGB[2]/255,T.SRGBColorSpace);else hueCol(p.hue||0,0.7,0.62,HUE);gooPos(p,_q);   /* a droplet is the slime: the chord's colour (THE CHORD COLOUR), never the note's */
       drops.add(_q[0],_q[1],_q[2],p.d?p.r*2:5.2,HUE.r,HUE.g,HUE.b,p.fade?0.95*Math.max(0,1-p.age/34):0.95);}   // a droplet or bead at its true size (THE SPRAY)   // spray that will not join the goo fades as it flies
     shadows.done();trails.done();drops.done();drawWorms(now,fill);
     // (broken open, the goo is drawn by the page on its canvas over this one, as a liquid: index.html burstBlobs. Its

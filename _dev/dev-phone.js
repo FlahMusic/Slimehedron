@@ -61,7 +61,7 @@ const overlap=(a,b)=>!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>
 
   // 4. chord chips + 2. touch slider
   await pick('chord');await p.waitForTimeout(500);
-  await p.tap('#cpDice');await p.waitForTimeout(400);
+  await p.tap('[data-tw="chdice"]');await p.evaluate(()=>{document.querySelector('.twMore').open=true;});await p.waitForTimeout(400);
   const chips=await p.evaluate(()=>[...document.querySelectorAll('.cpChip')].map(c=>{
     const n=c.querySelector('.cpNm').getBoundingClientRect(),x=c.querySelector('.cpX').getBoundingClientRect();
     return {txt:c.querySelector('.cpNm').textContent,ov:!(x.left>=n.right||x.right<=n.left||x.top>=n.bottom||x.bottom<=n.top),xw:x.width,xh:x.height};}));
@@ -69,6 +69,8 @@ const overlap=(a,b)=>!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>
   ok(chips.every(c=>!c.ov),'no remove cross covers a chord name');
   ok(chips.every(c=>c.xw>=24&&c.xh>=24),'every remove cross is at least 24px to tap');
   const r=await p.evaluate(()=>{const e=document.getElementById('twTempo').getBoundingClientRect();return {x:e.x,y:e.y,w:e.width,h:e.height};});
+  const row=await p.evaluate(()=>{const t=document.querySelector('.twTempo').getBoundingClientRect();return [...document.querySelectorAll('.twTempo>*')].every(e=>{const q=e.getBoundingClientRect();return q.left>=t.left&&q.right<=t.right&&q.right<=innerWidth;});});
+  ok(row,'the speed row stays inside its plate');
   await p.touchscreen.tap(r.x+r.w*0.8,r.y+r.h/2);await p.waitForTimeout(200);
   const t80=await p.evaluate(()=>+document.getElementById('twTempo').value);
   await p.touchscreen.tap(r.x+r.w*0.2,r.y+r.h/2);await p.waitForTimeout(200);
@@ -100,6 +102,7 @@ const overlap=(a,b)=>!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>
   seen.delete('none');
   ok(seen.size>=6,'the playhead moves across the steps ('+seen.size+' different steps lit)');
   // tap a step: it lights AND the scheduler plays it
+  await p.evaluate(()=>{document.querySelector('.twMore').open=true;});await p.waitForTimeout(200);
   const before=await p.evaluate(()=>activeKit().K.includes(2));
   await p.tap('#toolsOv .sgCell[data-v="K"][data-i="2"]');await p.waitForTimeout(150);
   const after=await p.evaluate(()=>({lit:document.querySelector('#toolsOv .sgCell[data-v="K"][data-i="2"]').classList.contains('on'),plays:activeKit().K.includes(2)}));

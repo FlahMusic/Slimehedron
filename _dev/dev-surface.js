@@ -34,7 +34,8 @@ const COUNT=()=>{
   // a modal covers the page: the user faces the dialog, not what is behind it. Counting both made
   // the prefs panel read as 34 controls when 17 of them were studio, underneath, unreachable.
   const modal=[...document.querySelectorAll('dialog[open]')].pop();
-  const root=modal||document.body;
+  // the front door covers it the same way (2026-12-22: 28 of its "controls" were mostly play's, underneath)
+  const root=modal||document.querySelector('#splash:not(.gone)')||document.body;
   const controls=[...root.querySelectorAll(sel)].filter(vis);
   // words the user is asked to read, ignoring anything inside a closed <details>
   const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);

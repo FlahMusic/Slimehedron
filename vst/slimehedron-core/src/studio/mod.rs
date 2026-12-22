@@ -500,6 +500,12 @@ pub struct Studio {
     prev_walls: usize,
     /// the burst: when it happened (the wreckage stays BURST_S, then the next shape forms)
     burst_at: Option<f64>,
+    /// The slime's level as the sound hears it: the fill, glided over 0.45 s (the web's slimeEar). The low-pass, the echo, the
+    /// room and every new note's envelope follow this one number, also while the slime pours out of a burst.
+    slime_ear: f64,
+    /// The slime's low-pass now, Hz, and the melody's room send.
+    wash_lp: f64,
+    g_room: Glide,
     pressure: u32,
     slime_bars: u64,
     /// time spent (seconds, summed): scheduling, voices, buses and effects (benchmarks read it)
@@ -604,6 +610,9 @@ impl Studio {
             shape_pinned: false,
             prev_walls: s.walls,
             burst_at: None,
+            slime_ear: 0.0,
+            wash_lp: 14000.0,
+            g_room: Glide::new(0.17, 0.2, sr),
             pressure: 0,
             slime_bars: 0,
             prof: [0.0; 3],
@@ -782,7 +791,13 @@ impl Studio {
         t.v
     }
     fn mod_level(&self) -> f64 {
-        (self.tank.goo().fill() / 0.9).min(1.0)
+        self.slime_ear
+    }
+    /// One physics tick of it.
+    fn slime_ear_tick(&mut self) {
+        let m = (self.tank.goo().fill() / 0.9).min(1.0);
+        self.slime_ear += (m - self.slime_ear) * (1.0 - (-FIXED / 450.0).exp());
+        if (m - self.slime_ear).abs() < 1e-4 { self.slime_ear = m; }
     }
     fn midi_at(&mut self, t: f64, ch: u8, key: f64, vel: f64, dur: f64) {
         let k = key.clamp(0.0, 127.0);
@@ -1182,6 +1197,7 @@ impl Studio {
             self.cur_walls = self.s.walls;
             self.burst_at = None;
             self.pressure = 0;
+            self.slime_ear = 0.0;
             self.slime_bars = 0;
             self.cur_solid = self.s.solid;
             self.cur_imp = self.s.imp;
@@ -1362,6 +1378,7 @@ impl Studio {
                     Some(at) if self.next_tick - at >= BURST_S => self.reform(),
                     _ => {}
                 }
+                self.slime_ear_tick();
                 self.next_tick += FIXED / 1000.0;
             }
             // the goo's work after its moves, spread over the blocks before the next tick (tank/goo.rs): this block
@@ -1391,8 +1408,17 @@ impl Studio {
         let tg_hiss = if self.playing { w * 0.0004 } else { 0.0 };
         let (tg_sthr, tg_sratio, tg_seq) = if self.s.slime { (-18.0, 3.0, -3.5) } else { (0.0, 1.0, 0.0) };
         let dly_t = 60.0 / self.bpm * 0.75;
-        let fb = self.s.dly_fb;
-        let wet = self.s.dly;
+        // THE WASH (the web's fillPhysics): the slime rises, the top closes (14 kHz -> 1.4), the echo and the room bloom; it
+        // pours out, they open again. Never under what the person set; an echo turned off stays off.
+        let (m, wash) = (self.slime_ear, self.slime_ear * self.slime_ear);
+        let fb = self.s.dly_fb.max((self.s.dly_fb + wash * 0.12).min(0.26));
+        let wet = if self.s.dly > 0.0 { self.s.dly.max((self.s.dly + wash * 0.18).min(0.42)) } else { 0.0 };
+        let tg_room = 0.17 + wash * 0.09;
+        let lp = 14000.0 * 0.1f64.powf(m.powf(1.5));
+        self.wash_lp += (lp - self.wash_lp) * (1.0 - (-(n as f64) / (0.15 * sr)).exp());
+        if (self.wash_lp - lp).abs() < 1.0 { self.wash_lp = lp; }
+        self.master_filt.l.freq.value(self.wash_lp);
+        self.master_filt.r.freq.value(self.wash_lp);
         let mut peaks = [0f32; 4];
         let noise1 = std::mem::take(&mut self.noise1);
         let noise2 = std::mem::take(&mut self.noise2);
@@ -1472,8 +1498,9 @@ impl Studio {
             let s2 = std::f64::consts::SQRT_2;
             let (wl, wr) = ((yl * s2 * al + yr * s2 * bl) * gw, (yl * s2 * ar + yr * s2 * br) * gw);
             // the room
-            let sl = ml * 0.17 + b * 0.20 + p * 0.26 + dl * 0.09;
-            let srr = mr * 0.17 + b * 0.20 + p * 0.26 + dr * 0.09;
+            let rs = self.g_room.to(tg_room);
+            let sl = ml * rs + b * 0.20 + p * 0.26 + dl * 0.09;
+            let srr = mr * rs + b * 0.20 + p * 0.26 + dr * 0.09;
             let (rl, rr) = self.rvb_pre.tick(sl, srr, now);
             let (vl, vr) = self.room.tick(rl, rr);
             // master

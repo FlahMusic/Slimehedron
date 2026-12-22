@@ -242,16 +242,6 @@ header h1{flex-shrink:0}
 #autoRow{display:flex;justify-content:center;padding:0 0 6px;position:relative;z-index:70;pointer-events:none} /* auto-play slime gets his own centered perch under the buttons; bar is click-through so its empty width doesn't block the buttons/slimes below */
 #autoRow>*{pointer-events:auto}
 /* ---- modes: one engine, three doors — classes only change what's visible ---- */
-#modeCards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:center;padding:0 18px;max-width:760px}
-.modeCard{border:2px solid rgba(255,255,255,.9);border-radius:20px;padding:20px 18px;width:190px;cursor:pointer;
-  box-shadow:0 6px 0 var(--edge), 0 10px 18px rgba(120,100,165,.22), inset 0 2px 0 var(--lip);
-  transition:transform .13s cubic-bezier(.2,.9,.3,1), box-shadow .13s;text-align:center}
-.modeCard:hover{transform:translateY(-3px);box-shadow:0 9px 0 var(--edge), 0 15px 24px rgba(120,100,165,.26), inset 0 2px 0 var(--lip)}
-.modeCard:active{transform:translateY(5px);box-shadow:0 1px 0 var(--edge), 0 2px 5px rgba(120,100,165,.3), inset 0 3px 7px rgba(110,90,155,.18)}
-.modeCard .mcIco{display:block;margin:0 auto 6px;width:42px;height:42px;opacity:.85}
-.modeCard b{font-size:26px;display:block;margin-bottom:5px;letter-spacing:.5px;color:#463d66}
-.modeCard span{font-size:13px;color:#5a4f78;font-weight:700;display:block}
-.modeCard.last{outline:3px solid var(--accent)}
 .mc-learn{background:linear-gradient(150deg,#d9c6ff,#eee4ff)}
 .mc-play{background:linear-gradient(150deg,#9fe6cf,#d2f5e8);padding:26px 20px;width:200px} /* the main door stands a little taller */
 .mc-studio{background:linear-gradient(150deg,#ffd3e7,#ffe9f3)}
@@ -859,16 +849,16 @@ body.lab-stage #stage,body.lab-stage #labKeys,body.lab-stage #playSide,
 body.lab-stage #triMixBar,body.lab-stage #autoRow,body.lab-stage #kbBtn,body.lab-stage #menuBtn,
 body.lab-stage #chordBtn,body.lab-stage #topRight,body.lab-stage aside,
 body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:none!important}
-#learnOverlay.stage{background:linear-gradient(180deg,#eaf7ff 0%,#f4f0ff 62%,#fdf6ef 100%);
+#learnOverlay.stage{background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,.7)),url(bg-mobile.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9);
   -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:auto;align-items:stretch;justify-content:stretch;padding:0}
 /* On a desktop the stage used to stretch to 1440px: five ladder rungs the width of the monitor, and a
    two-button question adrift in an acre of nothing. A lesson is a reading distance, not a canvas -- so
    the column is capped and centred, and the page keeps the same proportions it has on a phone. */
 #learnOverlay.stage .lgStage{flex:1;display:flex;flex-direction:column;min-height:0;width:100%;
   max-width:640px;margin:0 auto}
-@media (min-width:760px) and (min-height:700px){#learnOverlay.stage .lgStage{max-width:560px}}
+@media (min-width:760px) and (min-height:501px){#learnOverlay.stage .lgStage{max-width:min(92vw,860px)}#learnOverlay.stage{background:linear-gradient(rgba(255,255,255,.52),rgba(255,255,255,.52)),url(bg-desktop.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}}
 .lgTop{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 66px}
-@media (min-width:760px){.lgTop{padding-left:12px}}   /* wide: the column is centred, the mute is in the corner */
+@media (min-width:1000px){.lgTop{padding-left:12px}}   /* wide: the column is centred, the mute is in the corner */
 .lgTop .lgBack{border:0;background:rgba(255,255,255,.8);border-radius:var(--radius);min-height:var(--tap);padding:0 14px;
   font:800 14px inherit;color:#5a4f78;cursor:pointer;font-family:inherit}
 .lgTop h3{flex:1;margin:0;font-size:19px;color:#463d66;text-align:center;letter-spacing:.2px}
@@ -947,7 +937,7 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
 @media (max-width:820px),(orientation:landscape) and (max-height:500px){.mkSlot{width:26px;height:26px}.mkPad{min-height:72px}}
 /* ---- the staff ---- */
 .stWrap{flex:1;display:flex;align-items:center;justify-content:safe center;padding:4px 10px;min-height:0}
-.stSvg{width:100%;max-width:600px;max-height:min(380px,50dvh)}
+.stSvg{overflow:visible;width:100%;max-width:600px;max-height:min(380px,50dvh)}
 .stLine{stroke:#8b7fae;stroke-width:2.2;stroke-linecap:round}
 .stLed{stroke:#8b7fae;stroke-width:2.6;stroke-linecap:round}
 .stHit{fill:transparent;cursor:pointer}
@@ -1002,6 +992,81 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
   box-shadow:0 5px 0 0 #b7addb, 0 9px 18px rgba(80,66,130,.26), inset 0 2px 0 rgba(255,255,255,.9)}
 .lgListen:active{transform:translateY(5px);box-shadow:0 0 0 0 #b7addb,0 3px 8px rgba(80,66,130,.24),inset 0 2px 0 rgba(255,255,255,.8)}
 .lgListen svg{width:22px;height:22px;stroke:#2f2a44;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* ===== A LESSON'S ONE LAYOUT (Flah 2026-12-21: "actually useable on all platforms ... most kids gonna be tapping from an ipad") =====
+   top: the title and the slimes you have won. Under it the teacher slime and what to do, always in that place. Then the thing you play.
+   The buttons last, near the hands. A target is 2 cm where the screen has the room (NN/g, ages 3-12: _docs/research/child-learning.md). */
+#learnOverlay .lgTop{padding-top:calc(var(--sat,0px) + 10px)}
+#learnOverlay .lgTop h3{font-size:clamp(20px,3.6vmin,32px);color:#3b3065;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
+#learnOverlay .lgTop .lgBack{min-height:52px;border-radius:20px 17px 22px 16px;background:#fff;font-size:16px;color:#3b3065;box-shadow:0 5px 0 #c7bdea;font-weight:800}
+#learnOverlay .lgTop .lgBack:active{transform:translateY(4px);box-shadow:0 1px 0 #c7bdea}
+#learnOverlay .lgDots{gap:clamp(4px,1vmin,10px);padding:0 0 4px}
+#learnOverlay .lgDots i{width:clamp(28px,5.4vmin,48px);height:clamp(28px,5.4vmin,48px);border-radius:0;background:url(minis/teal2.png) center/contain no-repeat;filter:grayscale(1) brightness(1.25);opacity:.42}
+#learnOverlay .lgDots i:nth-child(5n+1){background-image:url(minis/pink3.png)}#learnOverlay .lgDots i:nth-child(5n+2){background-image:url(minis/orange.png)}#learnOverlay .lgDots i:nth-child(5n+3){background-image:url(minis/pear3.png)}#learnOverlay .lgDots i:nth-child(5n+5){background-image:url(minis/violet2.png)}
+#learnOverlay .lgDots i.got{background-color:transparent;filter:none;opacity:1;animation:mtHop .5s ease-out}
+#learnOverlay .lgHost{flex:none;display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.6vmin,16px);padding:2px 14px 6px}
+#learnOverlay .lgHost>img{flex:none;width:clamp(56px,11vmin,104px);height:auto;transform-origin:50% 92%;animation:spBob 1.2s ease-in-out infinite alternate}
+#learnOverlay .lgHost .lgSay{position:relative;flex:0 1 auto;margin:0;padding:clamp(10px,1.8vmin,18px) clamp(14px,2.6vmin,26px);max-width:26em;text-align:left;background:#fff;border-radius:24px 20px 26px 19px;
+  font-weight:800;font-size:clamp(17px,2.9vmin,25px);line-height:1.25;color:#2f2a44;box-shadow:0 4px 0 rgba(91,70,168,.22)}
+#learnOverlay .lgHost>img+.lgSay::before{content:"";position:absolute;left:-11px;top:50%;margin-top:-10px;border:solid transparent;border-width:10px 13px 10px 0;border-right-color:#fff}
+#learnOverlay .lgHost.yay>img{animation:spJump .6s cubic-bezier(.3,.7,.4,1)}
+#learnOverlay .lgHost.hmm>img{animation:lgTilt .9s ease-in-out}
+@keyframes lgTilt{30%,60%{transform:rotate(-12deg)}}
+#learnOverlay .lgFeed{font-size:clamp(16px,2.7vmin,23px);min-height:1.5em;color:#5b3fc0;padding:2px 12px 6px}
+#learnOverlay .lgReady,#learnOverlay .lgListen,#learnOverlay .mkDone,#learnOverlay .lgDoneJam,#learnOverlay .geCheck,#learnOverlay .mkBtns .btn,#learnOverlay .mkBtns .mkKeep{min-height:clamp(56px,8.6vmin,84px)!important;padding:0 clamp(22px,4vmin,44px)!important;font-size:clamp(18px,2.9vmin,25px)!important;font-weight:800!important;border-radius:26px 22px 28px 21px!important}
+#learnOverlay .btn.lgReady{background:#ffd25e!important;color:#2f2a44!important;border:4px solid #fff!important;box-shadow:0 7px 0 #c9962a!important}
+#learnOverlay .btn.lgReady:active{transform:translateY(6px);box-shadow:0 1px 0 #c9962a!important}
+#learnOverlay .lgHint{padding-bottom:calc(16px + var(--sab,0px))}
+/* the ladder is a xylophone: the low bar is the long one, as on a real one */
+#learnOverlay.stage .lgLadder{max-width:none}
+#learnOverlay.stage .lgLadder .lgRung{width:calc(100% - var(--k,0)*var(--st,7%));align-self:center;border-radius:26px;border:3px solid #fff;font-size:clamp(20px,3.2vmin,30px);max-height:min(210px,19dvh);padding:0 clamp(34px,6vmin,58px)}
+#learnOverlay.stage .lgLadder .lgRung::before{content:"";position:absolute;left:clamp(12px,2.4vmin,22px);right:clamp(12px,2.4vmin,22px);top:50%;height:12px;margin-top:-6px;pointer-events:none;
+  background:radial-gradient(circle at 6px 6px,rgba(47,42,68,.42) 5px,transparent 6px) left/12px 12px no-repeat,radial-gradient(circle at 6px 6px,rgba(47,42,68,.42) 5px,transparent 6px) right/12px 12px no-repeat}
+#learnOverlay .lgRung .rgDeg,#learnOverlay .lgRung .rgAbc{font-size:clamp(14px,2.2vmin,20px);opacity:.72}
+/* a miss teaches: the sound again, the right one glows, everything else steps back; tapping it goes on */
+#learnOverlay .lgShowing .lgRung:not(.show),#learnOverlay .lgShowing .lgChoice button:not(.show){opacity:.32}
+#learnOverlay .lgRung.show,#learnOverlay .lgChoice button.show{outline:6px solid #5b46a8;outline-offset:3px;animation:lgGlow .8s ease-in-out infinite}
+@keyframes lgGlow{50%{transform:scale(1.035)}}
+/* the answer buttons say it in a picture first */
+#learnOverlay .lgChoice{gap:clamp(10px,2.2vmin,22px);padding:4px 14px calc(18px + var(--sab,0px))}
+#learnOverlay .lgChoice button{max-width:360px;min-height:clamp(84px,15vmin,170px);padding:8px;border:4px solid #fff;border-radius:34px 28px 36px 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:clamp(18px,3.2vmin,30px);line-height:1.1}
+.opPic{position:relative;display:block;width:min(100%,clamp(96px,22vmin,230px));height:clamp(52px,12vmin,124px);pointer-events:none}
+.opPic img{position:absolute;bottom:0;left:50%;height:88%;width:auto;translate:-50% 0;transform-origin:50% 92%}
+.opPic.fast img{animation:opHop .3s ease-in-out infinite}.opPic.slow img{animation:opHop 1.5s ease-in-out infinite}
+@keyframes opHop{0%,100%{transform:scale(1.08,.9)}50%{transform:translateY(-26%) scale(.95,1.06)}}
+.opPic.loud img{height:118%}.opPic.soft img{height:40%}
+.opPic.pips img{height:auto;width:var(--w,24%);left:var(--x);bottom:var(--y)}
+/* the middle of a two-button lesson: a slime who acts out what each one is, and closes his eyes while you listen */
+#learnOverlay .lgAct{position:relative;display:flex;align-items:flex-end;justify-content:center;height:clamp(110px,30vh,340px);width:100%}
+#learnOverlay .lgAct img{height:78%;width:auto;transform-origin:50% 92%;animation:spBob 1.2s ease-in-out infinite alternate}
+#learnOverlay .lgAct.fast img{animation:opHop .3s 6}#learnOverlay .lgAct.slow img{animation:opHop .95s 3}
+#learnOverlay .lgAct.loud img{animation:lgLoud .33s 4}#learnOverlay .lgAct.soft img{height:30%;animation:none}
+#learnOverlay .lgAct.up img{animation:lgUp 1.2s both}#learnOverlay .lgAct.down img{animation:lgUp 1.2s reverse both}
+@keyframes lgLoud{50%{transform:scale(1.26)}}
+@keyframes lgUp{0%,30%{transform:translateY(0)}55%,100%{transform:translateY(-26%)}}
+#learnOverlay .lgAct::after{content:"";position:absolute;bottom:-4px;left:50%;width:clamp(130px,34vmin,330px);height:7%;translate:-50% 0;border-radius:50%;background:rgba(91,70,168,.18);z-index:-1}
+/* the frame of half steps: a slime on every note that sounds */
+#learnOverlay .lgRuler{gap:0;margin:0 auto;width:clamp(180px,44vmin,400px);height:clamp(150px,36vh,390px);padding:0}
+#learnOverlay .lgRuler i{position:relative;flex:1;width:100%;height:auto;border-radius:0;background:linear-gradient(rgba(91,70,168,.3),rgba(91,70,168,.3)) center/100% 4px no-repeat}
+#learnOverlay .lgRuler i.on{transform:none;box-shadow:none;background:linear-gradient(var(--rc),var(--rc)) center/100% 10px no-repeat}
+#learnOverlay .lgRuler i.on::after{content:"";position:absolute;left:var(--px,50%);bottom:46%;width:clamp(40px,10vmin,84px);aspect-ratio:1;translate:-50% 8%;background:var(--sl) center/contain no-repeat;animation:mtHop .4s ease-out}
+#learnOverlay .lgEnd .lgSay{font-weight:800;font-size:clamp(17px,2.7vmin,23px);line-height:1.35;color:#2f2a44;background:rgba(255,255,255,.8);border-radius:22px;padding:10px 20px}
+#learnOverlay .lgShowSb{margin:14px 0 0;font-weight:800;font-size:clamp(16px,2.6vmin,22px);color:#4b4270}
+/* the end: everybody you won, dancing */
+#learnOverlay .lgParty{display:flex;align-items:flex-end;justify-content:center;gap:0;margin:0 auto;width:min(96vw,760px)}
+#learnOverlay .lgParty img{width:min(17%,120px);height:auto;transform-origin:50% 92%;animation:opHop .5s ease-in-out infinite}
+#learnOverlay .lgParty img:nth-child(2n){animation-delay:.25s}#learnOverlay .lgParty img.big{width:min(32%,230px);z-index:1}
+#learnOverlay .lgPad{width:clamp(200px,44vmin,380px);height:clamp(110px,24vh,240px);border-radius:50px 42px 52px 40px;border:5px solid #fff;background:#a9ecd6;box-shadow:0 9px 0 #4fae92}
+#learnOverlay .lgPad:active{transform:translateY(7px);box-shadow:0 2px 0 #4fae92}
+#learnOverlay .lgPad.good{box-shadow:0 0 0 7px #ffd25e,0 9px 0 #4fae92}
+#learnOverlay .rgStep{height:clamp(22px,4.4vmin,38px)}#learnOverlay .rgWrap{width:min(100%,780px)}#learnOverlay .lgBar{width:min(100%,820px);margin:0 auto}#learnOverlay .lgCell{max-width:170px}#learnOverlay .lgCell svg{width:clamp(38px,11vmin,104px);height:clamp(54px,16vmin,148px)}#learnOverlay .lgCell u{font-size:clamp(19px,3vmin,28px)}#learnOverlay .lgCell u.small{font-size:clamp(14px,2.2vmin,20px);opacity:.7}
+#learnOverlay .geWrap{width:min(100%,780px)}#learnOverlay .geCell{min-height:clamp(54px,11vmin,104px)}#learnOverlay .rjGrid{width:min(100%,780px)}#learnOverlay .rjCell{height:clamp(22px,4vmin,36px)}
+#learnOverlay .mkPads{max-width:860px;width:100%;margin:0 auto}#learnOverlay .mkPad{max-width:170px;border:4px solid #fff;border-radius:34px 28px 36px 26px}#learnOverlay .mkSlot{width:clamp(28px,6vmin,52px);height:clamp(28px,6vmin,52px)}
+#learnOverlay .rjPad{font-size:clamp(17px,2.8vmin,25px);color:#fff;text-shadow:0 1px 3px rgba(20,10,60,.75),0 0 2px rgba(20,10,60,.7)}
+#learnOverlay .stSvg{max-width:820px}#learnOverlay .stWrap{flex-direction:column}#learnOverlay .stKeys{gap:clamp(6px,1.2vmin,12px);padding:0 12px 10px}#learnOverlay .stKey{max-width:110px;min-height:clamp(56px,11vmin,104px);font-size:clamp(20px,3.4vmin,32px);border:3px solid #fff;border-radius:20px 17px 22px 16px}
+@media (max-width:480px){#learnOverlay .stKeys{display:grid;grid-template-columns:repeat(4,1fr)}#learnOverlay .stKey{max-width:none;min-height:52px}}
+@media (orientation:landscape) and (max-height:500px){#learnOverlay .lgHost>img{width:44px}#learnOverlay .lgHost .lgSay{padding:6px 14px;font-size:15px}#learnOverlay .lgTop{padding-top:4px}#learnOverlay .lgTop .lgBack{min-height:44px}#learnOverlay .lgDots i{width:24px;height:24px}
+  #learnOverlay .lgReady,#learnOverlay .lgListen,#learnOverlay .mkDone,#learnOverlay .lgDoneJam,#learnOverlay .geCheck,#learnOverlay .mkBtns .btn,#learnOverlay .mkBtns .mkKeep{min-height:44px!important}#learnOverlay .lgAct{height:74px}#learnOverlay .lgRuler{height:92px}#learnOverlay .lgChoice button{min-height:58px;flex-direction:row}.opPic{height:44px;width:84px}#learnOverlay .lgHint{padding-bottom:6px}#learnOverlay .lgChoice{padding-bottom:8px}#learnOverlay .lgFeed{min-height:1.2em;padding:0}#learnOverlay .stKey{min-height:44px}#learnOverlay .lgPad{height:84px}#learnOverlay.stage .lgLadder{gap:5px}}
+@media (prefers-reduced-motion:reduce){#learnOverlay.stage *{animation:none!important}}
 /* LISTEN FIRST: a round you judge by ear waits for this button, and says so (critique ticket 06) */
 .lgListen.go{outline:3px solid var(--accent);outline-offset:3px;animation:lgGo 1.3s ease-in-out infinite}
 @keyframes lgGo{50%{transform:scale(1.07)}}
@@ -1020,7 +1085,7 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
 .geCell.on::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
   background:#fff;box-shadow:0 0 0 2px rgba(47,42,68,.5)}   /* a dot as well as the fill: colour alone fails WCAG 1.4.1 */
 .geCell.now,.geNums .geNum.now{outline:3px solid #2f2a44;outline-offset:1px}
-.geCount{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 76px system-ui,sans-serif;
+.geCount{z-index:3;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 76px system-ui,sans-serif;
   color:rgba(47,42,68,.85);pointer-events:none;text-shadow:0 2px 0 #fff}
 .geCount:empty{display:none}
 .geCheck{min-height:var(--tap);min-width:96px}
@@ -1637,59 +1702,247 @@ aside{width:340px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;pa
   border-radius:12px;padding:8px 14px;box-shadow:var(--shadow)}
 @media (max-width:560px){#spPitch{font-size:11.5px;padding:0 14px;line-height:1.5}}
 @media (max-height:620px){#spPitch{display:none}} /* short screens: the doors come first */
+/* ===== THE FRONT DOOR ===== the show on top, four doors under it, the small print last */
+#splash{justify-content:space-between;padding:calc(var(--sat,0px) + 14px) 0 10px;gap:8px;transition:opacity .45s,transform .5s cubic-bezier(.5,0,.8,.4)}
+#splash.gone{transform:scale(1.5)}
+#splash img{-webkit-user-drag:none;user-select:none;pointer-events:none}
+.spShow{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+#splash .splashWm{font-size:clamp(44px,min(12.4vw,11vh),112px);letter-spacing:-.035em;display:flex;pointer-events:none;
+  text-shadow:0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,2px 2px 0 #fff,-2px 2px 0 #fff,0 8px 0 rgba(91,70,168,.28)}
+.splashWm span{display:inline-block;transform-origin:50% 90%}
+.splashWm span:nth-child(5n+1){color:#6a4fd0}.splashWm span:nth-child(5n+2){color:#2f9f86}.splashWm span:nth-child(5n+3){color:#d6518c}.splashWm span:nth-child(5n+4){color:#c9731c}.splashWm span:nth-child(5n+5){color:#2f7fc4}
+.splashWm .ding{animation:spDing .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes spDing{0%{transform:none}35%{transform:translateY(-34%) rotate(-7deg) scale(1.1)}100%{transform:none}}
+.spBand{position:relative;display:flex;align-items:flex-end;justify-content:center;width:min(96vw,900px);margin-top:clamp(0px,1.5vh,16px)}
+.spBand::before{content:"";position:absolute;left:6%;right:6%;bottom:-2%;height:18%;border-radius:50%;background:rgba(91,70,168,.16);filter:url(#lmCrayon)}
+.spSlime{position:relative;border:0;background:none;padding:0;cursor:pointer;min-width:44px;min-height:44px;width:min(21vw,21vh,190px);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.spSlime.sH{width:min(33vw,33vh,300px);margin:0 -1%;z-index:2}
+.spSlime.sB{order:1}.spSlime.sH{order:2}.spSlime.sD{order:3}.spSlime.sK{order:4}
+.spSlime>img,.spHero{display:block;width:100%;transform-origin:50% 92%;animation:spBob 1.2s ease-in-out infinite alternate}
+.spHero{position:relative}.spHero>img{display:block;width:100%}
+.spSlime.sB>img{animation-delay:-.6s}.spSlime.sD>img{animation-duration:.6s}.spSlime.sK>img{animation-delay:-.3s}
+@keyframes spBob{from{transform:scale(1.025,.975)}to{transform:scale(.98,1.03) rotate(1.5deg)}}
+.spSlime:focus-visible{outline:4px solid var(--accent);outline-offset:2px;border-radius:24px}
+.spPhones{position:absolute;left:0;top:2%;width:100%;height:auto;overflow:visible}
+.spSlime.jump{animation:spJump .6s cubic-bezier(.3,.7,.4,1)}
+.spSlime.groove{animation:spGroove .25s ease-in-out 4}
+@keyframes spJump{0%{transform:scale(1.12,.84)}35%{transform:translateY(-22%) scale(.92,1.1)}70%{transform:translateY(0) scale(1.1,.88)}100%{transform:none}}
+@keyframes spGroove{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-3%)}}
+.spStar{position:absolute;left:50%;top:48%;width:26px;height:26px;margin:-13px;pointer-events:none;background:hsl(var(--h) 85% 66%);filter:drop-shadow(0 0 2px #fff);
+  clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);animation:spStar .85s ease-out forwards}
+@keyframes spStar{0%{transform:translate(0,0) scale(.2)}45%{transform:translate(var(--x),var(--y)) scale(1.4) rotate(40deg);opacity:1}100%{transform:translate(calc(var(--x)*1.12),calc(var(--y)*1.12)) scale(0) rotate(90deg);opacity:0}}
+/* the intro: he drops in, the headphones land, the band slides on, the name bounces up on the chord */
+.intro .spSlime.sH:not(.in){animation:spDrop .55s cubic-bezier(.4,0,.6,1) backwards}
+.intro .spSlime.sH.groove{animation:spGroove .25s ease-in-out 4}
+.intro .spPhones:not(.in){animation:spPhones .5s .5s cubic-bezier(.3,1.5,.5,1) backwards}
+.intro .spSlime.sB:not(.in){animation:spInL .5s .8s cubic-bezier(.2,1.3,.5,1) backwards}
+.intro .spSlime.sD:not(.in){animation:spInR .5s .9s cubic-bezier(.2,1.3,.5,1) backwards}
+.intro .spSlime.sK:not(.in){animation:spInR .5s 1s cubic-bezier(.2,1.3,.5,1) backwards}
+.intro .spSlime.jump{animation:spJump .6s cubic-bezier(.3,.7,.4,1)}
+.intro .splashWm span:not(.ding):not(.in){animation:spName .5s calc(.25s + var(--i)*55ms) cubic-bezier(.3,1.6,.5,1) backwards}
+@keyframes spDrop{0%{transform:translateY(-120vh)}62%{transform:translateY(0) scale(1.25,.7)}82%{transform:scale(.93,1.08)}100%{transform:none}}
+@keyframes spPhones{0%{transform:translateY(-90vh)}100%{transform:none}}
+@keyframes spInL{0%{transform:translateX(-90vw)}100%{transform:none}}
+@keyframes spInR{0%{transform:translateX(90vw)}100%{transform:none}}
+@keyframes spName{0%{transform:translateY(60%) scale(.2);opacity:0}100%{transform:none;opacity:1}}
+/* the doors */
+.spGo{flex:none;width:100%;display:flex;flex-direction:column;align-items:center}
+#splash #modeCards{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(8px,1.6vw,20px);width:min(94vw,980px);max-width:none;padding:0}
+#splash .spDoor{position:relative;width:auto;margin:0;padding:8px 8px 12px;display:block;border:4px solid #fff;border-radius:34px 28px 36px 26px;text-align:center;cursor:pointer;
+  background:var(--db);box-shadow:0 8px 0 var(--de);transition:transform .16s cubic-bezier(.3,1.6,.5,1),box-shadow .16s;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent}
+#splash .spDoor[data-door=learn]{--db:#ffe39a;--de:#d9a63e}#splash .spDoor[data-door=play]{--db:#a9ecd6;--de:#4fae92}
+#splash .spDoor[data-door=studio]{--db:#c9bdfb;--de:#8a74d8}#splash .spDoor[data-door=tools]{--db:#ffc0d9;--de:#d97aa6}
+#splash .spDoor:nth-child(even){border-radius:27px 36px 26px 34px}
+#splash .spDoor:hover{transform:translateY(-5px) rotate(-1deg);box-shadow:0 13px 0 var(--de)}
+#splash .spDoor:nth-child(even):hover{transform:translateY(-5px) rotate(1deg)}
+#splash .spDoor:active{transform:translateY(7px);box-shadow:0 1px 0 var(--de)}
+#splash .spDoor:focus-visible,#splash .spDoor.last:focus-visible{outline:5px solid #5b46a8;outline-offset:4px}
+#splash .modeCard.last{outline:none}
+#splash .spDoor b{display:block;margin:4px 0 0;font-size:clamp(22px,3.2vmin,34px);line-height:1.1;color:#3b3065;letter-spacing:-.01em}
+#splash .spDoor .sdSub{display:block;font-size:clamp(12px,1.7vmin,15px);font-weight:700;color:#4b4270;line-height:1.25}
+#splash .sdScene{position:relative;display:block;width:100%;height:clamp(84px,17vh,170px);margin:0;opacity:1;overflow:hidden;border-radius:24px 20px 26px 18px;background:rgba(255,255,255,.5)}
+.sdScene img{display:block;width:100%;height:auto}
+.sdStep{position:absolute;bottom:0;width:27%;border-radius:10px 10px 0 0;filter:url(#lmCrayon);transform-origin:50% 100%}
+.sdStep.s1{left:8%;height:22%;background:#7bd6b6}.sdStep.s2{left:36.5%;height:38%;background:#8fb8fb}.sdStep.s3{left:65%;height:54%;background:#ff9cc4}
+.sdHop{position:absolute;width:26%;left:8.5%;bottom:20%}
+.go .sdHop{animation:sdHop 1.2s both}
+.go .s1{animation:sdDing .3s .06s}.go .s2{animation:sdDing .3s .25s}.go .s3{animation:sdDing .3s .44s}
+@keyframes sdHop{0%{transform:none}8%{transform:translate(50%,-95%)}16%{transform:translate(110%,-45%)}24%{transform:translate(165%,-140%)}34%{transform:translate(218%,-90%)}48%{transform:translate(218%,-150%) rotate(18deg)}60%,78%{transform:translate(218%,-90%)}100%{transform:none}}
+@keyframes sdDing{40%{transform:scaleY(1.14);filter:brightness(1.15)}}
+.sdTank{position:absolute;left:50%;top:4%;height:92%;width:auto;aspect-ratio:1;transform:translateX(-50%)}
+.sdGoo{transform:translateY(16px);transition:transform .8s}
+.go .sdTank{animation:sdSpin 1.2s cubic-bezier(.4,0,.3,1)}.go .sdGoo{transform:translate(-26px,-34px)}
+@keyframes sdSpin{to{transform:translateX(-50%) rotate(360deg)}}
+.sdBall{position:absolute;left:50%;top:50%;height:27%;aspect-ratio:1;margin:0;translate:-50% -50%;animation:sdFloat 2.4s ease-in-out infinite alternate}
+.go .sdBall{animation:sdBounce 1.2s linear}
+@keyframes sdFloat{from{transform:translate(-26%,18%)}to{transform:translate(28%,-26%) rotate(16deg)}}
+@keyframes sdBounce{0%{transform:none}15%{transform:translate(70%,-60%)}32%{transform:translate(-75%,-30%) rotate(80deg)}50%{transform:translate(20%,80%) rotate(160deg)}68%{transform:translate(75%,10%) rotate(230deg)}84%{transform:translate(-50%,-70%) rotate(300deg)}100%{transform:rotate(360deg)}}
+.sdScene.sd-studio img{position:absolute;bottom:3%;width:auto;height:66%;transform-origin:50% 95%}
+.sdScene .sdB1{left:-3%}.sdScene .sdB2{left:50%;translate:-50% 0;height:74%!important}.sdScene .sdB3{right:-3%}
+.go .sdB1{animation:sdJam .34s 3}.go .sdB2{animation:sdJam .34s .11s 3}.go .sdB3{animation:sdJam .34s .22s 3}
+@keyframes sdJam{40%{transform:translateY(-24%) scale(.94,1.1) rotate(-5deg)}80%{transform:scale(1.08,.9)}}
+.sdBox{position:absolute;left:50%;bottom:0;width:min(64%,120px);height:92%;transform:translateX(-50%);background:#e9a566;clip-path:polygon(34% 0,66% 0,100% 100%,0 100%)}
+.sdBox::after{content:"";position:absolute;left:34%;right:34%;top:12%;bottom:26%;border-radius:12px;background:#fff3dc}
+.sdArm{position:absolute;left:50%;bottom:18%;width:7px;margin-left:-3.5px;height:72%;border-radius:4px;background:#5b46a8;transform-origin:50% 100%;animation:sdTick 1s ease-in-out infinite alternate}
+.sdArm img{position:absolute!important;left:50%;top:10%;width:auto!important;height:46%!important;max-width:none;transform:translateX(-50%)}
+.go .sdArm{animation-duration:.19s}
+@keyframes sdTick{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.spFoot{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:fit-content;max-width:96vw;padding:4px 18px 8px;border-radius:22px;background:rgba(255,255,255,.72)}
+.spFoot #spPitch{margin-top:4px}
+@media (max-width:820px),(max-height:700px){.spFoot #shareApp{min-height:44px;font-size:13px;padding-top:0;padding-bottom:0}}
+@media (max-width:820px) and (orientation:portrait){
+  #splash #modeCards{grid-template-columns:1fr 1fr;gap:16px 12px;width:min(92vw,660px)}
+  #splash .sdScene{height:clamp(74px,13.5vh,180px)}
+  .spBand{width:100vw}.spSlime{width:min(27vw,17vh)}.spSlime.sH{width:min(44vw,24vh)}
+  .spSlime.sK{position:absolute;right:1%;bottom:46%;width:min(21vw,13vh);z-index:1}
+}
+@media (max-height:700px) and (orientation:portrait){#splash .sdScene{height:10.5vh}.spSlime{width:min(25vw,13vh)}.spSlime.sH{width:min(38vw,18vh)}#splash #modeCards{gap:12px}#splash .splashWm{font-size:min(11vw,42px)}}
+@media (max-width:480px){#splash .splashWm{letter-spacing:-.05em}}
+@media (orientation:landscape) and (max-height:500px){ /* a phone on its side: the show left, the doors right */
+  body #splash{display:grid;grid-template-columns:44% 56%;grid-template-rows:1fr auto;align-items:center;padding:8px max(10px,var(--sar,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(10px,var(--sal,0px));gap:0 6px}
+  #splash #modeCards{grid-template-columns:1fr 1fr;gap:12px 10px;width:100%}
+  #splash .sdScene{height:clamp(54px,22vh,96px)}#splash .spDoor{padding:4px 6px 4px}#splash .sdSub,#splash #spPitch{display:none!important}#splash .spDoor b{font-size:18px;margin:2px 0 0}
+  #splash .splashWm{font-size:min(8vw,52px)}.spBand{width:100%}.spSlime{width:min(10.5vw,24vh)}.spSlime.sH{width:min(17vw,42vh)}
+  .spFoot{grid-column:1/-1;justify-self:center;padding:2px 14px;flex-direction:row;justify-content:center;gap:14px}#splash #spShareRow{margin:0}
+}
+@media (prefers-reduced-motion:reduce){#splash *,#splash.gone{animation:none!important;transition:none!important}#splash.gone{transform:none}}
+
 /* ===== TOOLS ===== a shelf of four standalone instruments. They reuse the panels studio already
    has by BORROWING the live DOM node and handing it back on close, so there is one implementation of
    the circle of fifths, one chord editor and one step sequencer -- not a second copy that drifts. */
-#toolsCard{border:2px solid rgba(255,255,255,.9);border-radius:20px;padding:14px 18px;cursor:pointer;
-  box-shadow:var(--shadow);transition:.15s;text-align:center;background:linear-gradient(135deg,#fff3d6,#ffe6f2);
-  display:flex;align-items:center;justify-content:center;gap:12px;width:min(614px,92vw);margin-top:2px}
-#toolsCard:hover{transform:translateY(-2px)}
-#toolsCard b{font-size:22px;color:#463d66;letter-spacing:.4px}
-#toolsCard i{font-style:normal;font-size:13px;color:#6b5f92;font-weight:700}
-@media (max-width:560px){#toolsCard{flex-direction:column;gap:2px;padding:12px 14px}#toolsCard b{font-size:20px}}
-#toolsOv{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;
-  background:rgba(230,222,250,.55);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+#toolsOv{position:fixed;inset:0;z-index:150;display:none;align-items:stretch;justify-content:center;
+  background:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)),url(bg-mobile.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}
+@media (min-width:821px) and (min-height:501px){#toolsOv{background:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)),url(bg-desktop.webp) center/cover no-repeat,linear-gradient(135deg,#c6f2e3,#ffe1c2 50%,#ffd6e9)}}
 #toolsOv.on{display:flex}
 /* while a tool is open it is the only thing on screen: the mode's own chrome would otherwise float
    over the scrim (the back arrow, the keybed toggle, the menu FAB all sit above z150). */
 body.tools-on header,body.tools-on #kbBtn,body.tools-on #menuBtn,body.tools-on #exitMode,
-body.tools-on #topRight,body.tools-on #triMixBar,body.tools-on #autoRow,body.tools-on #chordBtn{display:none!important}
-.twCard{background:rgba(252,249,255,.97);border:1px solid var(--card-brd);border-radius:22px;box-shadow:var(--shadow);
-  width:min(96vw,980px);max-height:92dvh;overflow:auto;padding:18px 20px 22px;display:flex;flex-direction:column;gap:12px}
+body.tools-on .slime,body.tools-on .mote,body.tools-on .gdecor,body.tools-on #topRight,body.tools-on #triMixBar,body.tools-on #autoRow,body.tools-on #chordBtn{display:none!important}
+/* A TOOL IS A TOY ON THE CRAYON SKY, not a settings box (Flah 2026-12-21: "horrid AI garbage ... so offputting"): one big thing
+   you play with, a slime on it, and the studio panel it borrows folded under "more" */
+.twCard{width:min(100vw,1040px);height:100dvh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:clamp(6px,1.4vh,14px);
+  padding:calc(var(--sat,0px) + 12px) max(14px,var(--sar,0px)) calc(var(--sab,0px) + 14px) max(14px,var(--sal,0px))}
 .twHead{display:flex;align-items:center;gap:12px}
-.twHead b{font-size:22px;color:#463d66;flex:1;text-align:left}
-.twX{flex:none;width:48px;height:48px;min-width:48px;min-height:48px;border-radius:14px;border:1.5px solid rgba(160,150,200,.45);
-  background:#fff;color:#5a4f78;font:800 20px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.twX:hover{border-color:var(--accent)}
-.twGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.twPick{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 14px;border-radius:18px;cursor:pointer;
-  border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(120,110,160,.16);font-family:inherit;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--tt) 44%,#fff),color-mix(in srgb,var(--tt) 14%,#fff));
-  min-height:132px;transition:transform .12s}
-.twPick:hover{transform:translateY(-2px)}
-.twPick b{font-size:18px;color:#463d66}
-.twPick i{font-style:normal;font-size:12.5px;color:#6b5f92;font-weight:700;text-align:center;line-height:1.3}
-.twPick svg{width:40px;height:40px;stroke:#5a4f78;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.twBody{min-height:120px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.twHead b{flex:1;text-align:center;font-size:clamp(24px,4.4vmin,40px);line-height:1.1;letter-spacing:-.02em;color:#5b46a8;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
+.twX{flex:none;width:56px;height:56px;border-radius:50%;border:4px solid #fff;background:#c9bdfb;color:#3b3065;font:900 24px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 0 #8a74d8}
+.twX:active{transform:translateY(4px);box-shadow:0 1px 0 #8a74d8}
+.twX[data-tw=exit]{background:#ffc0d9;box-shadow:0 5px 0 #d97aa6}
+.twGrid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(150px,1fr);gap:clamp(14px,2.6vmin,26px);min-height:0;max-height:900px;padding:6px 2px 12px}
+.twPick{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border:5px solid #fff;border-radius:40px 32px 42px 30px;cursor:pointer;font-family:inherit;
+  background:var(--tt);box-shadow:0 9px 0 var(--te);transition:transform .16s cubic-bezier(.3,1.6,.5,1),box-shadow .16s;min-height:0}
+.twPick:nth-child(even){border-radius:32px 42px 30px 40px}
+.twPick:hover{transform:translateY(-5px) rotate(-.8deg);box-shadow:0 14px 0 var(--te)}.twPick:nth-child(even):hover{transform:translateY(-5px) rotate(.8deg)}
+.twPick:active{transform:translateY(7px);box-shadow:0 2px 0 var(--te)}
+.twPick .sdScene{position:relative;flex:1;width:100%;min-height:80px;overflow:hidden;border-radius:30px 24px 32px 22px;background:rgba(255,255,255,.5);display:block}
+.twPick b{font-size:clamp(19px,3.4vmin,32px);line-height:1.1;color:#3b3065}
+.tpMid{position:absolute!important;left:50%;top:50%;width:auto!important;height:82%!important;max-width:92%;object-fit:contain;transform:translate(-50%,-50%)}
+.tpWheel{position:absolute;left:4%;top:4%;width:92%;height:92%;animation:tpTurn 24s linear infinite}
+.tpWheel circle{stroke:#fff;stroke-width:3}
+.tpMid.sm{height:36%!important;max-width:34%}
+.twPick .sdBox{width:min(64%,190px);height:min(92%,260px)}.twPick .sdArm{height:min(72%,200px)}
+@media (max-width:700px) and (orientation:portrait){.twGrid{max-height:560px}}
+.tpPile img{position:absolute;left:50%;width:auto;height:38%;translate:-50% 0}
+.tpPile img:nth-child(1){bottom:3%}.tpPile img:nth-child(2){bottom:31%}.tpPile img:nth-child(3){bottom:59%}
+.twPick:hover .tpPile img,.twPick:hover .tpMid.jam{animation:tpHop .4s 3}.tpPile img:nth-child(2){animation-delay:.08s!important}.tpPile img:nth-child(3){animation-delay:.16s!important}
+.twPick:hover .sdArm{animation-duration:.25s}
+@keyframes tpHop{40%{margin-bottom:9%;margin-top:-9%}}
+@keyframes tpTurn{to{transform:rotate(360deg)}}
+.twBody{flex:1 0 auto;display:flex;flex-direction:column;gap:clamp(8px,1.6vh,16px);align-items:center;justify-content:safe center;width:100%}
 .twRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
-.twRow label{font:800 12px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
-.twRow input[type=range]{flex:1;min-width:160px;height:6px;padding:19px 0;box-sizing:content-box}
-.twBig{font:900 46px system-ui,sans-serif;color:#463d66;line-height:1;min-width:110px;text-align:center}
-.twBtn{min-height:48px;padding:0 20px;border-radius:14px;border:2px solid rgba(160,150,200,.45);background:#fff;
-  font:800 15px system-ui,sans-serif;color:#5a4f78;cursor:pointer;font-family:inherit}
-.twBtn.on{background:linear-gradient(135deg,var(--mint),var(--sky));border-color:#fff;color:#2f2a44}
-#twBeats{display:flex;gap:10px;justify-content:center}
-#twBeats i{width:26px;height:26px;border-radius:50%;background:rgba(170,160,200,.3);display:block;transition:transform .07s}
-#twBeats i.on{background:var(--accent);transform:scale(1.28)}
-#twBeats i.acc.on{background:#ff7fb0}
+.twPlate{background:rgba(255,255,255,.84);border-radius:30px 26px 32px 24px;padding:12px 18px;width:min(100%,680px)}
+.twBtn{min-height:56px;min-width:56px;padding:0 20px;border-radius:22px 18px 24px 17px;border:4px solid #fff;background:#a9ecd6;box-shadow:0 6px 0 #4fae92;
+  font:800 18px/1 system-ui,sans-serif;font-family:inherit;color:#2f2a44;cursor:pointer;touch-action:manipulation}
+.twBtn:active{transform:translateY(5px);box-shadow:0 1px 0 #4fae92}
+.twBtn.alt{background:#c9bdfb;box-shadow:0 6px 0 #8a74d8}.twBtn.pk{background:#ffc0d9;box-shadow:0 6px 0 #d97aa6}
+.twBtn.go{min-width:150px;min-height:66px;font-size:23px;background:#ffd25e;box-shadow:0 7px 0 #c9962a}
+.twBtn.go:active{box-shadow:0 1px 0 #c9962a}
+.twBtn.go.on{background:#ff9cc4;box-shadow:0 7px 0 #c95f8d}
+.twBtn[data-tw=msig]{padding:0;width:58px;border-radius:50%;background:#fff;box-shadow:0 5px 0 #c7bdea}
+.twBtn[data-tw=msig].on{background:#c9bdfb;box-shadow:0 5px 0 #8a74d8}
+.twTempo{display:grid;grid-template-columns:56px 1fr 56px;gap:4px 14px;align-items:center;width:100%}
+.twTempo .twNum{grid-column:1/-1;display:flex;align-items:baseline;justify-content:center;gap:10px}
+.twBig{font:900 clamp(40px,7vmin,60px)/1 system-ui,sans-serif;font-family:inherit;color:#3b3065;min-width:2.1em;text-align:right;font-variant-numeric:tabular-nums}
+.twWord{font-weight:800;font-size:20px;color:#5a4f78;min-width:6.2em;text-align:left}
+#twTempo{-webkit-appearance:none;appearance:none;width:100%;height:56px;margin:0;padding:0;background:none;cursor:pointer;touch-action:pan-y}
+#twTempo::-webkit-slider-runnable-track{height:16px;border-radius:9px;background:linear-gradient(90deg,#8fb8fb,#7bd6b6 45%,#ffd25e 72%,#ff9cc4)}
+#twTempo::-moz-range-track{height:16px;border-radius:9px;background:linear-gradient(90deg,#8fb8fb,#7bd6b6 45%,#ffd25e 72%,#ff9cc4)}
+#twTempo::-webkit-slider-thumb{-webkit-appearance:none;width:58px;height:58px;margin-top:-27px;border:0;border-radius:0;box-shadow:none;background:url(minis/orange.png) center/contain no-repeat}
+#twTempo::-moz-range-thumb{width:58px;height:58px;border:0;background:url(minis/orange.png) center/contain no-repeat}
+@media (max-width:560px){.twTempo{grid-template-columns:56px minmax(0,1fr) 56px;box-sizing:border-box}.twTempo .twNum{grid-column:2;grid-row:1;flex-direction:column;align-items:center;gap:0}.twTempo .twBig,.twTempo .twWord{text-align:center}.twTempo [data-tw=slower]{grid-column:1;grid-row:1}.twTempo [data-tw=faster]{grid-column:3;grid-row:1}
+  #twTempo{grid-column:1/-1;grid-row:2}#twTempo::-webkit-slider-thumb{width:50px;height:50px;margin-top:-23px}#twTempo::-moz-range-thumb{width:50px;height:50px}}
+#twTempo:focus-visible{outline:4px solid #5b46a8;outline-offset:2px;border-radius:20px}
+/* metronome */
+.mtStage{position:relative;flex:1 1 auto;width:min(100%,460px);min-height:clamp(150px,34vh,420px);border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.mtBox{position:absolute;left:50%;bottom:0;height:100%;aspect-ratio:.72;translate:-50% 0;filter:url(#lmCrayon)}
+.mtArm{position:absolute;left:50%;bottom:16%;height:76%;width:12px;margin-left:-6px;border-radius:7px;background:#5b46a8;transform-origin:50% 100%;will-change:transform}
+.mtArm img{position:absolute;left:50%;top:-3%;height:48%;width:auto;max-width:none;translate:-50% 0;transform-origin:50% 50%}
+#twBeats{display:flex;gap:clamp(4px,1.4vw,14px);justify-content:center}
+#twBeats i{display:block;width:clamp(44px,9.4vmin,78px);aspect-ratio:1;background:url(minis/teal2.png) center/contain no-repeat;opacity:.5;transition:opacity .16s}
+#twBeats i.acc{background-image:url(minis/pink3.png)}
+#twBeats i.on{opacity:1;animation:mtHop .24s ease-out}
+@keyframes mtHop{0%{transform:scale(1.14,.84)}45%{transform:translateY(-26%) scale(1.06)}100%{transform:none}}
+/* chords */
+.chSong{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;min-height:76px}
+.chSlot{width:66px;height:66px;border-radius:24px 20px 25px 19px;border:4px dashed rgba(91,70,168,.32);display:grid;place-items:center;font:800 19px/1 system-ui,sans-serif;font-family:inherit;color:#2f2a44;background:none;padding:0}
+button.chSlot{border:4px solid #fff;background:var(--c);box-shadow:0 5px 0 var(--d);cursor:pointer}
+.chSlot.now{animation:mtHop .3s ease-out;outline:4px solid #3b3065;outline-offset:2px}
+.chPads{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(8px,1.4vw,14px);width:min(100%,960px);flex:1 1 auto;max-height:300px;min-height:150px}
+.chPad{position:relative;border:5px solid #fff;border-radius:34px 28px 36px 26px;background:var(--c);box-shadow:0 8px 0 var(--d);cursor:pointer;padding:6px;min-width:0;min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font:800 clamp(20px,3.6vmin,32px)/1 system-ui,sans-serif;font-family:inherit;color:#2f2a44;touch-action:manipulation}
+.chPad img{width:min(84%,96px);height:auto;pointer-events:none;transform-origin:50% 92%}
+.chPad:active,.chPad.hit{transform:translateY(6px);box-shadow:0 2px 0 var(--d)}
+.chPad.hit img{animation:mtHop .3s ease-out}
+/* drums */
+.drGrid{display:grid;gap:10px;width:100%}
+.drRow{display:grid;grid-template-columns:clamp(58px,10vw,92px) 1fr;gap:10px;align-items:center}
+.drWho{border:0;background:none;padding:0;cursor:pointer;min-height:56px;font:800 15px/1.1 system-ui,sans-serif;font-family:inherit;color:#2f2a44}
+.drWho i{display:block;width:40px;height:40px;margin:0 auto 3px;border-radius:50%;background:var(--c);border:4px solid #fff;box-shadow:0 4px 0 var(--d)}
+.drWho:active i,.drWho.hit i{transform:translateY(4px) scale(.94);box-shadow:none}
+.drCells{display:grid;grid-template-columns:repeat(16,1fr);gap:5px}
+.drCell{min-width:0;height:clamp(46px,9.5vh,92px);border-radius:15px 12px 16px 11px;border:3px solid var(--d);background:rgba(255,255,255,.86);cursor:pointer;padding:0;position:relative;touch-action:manipulation}
+.drCell.q{background:color-mix(in srgb,var(--c) 26%,#fff)}
+.drCell.on{background:var(--c)}
+.drCell.on::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(47,42,68,.45)}
+.drCell.now{outline:4px solid #2f2a44;outline-offset:-1px}
+.drCell.on.now{animation:mtHop .24s ease-out}
+.drNums{display:grid;grid-template-columns:repeat(4,1fr);font:900 20px/1 system-ui,sans-serif;font-family:inherit;color:#3b3065}
+@media (max-width:700px){
+  .drGrid{gap:14px}.drRow{grid-template-columns:52px 1fr;gap:6px}.drCells{grid-template-columns:repeat(8,1fr);gap:6px 4px}.drNums{display:none}
+  .drCell{height:44px}.drWho{font-size:13px}
+  .chPads{grid-template-columns:repeat(4,1fr);max-height:none}.chPad:nth-child(n+5){}
+  .chSlot{width:58px;height:58px}
+}
+/* the wheel */
+.cwWrap{position:relative;flex:none}
+.cwWrap .twHost{min-height:0}
+.cwSlime{position:absolute;width:13%;height:auto;translate:-50% -84%;pointer-events:none;transition:left .45s cubic-bezier(.4,0,.4,1),top .45s cubic-bezier(.4,0,.4,1);z-index:40}
+.cwSlime.hop{animation:mtHop .45s ease-out}
+.twMore{width:min(100%,900px);background:rgba(255,255,255,.84);border-radius:24px;padding:0 14px}
+.twMore>summary{min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:16px;color:#4b4270;cursor:pointer;list-style:none}
+.twMore>summary::-webkit-details-marker{display:none}
+.twMore>summary::after{content:"";width:9px;height:9px;border:solid #4b4270;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-2px,-2px)}
+.twMore[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.twMore[open]{padding-bottom:14px}
+@media (orientation:landscape) and (max-height:500px){
+  .twHead b{font-size:22px}.twX{width:46px;height:46px}.twGrid{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(120px,1fr)}
+  .twBody.two{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px}.twBody.two .mtStage{flex:0 0 34%;height:62vh;min-height:0}.twBody.two .mtSide{flex:1 1 56%}
+  .drCell{height:44px}.chPads{min-height:110px}
+}
+.mtSide{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,16px);width:100%}
+@media (prefers-reduced-motion:reduce){#toolsOv *{animation:none!important;transition:none!important}}
 .twHost{display:flex;justify-content:center;align-items:flex-start;min-height:120px}
 .twCard>*,.twBody>*{flex-shrink:0} /* the card scrolls; its contents must not be squashed into each other instead */
 .twHost #cofWheel{position:static!important;transform:none!important;margin:0!important;display:block!important;
   width:auto!important;height:auto!important;opacity:1} /* its docked size (120-186px) used to cap the box while the svg drew 306px, so the wheel spilled out sideways and over the note */
-.twHost #cofWheel svg{display:block;width:min(420px,78vw);height:min(420px,78vw)}
+.twHost #cofWheel svg{display:block;width:min(92vw,66dvh,640px);height:min(92vw,66dvh,640px);overflow:visible}
+.twHost #cofWheel .cofDot{fill:var(--kc)!important;stroke:#fff!important;stroke-width:1.6!important;r:11.5px}
+.twHost #cofWheel .cofLbl,.twHost #cofWheel .cofFlat{fill:#2f2a44!important}
+.twHost #cofWheel .cofNode{cursor:pointer;opacity:1!important}
+.twHost #cofWheel .cofNear .cofDot{stroke:#5b46a8!important;stroke-dasharray:3 2}
+.twHost #cofWheel .cofActive .cofDot{stroke:#5b46a8!important;stroke-width:3!important}
 .twHost #chordPanel{position:static!important;transform:none!important;left:auto!important;top:auto!important;width:100%!important;max-width:none!important;display:block!important}
 .twHost #drumEditor{width:100%}
-.twNote{font-size:12.5px;color:var(--ink-soft);font-weight:600;text-align:center;line-height:1.45}
+.twNote{margin:0;font-size:clamp(15px,2.2vmin,19px);color:#3b3065;font-weight:700;text-align:center;line-height:1.35;background:rgba(255,255,255,.8);border-radius:18px;padding:8px 16px;max-width:36em}
 /* IN THE COLUMN, NOT FLOATING OVER IT. Fixed to the bottom, this line sat on the darkest band of
    the art (unreadable on a desktop) and, the moment the column grew by one wrapped line, it was
    underneath the share button on a phone. In the flow it cannot collide with anything and it
@@ -1783,32 +2036,11 @@ select{font-family:inherit;font-weight:600;font-size:13px;color:var(--ink);backg
 #splash.gone{opacity:0;pointer-events:none}
 /* the colour-blind switch lives on the front door, bottom-left, where a parent or teacher sets it once
    for the whole app. 44px tall, and the tick is a SHAPE so the on-state never depends on colour. */
-#splash{padding-bottom:74px}                 /* desktop reserve for the switch band, same idea */
-#splash{overflow-y:auto;gap:12px}            /* four doors + a chip + a line: let it scroll, never stack on itself */
-@media (max-height:760px){#splash{gap:8px}#modeCards{gap:8px}.modeCard{padding:12px 16px}}
 /* The credit line is inset so it sits BETWEEN the two bottom corners (colour-blind switch, support).
    Unconditional, those 210px insets left a 393px phone with a NEGATIVE content width and the line
    stacked one word per line down the middle of the splash. The corners only exist side-by-side when
    there is room for them, so the inset only applies when there is. */
 @media (max-width:759px){.spCredit{font-size:10.5px;line-height:1.6}}
-/* The splash already overflowed on a 667px-tall phone before this switch existed — the share button sat
-   BELOW THE FOLD and the logo's top was off-screen at -70px. So: the column scrolls, starts at the top
-   instead of centring, and reserves a band at the foot that only the switch may occupy. The logo and the
-   cards give back the height that reserve costs. */
-@media (max-width:820px),(orientation:landscape) and (max-height:500px){
-  #splash{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;padding:18px 0 106px;gap:12px}
-  #splash .bob{width:min(124px,30vw)!important;height:min(124px,30vw)!important}
-  .splashWm{font-size:clamp(30px,9vw,40px)}
-  .modeCard{padding:13px 16px;width:min(300px,84vw)}
-  .modeCard .mcIco{width:34px;height:34px;margin-bottom:3px}
-  .modeCard b{font-size:23px;margin-bottom:2px}
-  .modeCard span{font-size:12.5px}
-  #modeCards{gap:10px}
-}
-@media (max-height:700px){ /* short phones and landscape: the logo is the first thing to give */
-  #splash .bob{width:min(92px,22vh)!important;height:min(92px,22vh)!important}
-  #splash{padding-top:10px;gap:9px}
-}
 #dragBar{display:none;width:46px;height:5px;border-radius:3px;background:rgba(150,135,190,.45);margin:2px auto 10px;cursor:grab;touch-action:none}
 #menuBtn{display:none}
 .chSel{flex:none;width:52px}
@@ -2080,13 +2312,12 @@ select{background:var(--cream);border:1px solid rgba(255,255,255,.8);box-shadow:
 select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 .card{background:var(--panel);border:1px solid rgba(255,255,255,.6);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.8)}
 /* the tools window and the lesson cards: lilac panels on a darker scrim */
-#toolsOv{background:rgba(52,38,92,.42)}
-.twCard,.lCard{background:var(--panel);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 60px rgba(30,18,70,.38),inset 0 1px 0 rgba(255,255,255,.9)}
+.lCard{background:var(--panel);border:1px solid rgba(255,255,255,.65);box-shadow:0 24px 60px rgba(30,18,70,.38),inset 0 1px 0 rgba(255,255,255,.9)}
 .twHead b{color:var(--ink)}
-.twX,.twBtn,.deLen button,.seg button{background:var(--cream);border:1px solid rgba(255,255,255,.8);box-shadow:var(--depth);color:var(--ink);
+.deLen button,.seg button{background:var(--cream);border:1px solid rgba(255,255,255,.8);box-shadow:var(--depth);color:var(--ink);
   transition:transform .11s cubic-bezier(.2,.9,.3,1),box-shadow .11s}
-.twX:hover,.twBtn:hover,.deLen button:hover,.seg button:hover{transform:translateY(-1px);box-shadow:var(--depthUp)}
-.twX:active,.twBtn:active,.deLen button:active,.seg button:active{transform:translateY(3px);box-shadow:var(--depthIn)}
+.deLen button:hover,.seg button:hover{transform:translateY(-1px);box-shadow:var(--depthUp)}
+.deLen button:active,.seg button:active{transform:translateY(3px);box-shadow:var(--depthIn)}
 /* SEGMENTED CONTROLS: a row of choices is one rounded track with the picked one raised in it (Logic's and Studio
    Pro's mode switches, iOS segmented controls), not a row of loose pills. The tracks are built at load (segRows). */
 .segT{display:flex;flex:1 1 auto;gap:2px;padding:3px;border-radius:15px;min-width:0;
@@ -2101,11 +2332,7 @@ select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 #bpmNum{appearance:textfield;-moz-appearance:textfield;cursor:ns-resize;touch-action:none;text-align:center}
 #bpmNum:focus{cursor:text}
 #bpmNum::-webkit-inner-spin-button,#bpmNum::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.twBtn.on,.deLen button.on,.seg button.active{background:linear-gradient(180deg,#e2d2ff,#c4a6ff 60%,#ab8cf0);color:#2a2050;box-shadow:var(--depthIn)}
-.twPick{box-shadow:var(--depth);border:1px solid rgba(255,255,255,.85);
-  background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0) 45%),linear-gradient(135deg,color-mix(in srgb,var(--tt) 62%,#fff),color-mix(in srgb,var(--tt) 30%,#f1e9fd))}
-.twPick:hover{box-shadow:var(--depthUp)}
-.twPick:active{transform:translateY(3px);box-shadow:var(--depthIn)}
+.deLen button.on,.seg button.active{background:linear-gradient(180deg,#e2d2ff,#c4a6ff 60%,#ab8cf0);color:#2a2050;box-shadow:var(--depthIn)}
 .twNote{color:var(--ink-soft)}
 /* chord chips and the + button */
 .cpChip{background:var(--cream);border:1px solid rgba(255,255,255,.85);box-shadow:var(--depth)}
@@ -2117,10 +2344,7 @@ select:focus-visible{outline:3px solid #8f6ae0;outline-offset:2px}
 #cofSvg .cofRing{fill:rgba(236,227,251,.55);stroke:rgba(255,255,255,.75)}
 #cofSvg .cofDot{fill:rgba(255,255,255,.78);stroke:rgba(140,110,200,.35);stroke-width:1}
 #cofSvg .cofActive .cofDot{fill:#9b74ec;stroke:#fff;stroke-width:1.5}
-/* splash doors and the tools shelf get the same depth */
-.modeCard,#toolsCard{box-shadow:var(--depth)}
-.modeCard:hover,#toolsCard:hover{box-shadow:var(--depthUp)}
-.modeCard:active,#toolsCard:active{transform:translateY(3px);box-shadow:var(--depthIn)}
+
 /* chord panel buttons: cream too. Its own close button hides the panel, which inside the Tools window
    left an empty window -- there the window's own back and close buttons do that job. */
 .cpHead button,#cpClear{background:var(--cream)!important;border:1px solid rgba(255,255,255,.8)!important;box-shadow:var(--depth)!important;color:var(--ink)!important}
@@ -2306,8 +2530,7 @@ body{box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 #spaceChip{margin-top:calc(-1 * var(--sab));margin-left:calc(-1 * var(--sar))}   /* (its place() measures the whole window) */
 #exitMode,.psCol.left{margin-left:var(--sal)}
 #clearBtn,#topRight,#menuBtn,.psCol.right{margin-right:var(--sar)}
-#splash{padding-top:var(--sat)}
-#splash::after{content:"";flex:none;height:var(--sab)}   /* the footer scrolls clear of the home bar */
+#splash{padding-bottom:calc(var(--sab,0px) + 10px)}   /* clear of the home bar */
 #learnOverlay{padding:var(--sat) var(--sar) var(--sab) var(--sal);box-sizing:border-box}
 #kbBtn,.mode-studio #studioBar{margin-left:var(--sal)}
 #chordBtn{margin-right:var(--sar)}
@@ -3097,8 +3320,8 @@ function playSynth(freq,vel,imp,hold,firm,at,pan){   // hold = seconds to SIT at
   // under ~10 ms and steady (Wessel & Wright 2002; Jack et al. 2018: +-3 ms of wobble already rated worse; research
   // _docs/research/2026-11-23-personality-polish.md). A hand: 2 ms, the same every time.
   const ej=firm?1:0.85+Math.random()*0.3;         // per-hit envelope jitter ±15% — no two drops alike
-  const gap=firm?0.002:0.008+Math.random()*0.017; // crater-collapse pause between tick and ring
-  const tr=t+gap;
+  const gap=firm?0.002:0.003+Math.random()*0.005; // crater-collapse pause between tick and ring (8-25 ms until 2026-12-22: the ring trailed the bounce and smeared the beat)
+  const tr=Math.max(t+gap,AC.currentTime+0.002);   // (never booked in the past: a stalled page clamped the attack curve and its next ramp to one instant, and the browser threw)
   // fill drives envelope: empty = plucky/short, full = rounder attack/decay + longer release
   const shorten=1.15-imp*0.4;              // harder hits decay quicker
   // 4 ms at least: a 1 ms ramp throws a click about 1 kHz wide over a soft note (the tick is the deliberate transient)
@@ -5597,6 +5820,17 @@ function spawn(x,y,z){const ang=Math.random()*Math.PI*2, sp=ballSpeed();
   const zi=zInit();if(z!=null&&VIEW.d3){zi.z=zi.pz=z;if(Math.random()<0.5)zi.vz=-zi.vz;}
   balls.push(Object.assign({x,y,px:x,py:y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,hue:((hueIdx++)%12)/12,trail:[]},zi));}
 function zInit(){return {z:0.02,pz:0.02,vz:0.003+Math.random()*0.004};} // every new ball starts at the front glass and drifts back
+// A BALL'S NOTE AT ITS OWN MOMENT (2026-12-22). Ticks run inside drawn frames, so a note used to start whenever its frame came round:
+// up to 17 ms of wobble (33 at 30 fps) against the ball you saw. The ball is drawn one tick behind (see lerpX), so its note is
+// booked for that moment on the audio clock: the touch you see and the note are the same instant, whatever the frame rate; and a
+// note within 14 ms of a grid line goes exactly on it. A hand's note never comes here: it rings now.
+// acAt: the audio time of a performance.now() moment. AC.currentTime moves in steps of the sound card's buffer, so the
+// offset is the highest seen lately (the true line), let down slowly in case the clocks drift.
+let _acOff=null;
+function acAt(t){const c=AC.currentTime,o=c-performance.now()/1000;if(_acOff==null||o>_acOff||_acOff-o>0.12)_acOff=o;else _acOff-=(_acOff-o)*0.0005;return Math.max(c,t/1000+_acOff);}
+function ballAt(goo){if(!AC||AC.state!=='running'||!_tickT)return undefined;let t=_tickT+FIXED;
+  if(S.quantize&&!goo){const g=lastTick+tickInterval();if(Math.abs(t-lastTick)<=14)t=lastTick;else if(Math.abs(t-g)<=14)t=g;}
+  return Math.abs(t-performance.now())>120?undefined:acAt(t);}
 function velForHit(){return S.velRand?Math.round(S.velMin+Math.random()*(S.velMax-S.velMin)):S.velFix;}
 let pendingNotes=[];
 var _noFeed=false;   // a seed's loop rings walls without telling the chord follower someone is playing
@@ -5616,10 +5850,15 @@ function trigger(cents,imp,goo,now,pane){const pan=_hitPan;_hitPan=0;let xs=null
   // that arrives on the next grid line.
   if(xs&&xs.length)vel=Math.max(1,Math.round(vel*0.8));   // the octaves add up: the whole tone as loud as one note
   if(S.quantize&&!now&&!goo&&qWait())pendingNotes.push({cents,vel,imp,goo,pan,xs});else{   // gooed: as it hits (see BOUNCES LAND ON THE BEAT)
-    playSynth(freqFromCents(cents),vel,imp,undefined,!!now,undefined,pan);sendMidi(cents,vel,imp);shepUnder(xs,vel,imp,!!now,pan);}} // every note also teaches the chord brain
-function shepUnder(xs,vel,imp,now,pan){if(xs)for(const q of xs)playSynth(freqFromCents(q.c),Math.max(1,Math.round(vel*q.w)),imp,undefined,now,undefined,pan);}
+    const at=now?undefined:ballAt(goo);playSynth(freqFromCents(cents),vel,imp,undefined,!!now,at,pan);sendMidi(cents,vel,imp);shepUnder(xs,vel,imp,!!now,pan,at);}} // every note also teaches the chord brain
+function shepUnder(xs,vel,imp,now,pan,at){if(xs)for(const q of xs)playSynth(freqFromCents(q.c),Math.max(1,Math.round(vel*q.w)),imp,undefined,now,at,pan);}
 function jitter(b){if(S.chaos<=0)return;const sp=Math.hypot(b.vx,b.vy);const a=Math.atan2(b.vy,b.vx)+(Math.random()-0.5)*S.chaos*2.2; // perturb angle only — speed stays steady
   b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;}
+// A NOTE LEAVES THE WALL IT HIT (2026-12-22). The walls turn, so a note flying nearly along one was caught up by it again and again: a
+// tap every ~65 ms, the same pitch (a cube's bar went from 6 notes to 25). After a bounce at least a third of its speed is off the wall
+// (19 degrees or more); the speed itself never changes. n points OUT of the tank. The plugin: Tank::off_wall.
+function offWall(b,nx,ny,nz){const vz=(b.vz||0)*BOXD,sp=Math.hypot(b.vx,b.vy,vz),vn=nx*b.vx+ny*b.vy+nz*vz;if(sp<1e-6||vn<=-sp/3)return;
+  const tx=b.vx-vn*nx,ty=b.vy-vn*ny,tz=vz-vn*nz,tl=Math.hypot(tx,ty,tz),k=tl>1e-9?sp*Math.sqrt(8)/3/tl:0,q=tl>1e-9?sp/3:sp;b.vx=tx*k-nx*q;b.vy=ty*k-ny*q;b.vz=(tz*k-nz*q)/BOXD;}
 
 // ---------- granular particles + burst ----------
 const PR=8, GRAV=0.17;
@@ -5663,7 +5902,13 @@ let debris=[];     // (unused now — kept for compatibility)
 let fillState="fill"; // fill | break | reform
 let breakAt=0, curSegs=null, burstFlash=0, pressure=0, prevShape="6";
 let frags=null, nextShape=null, reformStart=0;
-function modLevel(){return Math.min(1,fillFrac()/0.9);} // 0..1, reaches 1 exactly at the burst point
+// ONE LEVEL FOR THE EAR (Flah 2026-12-22: "if the slime spills out from a wall breaking, the ADSR and reverb fx etc should
+// adjust accordingly and do so smoothly"). The slime you see (fillFrac: every tick, also while it pours out of a burst) goes
+// through one 0.45 s glide, and that number drives all of it: the low-pass, the echo, the room and each new note's
+// attack, decay and release. It was read raw by the notes, and stood still from the burst until the next shape.
+let slimeEar=0;
+function modLevel(){return slimeEar;} // 0..1, reaches 1 at the burst point
+function slimeEarTick(){const m=Math.min(1,fillFrac()/0.9);slimeEar+=(m-slimeEar)*(1-Math.exp(-FIXED/450));if(Math.abs(m-slimeEar)<1e-4)slimeEar=m;}
 function settleAmt(){return Math.max(0,Math.min(1,(fillFrac()-0.22)/0.28));} // 0 = young goo floats weightless, 1 (≥50% full) = heavy enough to settle
 function fillFrac(){return measuredFill;} // real pixel coverage of the liquid, like a water line
 // the pool is literally made of the notes: its color drifts toward every note splashed into it
@@ -5679,7 +5924,7 @@ let _splashZ=0.5; // 3D: the depth the next splash happens at (the ball's own)
 // a full tank, so it reaches the burst line (about nine tenths) round bar 60-64 however many balls are flying, at any
 // tempo. A hit past that allowance still splashes -- the drops fly and fade -- it just does not add to the goo.
 // FILL_BARS is the knob. The clock counts only while the music runs (it is advanced by the physics ticks).
-const FILL_BARS=66;let fillBeats=0;
+const FILL_BARS=66;let fillBeats=0,songBeats=0;   // songBeats: how long the shape has really lived; fillBeats falls back when slime is lost (THE SLIME POURS OUT OF AN OPEN WALL) and catches up
 function fillBars(){return fillBeats/Math.max(1,beatsPerBar());}
 function fillAllowance(){return Math.min(1,fillBars()/(goo3D()?FILL_BARS*1.13:FILL_BARS))*partCap();}   // the 3D tank reads 'nine tenths full' a little sooner (by volume), so its clock is stretched to land on the same bar
 // THE SPRAY (ticket 14; Flah 2026-10-29: the spray off a note was "gigantic"; it should be "a small spray of a few droplets
@@ -5718,22 +5963,33 @@ function bounceInside(o){ // deflect inward off intact walls; broken walls let s
       if(Math.abs(dx)<ih&&Math.abs(dy)<ih){if(ih-Math.abs(dx)<ih-Math.abs(dy)){o.x=CX+Math.sign(dx||1)*ih;o.vx*=-0.5;}else{o.y=CY+Math.sign(dy||1)*ih;o.vy*=-0.5;}}}
     return;}
   if(edges._space==='curved'){ // curved walls: the inside of the tank is OUTSIDE each wall's circle
-    for(const e of edges){if(e.broken||!e.cr)continue;const dx=o.x-e.ccx,dy=o.y-e.ccy,d=Math.hypot(dx,dy)||1,m=e.cr+o.r;
+    for(const e of edges){if((e.broken&&o.out)||!e.cr)continue;const dx=o.x-e.ccx,dy=o.y-e.ccy,d=Math.hypot(dx,dy)||1,m=e.cr+o.r;
       if(d<m){const nx=dx/d,ny=dy/d;o.x=e.ccx+nx*m;o.y=e.ccy+ny*m;const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.7*vn*nx;o.vy-=1.7*vn*ny;}}}
     return;}
-  for(const e of edges){if(e.broken)continue;const dist=(o.x-e.ax)*e.nx+(o.y-e.ay)*e.ny;
+  for(const e of edges){if(e.broken&&o.out)continue;const dist=(o.x-e.ax)*e.nx+(o.y-e.ay)*e.ny;   // (an open wall holds the slime but for the drops pouring out: spillTick)
     if(dist<o.r){o.x+=(o.r-dist)*e.nx;o.y+=(o.r-dist)*e.ny;const vn=o.vx*e.nx+o.vy*e.ny;if(vn<0){o.vx-=1.7*vn*e.nx;o.vy-=1.7*vn*e.ny;}}}
 }
-// granular relaxation: particles push apart & trade velocity so they slump like sand (spatial hash)
-function relaxParticles(){
-  const cell=2*PR, grid=new Map();
-  for(let i=0;i<particles.length;i++){const p=particles[i];const k=Math.floor(p.x/cell)+","+Math.floor(p.y/cell);let a=grid.get(k);if(!a){a=[];grid.set(k,a);}a.push(i);}
-  for(let i=0;i<particles.length;i++){const p=particles[i];const cx=Math.floor(p.x/cell),cy=Math.floor(p.y/cell);
-    for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){const a=grid.get(gx+","+gy);if(!a)continue;
-      for(const j of a){if(j<=i)continue;const q=particles[j];let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),min=p.r+q.r;
-        if(d<min&&d>0.0001){const push=(min-d)/2;dx/=d;dy/=d;p.x-=dx*push;p.y-=dy*push;q.x+=dx*push;q.y+=dy*push;
-          const rvx=(p.vx-q.vx)*0.25,rvy=(p.vy-q.vy)*0.25;p.vx-=rvx;p.vy-=rvy;q.vx+=rvx;q.vy+=rvy;}}}}
-}
+// THE SLIME'S DROPS PUSH APART AND TRADE SPEED, so they slump like a liquid. Both tanks' (flat and 3D) in one place, on flat
+// arrays: the drops are copied in, pushed for `passes` rounds and copied back. The flat one kept a Map of text keys and a
+// fresh array per cell, twice a tick: a full Klein bottle or Penrose stairs spent 10 ms of every 16.7 on it (2026-12-22),
+// the lag on the strange shapes. Each pair is met once: a drop looks at the drops after it in its own cell and at the cells after its own.
+const _RX={n:0,cap:0,id:null,x:null,y:null,z:null,u:null,v:null,w:null,r:null,next:null,cell:null,head:null};
+function relaxDrops(d3,passes){const G=_RX,c=d3?2*PR3:2*PR,N0=particles.length;if(!N0)return;
+  if(G.cap<N0){G.cap=N0*2+64;for(const k of ['x','y','z','u','v','w','r'])G[k]=new Float64Array(G.cap);for(const k of ['id','next','cell'])G[k]=new Int32Array(G.cap);}
+  const {x,y,z,u,v,w,r,id,next,cell}=G;let n=0;
+  for(let i=0;i<N0;i++){const p=particles[i];if(p.d||p.out===2)continue;id[n]=i;x[n]=p.x;y[n]=p.y;z[n]=d3?(p.z-0.5)*BOXD:0;u[n]=p.vx;v[n]=p.vy;w[n]=d3?p.vz:0;r[n]=p.r;n++;}
+  const span=2*R*1.3+4*c,nx=Math.ceil(span/c)+2,nz=d3?Math.ceil((BOXD+4*c)/c)+2:1,ox=CX-span/2,oy=CY-span/2,oz=-BOXD/2-2*c,ny=nx,L=nx*ny*nz;
+  if(!G.head||G.head.length<L)G.head=new Int32Array(L);const head=G.head,sh=d3?_HS:_HS2,m=sh.length;
+  for(let pass=0;pass<passes;pass++){head.fill(-1,0,L);
+    for(let i=0;i<n;i++){let a=Math.floor((x[i]-ox)/c),b=Math.floor((y[i]-oy)/c),e=d3?Math.floor((z[i]-oz)/c):0;
+      a=a<1?1:a>nx-2?nx-2:a;b=b<1?1:b>ny-2?ny-2:b;if(d3)e=e<1?1:e>nz-2?nz-2:e;   // (one empty cell all round, so a neighbour cell is always on the grid)
+      const k=(e*ny+b)*nx+a;cell[i]=k;next[i]=head[k];head[k]=i;}
+    for(let i=0;i<n;i++)for(let h=-1;h<m;h++){let j=h<0?next[i]:head[cell[i]+(sh[h][2]*ny+sh[h][1])*nx+sh[h][0]];
+      for(;j!==-1;j=next[j]){let dx=x[j]-x[i],dy=y[j]-y[i],dz=z[j]-z[i];const d2=dx*dx+dy*dy+dz*dz,min=r[i]+r[j];if(d2>=min*min||d2<1e-8)continue;
+        const d=Math.sqrt(d2),q=(min-d)/2;dx*=q/d;dy*=q/d;dz*=q/d;x[i]-=dx;y[i]-=dy;z[i]-=dz;x[j]+=dx;y[j]+=dy;z[j]+=dz;
+        const a=(u[i]-u[j])*0.25,b=(v[i]-v[j])*0.25,e=(w[i]-w[j])*0.25;u[i]-=a;v[i]-=b;w[i]-=e;u[j]+=a;v[j]+=b;w[j]+=e;}}}
+  for(let i=0;i<n;i++){const p=particles[id[i]];p.x=x[i];p.y=y[i];p.vx=u[i];p.vy=v[i];if(d3){p.z=z[i]/BOXD+0.5;p.vz=w[i];}}}
+const _HS=[],_HS2=[[1,0,0],[-1,1,0],[0,1,0],[1,1,0]];for(let dz=-1;dz<=1;dz++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dz>0||(dz===0&&(dy>0||(dy===0&&dx>0))))_HS.push([dx,dy,dz]);   // the cells after a cell: 13 in 3D, 4 flat
 // each wall breaks off irregularly — random retract, outward drift & spin per piece (fragmented, not clean)
 function computeSegs(){ // renderable/collidable segments straight from the physical shards
   if(!frags)return [];
@@ -5755,6 +6011,7 @@ function slimeParty(ms,face){ // every slime on screen loses their mind together
     setTimeout(()=>{el.classList.remove('squish');b.innerHTML=slimeSVG(el.dataset.fill,el.dataset.face||'happy');},ms||2000);});
   if(typeof setKnobFace==='function'){setKnobFace('surprise');setTimeout(()=>setKnobFace('happy'),ms||2000);}}
 let _hype=false; // one anticipation wave per fill cycle
+const DRAIN={lvl:0,n:1};   // the burst: how full it was and with how many drops; the level is the share of them still in the wreckage
 function startBreak(now){
   fillState="break";breakAt=now;burstFlash=0.7;frags=[];
   slimeParty(2400);_hype=false; // THE moment — the whole cast celebrates the burst
@@ -5770,6 +6027,8 @@ function startBreak(now){
   // viscoelastic liquid (gooBurstStep): it was 0.8-2.2 px a tick each in a random direction, a spray of sand
   for(const p of particles){const dx=p.x-CX,dy=p.y-CY,s=0.9*Math.min(1.2,Math.hypot(dx,dy)/R)+Math.random()*0.25;
     p.vx+=dx/R*s*1.4+(Math.random()-0.5)*0.3;p.vy+=dy/R*s*1.4-0.6+(Math.random()-0.5)*0.3;}
+  DRAIN.lvl=measuredFill;DRAIN.n=Math.max(1,particles.length);
+  for(const p of particles){p.out=0;p.ox=p.x;p.oy=p.y;p.oz=p.z==null?0.5:p.z;}
   GOOB.rho0=0;   // measured on the first step: the goo's own packing is its rest
 }
 // ===== THE GOO BREAKS OUT AS A LIQUID (Flah 2026-11-21: "the look of the slime falling out of geometries looks absolutely
@@ -5790,8 +6049,8 @@ function startBreak(now){
 // The rest density is the goo's own packing when it bursts (measured), so it does not explode or implode on the first
 // tick. A spatial hash of cells h wide finds the neighbours: ~800 drops at ~10 neighbours is ~16,000 pairs a tick.
 const GOOB={h:PR*3.4,rho0:0,k:0.18,kn:0.9,sig:0.22,beta:0.04,stick:0.82,grid:new Map(),nb:[]};
-function gooBurstStep(segs){
-  const P=particles,n=P.length,h=GOOB.h,G=GOOB.grid,ih=1/h;if(!n)return;
+function gooBurstStep(segs,list){
+  const P=list||particles,n=P.length,gv=goo3D()?boxGravity():null,GX=gv?gv[0]*GRAV:gX,GY=gv?gv[1]*GRAV:gY,GZ=gv?gv[2]*GRAV:0,h=GOOB.h,G=GOOB.grid,ih=1/h;if(!n)return;
   G.clear();
   for(let i=0;i<n;i++){const p=P[i],k=((Math.floor(p.x*ih)+512)<<11)|(Math.floor(p.y*ih)+512)&2047;let a=G.get(k);if(!a){a=[];G.set(k,a);}a.push(i);}
   const NB=GOOB.nb;NB.length=0;   // pairs i<j inside h, flat: i, j
@@ -5799,7 +6058,7 @@ function gooBurstStep(segs){
     for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){const a=G.get((gx<<11)|(gy&2047));if(!a)continue;
       for(const j of a){if(j<=i)continue;const q=P[j],dx=q.x-p.x,dy=q.y-p.y;if(dx*dx+dy*dy<h*h)NB.push(i,j);}}}
   // 1. gravity and viscosity
-  for(let i=0;i<n;i++){const p=P[i];p.vy+=gY;p.vx+=gX;}
+  for(let i=0;i<n;i++){const p=P[i];p.vy+=GY;p.vx+=GX;if(gv){p.vz=((p.vz||0)+GZ)*0.995;p.z=(p.z==null?0.5:p.z)+p.vz/BOXD;}}
   for(let m=0;m<NB.length;m+=2){const a=P[NB[m]],b=P[NB[m+1]];let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy);if(d<1e-4)continue;dx/=d;dy/=d;
     const q=d/h,u=(a.vx-b.vx)*dx+(a.vy-b.vy)*dy;if(u<=0)continue;
     const I=Math.min(u*0.5,(1-q)*(GOOB.sig*u+GOOB.beta*u*u))*0.5;a.vx-=I*dx;a.vy-=I*dy;b.vx+=I*dx;b.vy+=I*dy;}
@@ -5807,7 +6066,7 @@ function gooBurstStep(segs){
   for(let i=0;i<n;i++){const p=P[i];p._px=p.x;p._py=p.y;p.x+=p.vx;p.y+=p.vy;}
   // 3. double density relaxation
   const rho=GOOB._r||(GOOB._r=new Float32Array(4096)),rn=GOOB._n||(GOOB._n=new Float32Array(4096));
-  if(rho.length<n){GOOB._r=new Float32Array(n*2);GOOB._n=new Float32Array(n*2);return gooBurstStep(segs);}
+  if(rho.length<n){GOOB._r=new Float32Array(n*2);GOOB._n=new Float32Array(n*2);return gooBurstStep(segs,list);}
   rho.fill(0,0,n);rn.fill(0,0,n);
   for(let m=0;m<NB.length;m+=2){const i=NB[m],j=NB[m+1],a=P[i],b=P[j],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>=h)continue;const w=1-d/h,w2=w*w;
     rho[i]+=w2;rho[j]+=w2;rn[i]+=w2*w;rn[j]+=w2*w;}
@@ -5858,27 +6117,30 @@ function commitReform(){
   TSPACE.cur=_nextSpace;if(window._spaceChip)window._spaceChip();
   S.shape=/^\d+$/.test(nextShape)?parseInt(nextShape,10):nextShape; // keep named shapes as-is — parseInt('heart') was NaN → broke the shape + froze bursts
   const sl=document.getElementById('shape');if(sl)sl.value=String(nextShape);
-  rebuild();particles=[];frags=null;fillState="fill";pressure=0;formGlow=1;measuredFill=0;nextRain=0;fillBeats=0; // fresh shape = empty barrel, instant pluck, a new song
+  rebuild();particles=[];frags=null;fillState="fill";pressure=0;formGlow=1;measuredFill=0;nextRain=0;fillBeats=songBeats=0; // fresh shape = empty barrel, instant pluck, a new song
   manualHold=false; // fresh geometry = auto-play may take the stage back (until the next human note)
 }
+let _morphN=0;
 function fillPhysics(now){
   // the shape's song clock (see EACH SHAPE IS A SONG): it runs while the shape is whole and the music plays, and starts
   // again with every new shape (commitReform) or an emptied tank (no goo and no balls)
   if(fillState==="fill"){let gone=0;for(const p of particles)if(p.fade&&p.age>34)gone++;
-    fillBeats=(particles.length||balls.length)?fillBeats+(S.bpm||80)/3600:0;
+    if(particles.length||balls.length){const db=(S.bpm||80)/3600;songBeats+=db;fillBeats+=db*(1+Math.max(0,Math.min(3,(songBeats-fillBeats)/(beatsPerBar()*2))));}else fillBeats=songBeats=0;
     if(gone){let w=0;for(let r=0;r<particles.length;r++){const p=particles[r];if(!(p.fade&&p.age>34))particles[w++]=p;}particles.length=w;}}   // spray that only splashed has flown: gone
   if(fillState==="fill"){
     if(goo3D())gooStep3D(now);   // the 3D tank: a lava lamp inside the real shape (see THE GOO IN 3D)
     else{
     const settle=settleAmt(),pg=gY*(0.12+0.88*settle); // young goo is nearly weightless; it gains weight as it grows and sinks to the floor
-    for(const p of particles){p.age++;if(p.z!=null&&p.z!==0.5)p.z+=(0.5-p.z)*0.045; // 3D: spray drifts in from the glass to the liquid sheet as it falls
+    let pn=0,left=0;for(const p of particles)if(p.pooled)pn++;spillTick(pn);
+    for(const p of particles){if(p.out===2)continue;p.age++;if(p.out===1){if(spillMove(p))left++;continue;}if(p.z!=null&&p.z!==0.5)p.z+=(0.5-p.z)*0.045; // 3D: spray drifts in from the glass to the liquid sheet as it falls
       if(!p.pooled&&!p.fade&&(p.age>50||(p.age>10&&Math.hypot(p.vx,p.vy)<1.2))){p.pooled=true;if(Math.random()<0.2)addRipple(p.x,p.y-3,0.4);} // fleck lands -> joins the liquid, little ring where it lands
       if(p.pooled&&p.r<PR)p.r+=0.12;
       p.vy+=(p.pooled?pg:gY);p.vx+=gX;
       if(p.pooled&&settle<1){p.vx+=(CX-p.x)*0.0009*(1-settle);p.vy+=((CY-R*0.05)-p.y)*0.0011*(1-settle);} // cohesion: the young blob hangs mid-shape where the balls fly
       p.x+=p.vx;p.y+=p.vy;p.vx*=0.985;p.vy*=0.992;bounceInside(p);}
-    relaxParticles();relaxParticles(); // double pass = stiffer, calmer liquid
-    for(const p of particles)bounceInside(p);}
+    relaxDrops(false,2); // double pass = stiffer, calmer liquid
+    for(const p of particles)if(!p.out)bounceInside(p);
+    if(left)spillClock(pn-left);outsTick();}
     if(!_hype&&fillFrac()>0.85){_hype=true;slimeParty(1600,'bigeye');} // it's almost full — the crowd leans in
     if(fillFrac()>=0.9||particles.length>=partCap()*0.98)pressure++;else pressure=Math.max(0,pressure-2);
     if(pressure>40)startBreak(now); // burst only when the barrel is visually brimming
@@ -5899,7 +6161,9 @@ function fillPhysics(now){
       if(done||now-reformStart>2200)commitReform();
     }
     const segs=curSegs||computeSegs();
+    for(const p of particles){p.ox=p.x;p.oy=p.y;p.oz=p.z==null?0.5:p.z;}
     gooBurstStep(segs);   // the goo is a liquid out here too (see THE GOO BREAKS OUT AS A LIQUID)
+    {let k=0;const r2=R*R*1.1;for(const p of particles){const dx=p.x-CX,dy=p.y-CY;if(dx*dx+dy*dy<r2)k++;}measuredFill=DRAIN.lvl*k/DRAIN.n;}   // the sound opens as the slime pours out
     for(let i=particles.length-1;i>=0;i--){const p=particles[i];if(p.y>H+60||p.x<-60||p.x>W+60||p.y<-200)particles.splice(i,1);}
   }
   if(particles.length){let sy=0,n=0;for(const p of particles)if(p.pooled){sy+=p.y;n++;}
@@ -5907,7 +6171,8 @@ function fillPhysics(now){
   else liquidH*=0.98;
   if(burstFlash>0)burstFlash*=0.93;
   if(formGlow>0)formGlow*=0.95;
-  if(masterFilt){const m=modLevel(),ff=fillFrac(),t=AC.currentTime;
+  slimeEarTick();
+  if(masterFilt&&++_morphN%3===0){const m=modLevel(),t=AC.currentTime;   // (20 times a second: the glides below smooth it, and the audio thread is spared 6 events a tick)
     // THE SLIME MUFFLES THE SOUND (Flah 2026-11-21: "more low passed than anything as its literally being filled with
     // slime"). The tank's real coverage closes the master's low-pass, 14 kHz empty down to ~1.4 kHz full, whatever the
     // filter switch says, with no resonance (Q 0.5). It used to do the opposite: with the filter on, a filling tank
@@ -5915,17 +6180,17 @@ function fillPhysics(now){
     // of every note ("so resonant and shitty loud"; dev-slimesound.js). The high-pass stays down where the low end lives.
     const base=S.filtOn?cutHzFill(1-m*0.5):14000, slimeLP=14000*Math.pow(0.1,Math.pow(m,1.5));
     masterHP.frequency.setTargetAtTime(20,t,0.35);
-    masterFilt.frequency.setTargetAtTime(Math.min(base,slimeLP),t,0.6);   // (0.6 s: the slime closes it slowly, as it rises)
-    const wash=Math.pow(Math.min(1,ff/0.9),2); // square taper on TRUE coverage: no more washed-out sound at a visually 30% tank
+    masterFilt.frequency.setTargetAtTime(Math.min(base,slimeLP),t,0.15);   // (the glide is slimeEar's)
+    const wash=m*m; // square taper on TRUE coverage: no more washed-out sound at a visually 30% tank
     let wet=S.fxOn?Math.min(0.42,S.dly+wash*0.18):0; // where the liquid says the delay belongs (+0.18 at full, was 0.3: the echoes piled up)
     // plinky to harmonious: the melody's room send blooms as the slime rises (0.17 dry and close in an empty tank, 0.26
     // full), so the notes run together into a chord in the room instead of stacking as separate pings in the echo
-    if(melSend)melSend.gain.setTargetAtTime(S.fxOn?0.17+wash*0.09:0.17,t,0.8);
+    if(melSend)melSend.gain.setTargetAtTime(S.fxOn?0.17+wash*0.09:0.17,t,0.2);
     if(dlyGrab){const since=performance.now()-dlyGrab;
       if(since<10000)wet=_dlyHand;                                        // your hand owns the fader for 10 whole seconds — zero fighting
       else if(since<14000)wet=_dlyHand+(wet-_dlyHand)*((since-10000)/4000); // then it drifts home over 4s, ear and eye together
       else dlyGrab=0;}
-    dlyWet.gain.setTargetAtTime(wet,t,0.5);
+    dlyWet.gain.setTargetAtTime(wet,t,0.2);
     const dt=document.getElementById('dlyTop'); // in auto mode the fader tracks what you actually hear — the slime IS the delay knob
     if(dt&&S.slimeMode&&(!dlyGrab||performance.now()-dlyGrab>=10000))dt.value=Math.round(Math.sqrt(Math.max(0,wet)/0.5)*100);
     dlyFb.gain.setTargetAtTime(Math.min(0.26,0.14+wash*0.12),t,0.5);if(dlyFbR)dlyFbR.gain.setTargetAtTime(Math.min(0.26,0.14+wash*0.12),t,0.5);} // feedback capped at 0.26 (0.35 rang on)
@@ -5987,13 +6252,19 @@ function lavaTick(pooledN){
 function nearestHeart(p,nh){const H=LAVA.hearts,x=p.x-CX,y=p.y-CY,z=(p.z-0.5)*BOXD;let best=0,bd=1e18;
   for(let j=0;j<nh;j++){const d=(x-H[j][0])**2+(y-H[j][1])**2+(z-H[j][2])**2;if(d<bd){bd=d;best=j;}}return best;}
 // keep one drop inside the tank, GOO_IN in from the glass
+let _kIn=0,_gooIn=0;   // how far from the middle a drop's centre may sit and still be clear of every wall (set each tick): most of the slime is, and skips the walls
+function gooInner(){let m=1e9;if(edges._solid&&SOLID.planes.length){for(const p of SOLID.planes)m=Math.min(m,p.d);if(edges._space!=='curved')return m;_kIn=m/HKR();return 0;}   // (a curved solid's glass is flat in Klein coordinates: gooContain3D asks there, with _kIn)
+  for(const e of edges)m=Math.min(m,e.cr?Math.hypot(CX-e.ccx,CY-e.ccy)-e.cr:(CX-e.ax)*e.nx+(CY-e.ay)*e.ny);return m<1e9?m:0;}
 function gooContain3D(p){
   const r=p.r+GOO_IN;
-  if(edges._solid&&SOLID.planes.length){const c=Math.cos(rot),s=Math.sin(rot),P=SOLID.planes;
+  {const dx=p.x-CX,dy=p.y-CY,q=_gooIn-r,zz=(p.z-0.5)*BOXD;if(q>0){if(edges._solid){if(dx*dx+dy*dy+zz*zz<q*q)return;}
+    else if(dx*dx+dy*dy<q*q&&Math.abs(zz)<BOXD/2-r)return;}}
+  if(edges._solid&&SOLID.planes.length){const c=Math.cos(rot),s=Math.sin(rot),P=p.out&&_solidOpen.size?SOLID.planes.filter((_,k)=>!_solidOpen.has(k)):SOLID.planes;   // (a drop on its way out passes the open face)
     if(edges._space==='curved'){   // a curved solid's faces are flat in Klein coordinates: hold the drop there
       const RB=HYP.RD,K=HKR();let u=[(p.x-CX)/RB,(p.y-CY)/RB,(p.z-0.5)*BOXD/RB],r2=u[0]*u[0]+u[1]*u[1]+u[2]*u[2];
       if(r2>0.98){const f=Math.sqrt(0.98/r2);u=u.map(x=>x*f);r2=0.98;}
-      const k=u.map(x=>2*x/(1+r2)),mk=2*r/RB;let moved=r2>=0.98;
+      const mk=2*r/RB,kq=_kIn-mk;if(kq>0&&4*r2<kq*kq*(1+r2)*(1+r2))return;   // (the middle of it: clear of every face)
+      const k=u.map(x=>2*x/(1+r2));let moved=r2>=0.98;
       for(let pass=0;pass<6;pass++)for(const pl of P){const n=pl.n,nx=n[0]*c-n[1]*s,ny=n[0]*s+n[1]*c,nz=n[2],v=nx*k[0]+ny*k[1]+nz*k[2]-(pl.d/K-mk);
         if(v>0){k[0]-=v*nx;k[1]-=v*ny;k[2]-=v*nz;moved=true;const vn=p.vx*nx+p.vy*ny+p.vz*nz;if(vn>0){p.vx-=1.5*vn*nx;p.vy-=1.5*vn*ny;p.vz-=1.5*vn*nz;}}}
       if(moved){const k2=k[0]*k[0]+k[1]*k[1]+k[2]*k[2],f=1/(1+Math.sqrt(Math.max(0,1-k2)));p.x=CX+k[0]*f*RB;p.y=CY+k[1]*f*RB;p.z=0.5+k[2]*f*RB/BOXD;}
@@ -6006,36 +6277,6 @@ function gooContain3D(p){
     p.x=x+CX;p.y=y+CY;p.z=z/BOXD+0.5;return;}
   const r0=p.r;p.r=r;for(let k=0;k<3;k++){const x=p.x,y=p.y;bounceInside(p);if(p.x===x&&p.y===y)break;}p.r=r0;   // the prism: its walls (again only if it moved: in a corner, leaving one wall can mean entering the next)...
   const m=r/BOXD;if(p.z<m){p.z=m;if(p.vz<0)p.vz*=-0.4;}else if(p.z>1-m){p.z=1-m;if(p.vz>0)p.vz*=-0.4;}}   // ...and its two panes
-const gk=(x,y,z)=>((x+512)*2048+(y+512))*2048+(z+512);
-// THE NEIGHBOUR GRID, WITHOUT GARBAGE. This was a Map of fresh arrays, rebuilt twice a tick: hundreds of small
-// allocations sixty times a second, and the garbage collector's pauses are exactly the hitches that make goo
-// look choppy. Now one flat grid of cells over the tank, a linked list per cell in two typed arrays, reused
-// every tick. Same pairs, same pushes.
-const _RG={head:null,next:null,nx:0,ny:0,nz:0,ox:0,oy:0,oz:0,cell:0};
-function _rgBuild(cell){const N=particles.length,G=_RG,span=2*R*1.3+4*cell,nx=Math.ceil(span/cell)+2,nz=Math.ceil((BOXD+4*cell)/cell)+2;
-  if(!G.head||G.nx!==nx||G.nz!==nz||G.cell!==cell){G.nx=nx;G.ny=nx;G.nz=nz;G.cell=cell;G.head=new Int32Array(nx*nx*nz);}
-  if(!G.next||G.next.length<N)G.next=new Int32Array(Math.max(64,N*2));
-  G.ox=CX-span/2;G.oy=CY-span/2;G.oz=-BOXD/2-2*cell;G.head.fill(-1);
-  for(let i=0;i<N;i++){const p=particles[i],k=_rgKey(p.x,p.y,(p.z-0.5)*BOXD);G.next[i]=G.head[k];G.head[k]=i;}}
-function _rgKey(x,y,z){const G=_RG;let a=Math.floor((x-G.ox)/G.cell),b=Math.floor((y-G.oy)/G.cell),c=Math.floor((z-G.oz)/G.cell);
-  a=a<0?0:a>=G.nx?G.nx-1:a;b=b<0?0:b>=G.ny?G.ny-1:b;c=c<0?0:c>=G.nz?G.nz-1:c;return (c*G.ny+b)*G.nx+a;}
-// each pair of neighbours is met ONCE: a drop looks at the drops after it in its own cell, and at every drop in the 13
-// neighbouring cells that come "after" its own (a half shell). The full 27-cell sweep met every pair twice and threw
-// half away -- this was half the physics' time.
-const _HS=[];for(let dz=-1;dz<=1;dz++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dz>0||(dz===0&&(dy>0||(dy===0&&dx>0))))_HS.push([dx,dy,dz]);
-function _pair(p,q){if(p.d||q.d)return;let dx=q.x-p.x,dy=q.y-p.y,dz=(q.z-p.z)*BOXD;const d2=dx*dx+dy*dy+dz*dz,min=p.r+q.r;
-  if(d2<min*min&&d2>1e-8){const d=Math.sqrt(d2),push=(min-d)/2;dx/=d;dy/=d;dz/=d;
-    p.x-=dx*push;p.y-=dy*push;p.z-=dz*push/BOXD;q.x+=dx*push;q.y+=dy*push;q.z+=dz*push/BOXD;
-    const rvx=(p.vx-q.vx)*0.25,rvy=(p.vy-q.vy)*0.25,rvz=(p.vz-q.vz)*0.25;p.vx-=rvx;p.vy-=rvy;p.vz-=rvz;q.vx+=rvx;q.vy+=rvy;q.vz+=rvz;}}
-function relax3D(){const cell=2*PR3,N=particles.length;if(!N)return;_rgBuild(cell);const G=_RG,head=G.head,next=G.next,nx=G.nx,ny=G.ny,nz=G.nz;
-  const cA=_RG.ca||(_RG.ca=new Int32Array(0));if(cA.length<N*3)_RG.ca=new Int32Array(N*6);const C=_RG.ca;
-  for(let i=0;i<N;i++){const p=particles[i];   // the cell each drop was binned in (positions move as pairs are pushed; the grid is not rebuilt mid-pass, as before)
-    let a=Math.floor((p.x-G.ox)/cell),b=Math.floor((p.y-G.oy)/cell),c=Math.floor(((p.z-0.5)*BOXD-G.oz)/cell);
-    C[i*3]=a<0?0:a>=nx?nx-1:a;C[i*3+1]=b<0?0:b>=ny?ny-1:b;C[i*3+2]=c<0?0:c>=nz?nz-1:c;}
-  for(let i=0;i<N;i++){const p=particles[i],ca=C[i*3],cb=C[i*3+1],cc=C[i*3+2];
-    for(let j=next[i];j!==-1;j=next[j])_pair(p,particles[j]);                 // the rest of its own cell
-    for(let h=0;h<13;h++){const o=_HS[h],gx=ca+o[0],gy=cb+o[1],gz=cc+o[2];if(gx<0||gy<0||gz<0||gx>=nx||gy>=ny||gz>=nz)continue;
-      for(let j=head[(gz*ny+gy)*nx+gx];j!==-1;j=next[j])_pair(p,particles[j]);}}}
 // a ball moving through the goo shoves it aside and drags a little of it along
 function gooWake(){if(!balls.length)return;const reach=BR+PR3+6;
   for(const b of balls){if(b.mute||b.warp)continue;const bz=b.z==null?0.5:b.z,vz=(b.vz||0)*BOXD;
@@ -6056,14 +6297,48 @@ function gooAt3(x,y,z){const G=_GD;if(!G.n)return 0;const cx=Math.floor((x-G.ox)
 // back; at most about twice as long as wide). Measured with the same volume of slime: the kick at full strength peaked at
 // 4.9:1 (3.1:1 on average just after a beat); at 0.35 it peaks at 1.7:1, 1.4:1 just after, 1.2:1 at rest.
 const BEAT_SQUASH=0.35;
-function gooStep3D(now){
+// ===== THE SLIME POURS OUT OF AN OPEN WALL (Flah 2026-12-22: "the slow fill of the volume ... if the slime spills out from a
+// wall breaking"). An open wall let the balls out and held the slime in. Now a gap opening on a tank with slime in it lets
+// up to SPILL.share of it go: the drops nearest the gap are drawn to it, still part of the lump (it stretches toward the hole),
+// go through, and fall away as one liquid the way the world's down is. The level drops with every drop that leaves, so the
+// sound opens as it pours; then the shape's own clock fills it back up (fillBeats, songBeats).
+const SPILL={share:0.3,secs:2.6,until:50,   // (bars: past that it holds tight, and the last stretch builds to the burst)
+  key:'',left:0,rate:0,acc:0,C:null,N:null,outs:[]};
+function spillGap(){if(edges._solid&&SOLID.planes.length){let k=-1;for(const f of _solidOpen){k=f;break;}if(k<0)return null;
+    const n=SOLID.planes[k].n,c=Math.cos(rot),s=Math.sin(rot);let d=SOLID.planes[k].d;if(edges._space==='curved'){const q=Math.min(0.95,d/HKR());d=q/(1+Math.sqrt(1-q*q))*HYP.RD;}
+    const N=[n[0]*c-n[1]*s,n[0]*s+n[1]*c,n[2]];return {key:'f'+k,N,C:[N[0]*d,N[1]*d,N[2]*d]};}
+  for(let i=0;i<edges.length;i++){const e=edges[i];if(!e.broken||(e.reform||0)>=0.55)continue;
+    if(e.cr){const dx=CX-e.ccx,dy=CY-e.ccy,l=Math.hypot(dx,dy)||1;return {key:'w'+i,N:[-dx/l,-dy/l,0],C:[e.ccx+dx/l*e.cr-CX,e.ccy+dy/l*e.cr-CY,0]};}
+    return {key:'w'+i,N:[-e.nx,-e.ny,0],C:[(e.ax+e.bx)/2-CX,(e.ay+e.by)/2-CY,0]};}
+  return null;}
+function spillTick(pooledN){const g=_imp||_labOn()?null:spillGap();
+  if(!g){SPILL.key='';SPILL.left=0;for(const p of particles)if(p.out===1)p.out=0;return;}   // healed: whatever had not left goes home
+  if(g.key!==SPILL.key){SPILL.key=g.key;SPILL.left=pooledN>12&&songBeats<SPILL.until*beatsPerBar()?Math.floor(pooledN*SPILL.share):0;SPILL.rate=SPILL.left/(SPILL.secs*60);SPILL.acc=0;}
+  SPILL.C=g.C;SPILL.N=g.N;
+  if(SPILL.left>0){SPILL.acc+=SPILL.rate;
+    while(SPILL.acc>=1&&SPILL.left>0){SPILL.acc--;SPILL.left--;let best=null,bd=1e18;
+      for(const p of particles){if(!p.pooled||p.out)continue;const dx=p.x-CX-g.C[0],dy=p.y-CY-g.C[1],dz=(p.z-0.5)*BOXD-g.C[2],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=p;}}
+      if(best)best.out=1;}}}
+// the shape's clock goes back to the slime that is left
+function spillClock(n){fillBeats=Math.min(fillBeats,n/Math.max(1,partCap())*(goo3D()?FILL_BARS*1.13:FILL_BARS)*beatsPerBar());}
+// a drop on its way: to the gap, through it, then out (true: it has just left)
+function spillMove(p){const C=SPILL.C,N=SPILL.N,x=p.x-CX,y=p.y-CY,z=(p.z-0.5)*BOXD,dx=C[0]+N[0]*24-x,dy=C[1]+N[1]*24-y,dz=C[2]+N[2]*24-z,d=Math.hypot(dx,dy,dz)||1;
+  p.vx=(p.vx+dx/d*0.5)*0.9;p.vy=(p.vy+dy/d*0.5)*0.9;p.vz=(p.vz+dz/d*0.5)*0.9;p.x+=p.vx;p.y+=p.vy;if(goo3D()){p.z+=p.vz/BOXD;gooContain3D(p);}else{p.z=0.5;bounceInside(p);}
+  if((p.x-CX-C[0])*N[0]+(p.y-CY-C[1])*N[1]+((p.z-0.5)*BOXD-C[2])*N[2]>0){p.out=2;p.pooled=false;p.age=0;return true;}return false;}
+// the slime that got out, one liquid (gooBurstStep), falling the way the world's down is; gone once it is far off
+function outsTick(){const O=SPILL.outs;O.length=0;for(const p of particles)if(p.out===2)O.push(p);if(!O.length)return;
+  if(O.length>6||!GOOB.rho0)GOOB.rho0=1.1;gooBurstStep([],O);let gone=false;
+  for(const p of O){p.age++;if(p.age>300||Math.hypot(p.x-CX,p.y-CY,(p.z-0.5)*BOXD)>R*3.2){p.gone=true;gone=true;}}
+  if(gone)particles=particles.filter(p=>!p.gone);}
+function gooStep3D(now){_gooIn=gooInner();
+  for(const p of particles){p.ox=p.x;p.oy=p.y;p.oz=p.z==null?0.5:p.z;}   // where each drop was: drawn between ticks, like the balls
   let pooledN=0;for(const p of particles)if(p.pooled)pooledN++;
   const L=lavaTick(pooledN),H=L.hearts,nh=1;LAVA.n=nh;
   const env=S.playing?Math.exp(-L.phase*10):0,cnt=[0,0,0],t=now*0.001;
   for(const p of particles)if(p.pooled&&p.h!=null&&p.h<nh)cnt[p.h]++;
   const core=cnt.map(c=>CORE3*Math.cbrt(Math.max(1,c)));LAVA.core=core;   // how big a packed heart of that many drops is
-  for(const p of particles){p.ox=p.x;p.oy=p.y;p.oz=p.z==null?0.5:p.z;}   // where each drop was: drawn between ticks, like the balls
-  for(const p of particles){if(p.d)continue;p.age++;if(p.vz==null)p.vz=0;if(p.z==null)p.z=0.5;
+  spillTick(pooledN);let left=0;
+  for(const p of particles){if(p.d||p.out===2)continue;p.age++;if(p.out===1){if(spillMove(p))left++;continue;}if(p.vz==null)p.vz=0;if(p.z==null)p.z=0.5;
     if(!p.pooled&&!p.fade&&(p.age>40||(p.age>10&&Math.hypot(p.vx,p.vy,p.vz)<1.2))){p.pooled=true;p.h=nearestHeart(p,nh);}
     if(p.pooled){if(p.r<PR3)p.r+=0.15;
       if(p.h==null||p.h>=nh||Math.random()<0.004)p.h=nearestHeart(p,nh);   // matter drifts between hearts that pass close
@@ -6077,9 +6352,12 @@ function gooStep3D(now){
       p.vx*=0.88;p.vy*=0.88;p.vz*=0.88;}
     else{p.vx+=gX;p.vy+=gY;p.vx*=0.985;p.vy*=0.992;p.vz*=0.96;}   // spray still flies and falls
     p.x+=p.vx;p.y+=p.vy;p.z+=p.vz/BOXD;gooContain3D(p);}
+  if(left){pooledN-=left;spillClock(pooledN);}
   dropStep3D(L,pooledN);
-  gooWake();relax3D();relax3D();
-  for(const p of particles)gooContain3D(p);
+  gooWake();relaxDrops(true,2);
+  for(const p of particles)if(!p.out)gooContain3D(p);
+  outsTick();
+  {let k=0;for(const p of particles)if(p.pooled)k++;measuredFill=Math.min(1,k/Math.max(1,partCap()*0.92));}   // the level, every tick (it was read every 10th drawn frame: a staircase, and frozen in a hidden tab)
   buildGooHash();}
 // the droplets (see THE SPRAY): fly, land, bead, slide home, run together, get eaten
 const _beads=[];let _swellBeat=null;
@@ -6166,7 +6444,7 @@ function hypSolidSub(b,isub,ts){
   b.x=CX+nu[0]*RB;b.y=CY+nu[1]*RB;b.z=nu[2]*RB/BOXD+0.5;
   if(sp>1e-9){b.vx=sp*du[0]/dl;b.vy=sp*du[1]/dl;b.vz=sp*du[2]/dl/BOXD;}
   if(hit>=0){const k=hit,n=P_[k].n,nx=n[0]*c-n[1]*s,ny=n[0]*s+n[1]*c,td=totalDegrees(),hue=(SOLID.deg[k]||0)/(td||1);
-    SOLID.flash[k]=1;for(const e of edges)if(e.face===k)e.flash=1;jitter(b);
+    SOLID.flash[k]=1;for(const e of edges)if(e.face===k)e.flash=1;jitter(b);offWall(b,nx,ny,n[2]);
     _splashZ=Math.max(0,Math.min(1,b.z));const nw=performance.now();
     if(b.mute){b.mute=0;splash(b.x,b.y,-nx,-ny,hue);}
     else if(!b.lastHit||nw-b.lastHit>60){b.lastHit=nw;
@@ -6208,6 +6486,7 @@ function solidSub(b,isub,ts){
       const goo=under?Math.min(1,(0.35+0.65*depth)*((1-b.visc)/0.2)):0;
       _hitPan=(b.x-CX)/stageHalfW();trigger(centsForDegree(SOLID.deg[k]||0),Math.min(1,Math.abs(hvn)/(ts||1))*(1-goo*0.45),goo);
       if(hit>=0)jitter(b);splash(b.x,b.y,-nx,-ny,hue);}
+    if(hit>=0)offWall(b,nx,ny,n[2]);
     _splashZ=0.5;}
   return false;}
 // ================================================================================================
@@ -6397,6 +6676,9 @@ function hypSub(b,isub,ts){
       _hitPan=(b.x-CX)/stageHalfW();trigger(e.cents,Math.min(1,Math.abs(hvn)*sp/(ts||1))*(1-goo*0.45),goo);
       splash(b.x,b.y,inx,iny,e.hue);}}
   return false;}
+const _tv=[0,0,0];   // a ball's heading before a substep: a sharp turn in it is a bounce
+function _touched(b){const w=(b.vz||0)*BOXD,a=Math.hypot(_tv[0],_tv[1],_tv[2])*Math.hypot(b.vx,b.vy,w);return a>1e-9&&(_tv[0]*b.vx+_tv[1]*b.vy+_tv[2]*w)<a*0.97;}
+function _mark(b,t){if(b.ct||Math.hypot(b.x-b.px,b.y-b.py)>BR*2.2)return;b.ct=t;b.hx=b.x;b.hy=b.y;b.hz=b.z||0;}
 function step(){
   sweepBadBalls();           // before any maths touches them this frame
   if(LAB&&LAB._hold)return; // a lesson has frozen the world to explain what just happened
@@ -6421,8 +6703,9 @@ function step(){
     // SUBSTEP the move so a fast ball (esp. high-octave shots at sp=R/7) can never leap past a wall in one frame.
     // move at most ~half a radius per micro-step, re-checking geometry each time = zero tunneling, ever.
     const dist0=Math.hypot(b.vx,b.vy),sub=Math.max(1,Math.min(8,Math.ceil(dist0/(BR*0.5)))),isub=1/sub;
-    let killed=false;
+    let killed=false;b.ct=0;
     for(let s=0;s<sub;s++){
+      if(s&&_touched(b))_mark(b,s/sub);_tv[0]=b.vx;_tv[1]=b.vy;_tv[2]=(b.vz||0)*BOXD;
       if(fillState==="fill"&&s3){const r=(edges._space==='curved'?hypSolidSub:solidSub)(b,isub,ts);if(r==='warp'){killed=true;break;}if(r){balls.splice(bi,1);killed=true;break;}continue;}  // see REAL SOLIDS
       if(fillState==="fill"&&edges._space==='curved'){if(hypSub(b,isub,ts)){balls.splice(bi,1);killed=true;break;}continue;}  // see THREE SPACES
       b.x+=b.vx*isub;b.y+=b.vy*isub;
@@ -6463,6 +6746,7 @@ function step(){
       }
     }
     if(killed)continue;
+    if(_touched(b))_mark(b,1);
     // ---- THE THIRD DIMENSION ----
     // The box has a front pane and a back pane, and a ball now travels between them as well as across.
     // The side walls are the shape pushed straight back, so hitting one is the same 2D check as ever --
@@ -6539,7 +6823,7 @@ function gridAhead(n){const out=[];let t=lastTick,c=tickCount;for(let i=0;i<n;i+
 // A spinning shape turns its walls into the ball's path, so then the flight is walked forward in the shape's own
 // turning frame, a few ticks at a time, until the ball first meets a wall.
 function hitTicks(b){let best=Infinity;
-  if(edges._space==='curved')return best;   // a curved path: not steered; the note still waits at most QWAIT for the grid
+  if(edges._space==='curved')return hypHitTicks(b);   // a curved path, exactly
   if(_imp)return impHitTicks(b);   // floating bars and seams: walked forward (see IMPOSSIBLE SHAPES)
   const solid=solid3D()&&!!edges._solid,w=_rotV;
   if(!solid&&VIEW.d3&&!_labOn()&&b.vz){const t=b.vz<0?b.z/(-b.vz*(b.tq||1)):(1-b.z)/(b.vz*(b.tq||1));if(t>=0)best=t;}   // the front and back panes
@@ -6551,6 +6835,24 @@ function hitTicks(b){let best=Infinity;
   const prev=W.map((q,k)=>room(0,k)),DT=4;
   for(let t=DT;t<=Math.min(best,320);t+=DT)for(let k=0;k<W.length;k++){const r=room(t,k);
     if(prev[k]>0&&r<=0){const hit=t-DT*r/(r-prev[k]);if(hit<best)best=hit;}prev[k]=r;}   // first wall the ball meets, between two samples by straight line
+  return best;}
+// THE CURVED TANKS KEEP TIME TOO (2026-12-22). Ticks until a ball in curved space next rings a wall. It flies a straight line of
+// that space: P cosh s + V sinh s on the hyperboloid (hypSub, hypSolidSub), so its distance to a wall with normal N is
+// a cosh s + b sinh s (a = P.N, b = V.N), and that reaches the ball's own size where a quadratic in e^s says. The walls turn
+// with the shape, so each is turned to where it will be then (three rounds settle it). These balls were never steered:
+// a note rang on the grid only by luck, or up to 100 ms after its bounce.
+function hypHitTicks(b){const solid=!!edges._solid&&solid3D(),RB=HYP.RD,ux=(b.x-CX)/RB,uy=(b.y-CY)/RB,uz=solid?((b.z==null?0.5:b.z)-0.5)*BOXD/RB:0,r2=ux*ux+uy*uy+uz*uz;
+  const vz=solid?(b.vz||0)*BOXD:0,sp=Math.hypot(b.vx,b.vy,vz);if(!(r2<0.99)||sp<1e-6)return Infinity;
+  const D=1-r2,wx=b.vx/sp,wy=b.vy/sp,wz=vz/sp,uw=ux*wx+uy*wy+uz*wz,P=[(1+r2)/D,2*ux/D,2*uy/D,2*uz/D],V=[2*uw/D,wx+2*ux*uw/D,wy+2*uy*uw/D,wz+2*uz*uw/D],ds=2*sp/RB,sr=Math.sinh(2*BR/RB);
+  let best=Infinity;const rx=Math.cos(rot),ry=Math.sin(rot),K=solid?HKR():1;
+  if(!solid&&VIEW.d3&&!_labOn()&&b.vz){const t=b.vz<0?b.z/(-b.vz*(b.tq||1)):(1-b.z)/(b.vz*(b.tq||1));if(t>=0)best=t;}   // the panes
+  const wall=(n0,n1,n2,n3)=>{let t=0;for(let k=0;k<3;k++){const c=Math.cos(_rotV*t),s=Math.sin(_rotV*t),x=n1*c-n2*s,y=n1*s+n2*c;   // N inward
+      const A=-P[0]*n0+P[1]*x+P[2]*y+P[3]*n3,B=-V[0]*n0+V[1]*x+V[2]*y+V[3]*n3,q=sr*sr-A*A+B*B;if(A<=sr||q<0)return;
+      const e=A+B,rt=Math.sqrt(q);let z;if(Math.abs(e)<1e-9)z=(A-B)/(2*sr);else{const z1=(sr-rt)/e,z2=(sr+rt)/e;z=Math.min(z1>1?z1:1e18,z2>1?z2:1e18);}
+      if(!(z<1e17))return;t=Math.log(z)/ds;}
+    if(t>=0&&t<best)best=t;};
+  if(solid)SOLID.planes.forEach((pl,k)=>{if(_solidOpen.has(k))return;const n=pl.n,l=Math.sqrt(Math.max(1e-12,1-(pl.d/K)*(pl.d/K)));wall(-pl.d/K/l,-(n[0]*rx-n[1]*ry)/l,-(n[0]*ry+n[1]*rx)/l,-n[2]/l);});
+  else for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue;wall(e.N[0],e.N[1],e.N[2],0);}
   return best;}
 // ticks until a ball on an impossible shape next rings a wall: straight flight to the first wall it meets (a floating
 // bar from either side), followed once through a seam if it reaches one first
@@ -6575,7 +6877,7 @@ function beatLock(b,now){
   if(!(n<1e5)){b.tq=tq+(1-tq)*0.2;b.tg=0;return;}
   if(n<4)return;   // too close to steer smoothly: hold course
   const left=n*FIXED,tHit=now+left,G=gridAhead(Math.min(400,2+Math.ceil((left*1.4)/Math.max(30,tickInterval()))));
-  const want=g=>tq*left/Math.max(1,g-now);
+  const want=g=>tq*left/Math.max(1,g-now-FIXED);   // (its note is booked a tick after its hit: ballAt)
   let tg=b.tg&&b.tg>now+FIXED*3&&Math.abs(want(b.tg)-1)<0.22?b.tg:0;   // keep aiming at the same line while it still works: no flip-flopping
   if(!tg){let bd=1e9;for(const g of G){if(g<=now+FIXED*2)continue;const w=want(g);const d=Math.abs(Math.log(w));if(Math.abs(w-1)<0.22&&d<bd){bd=d;tg=g;}if(g>tHit*1.0+left)break;}}
   if(!tg){b.tq=tq+(1-tq)*0.2;return;}
@@ -6589,11 +6891,11 @@ function transport(now){
   drumSchedule();
   clockSchedule();
   if(now-lastTick>=tickInterval()){lastTick=(now-lastTick>tickInterval()*3)?now:lastTick+tickInterval();tickCount++; // drift-free grid, stays on beat with drums
-    if(S.quantize&&pendingNotes.length){const seen=new Set();
+    if(S.quantize&&pendingNotes.length){const seen=new Set(),at=AC&&AC.state==='running'?acAt(lastTick):undefined;
       for(const p of pendingNotes){const k=Math.round(p.cents);if(seen.has(k))continue;seen.add(k);
         // (a gooed note never waits here any more: it plays as the ball hits, so the goo's smear off the beat
         // is one you can see as well as hear - see BOUNCES LAND ON THE BEAT)
-        playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,undefined,p.pan);sendMidi(p.cents,p.vel,p.imp);shepUnder(p.xs,p.vel,p.imp,false,p.pan);}
+        playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,at,p.pan);sendMidi(p.cents,p.vel,p.imp);shepUnder(p.xs,p.vel,p.imp,false,p.pan,at);}
       pendingNotes.length=0;}
   }
   // SLIME (auto) MODE = SPARSE & floaty, like the original rain that flowed nicely. one gentle note every ~2 beats,
@@ -6637,14 +6939,13 @@ function strokeSeg(e,i,N,extra){
 }
 function drawShape(){ctx.lineCap="round";
   if(fillState!=="fill"){const segs=curSegs||computeSegs();const N=segs.length;segs.forEach((e,i)=>strokeSeg(e,i,N,formGlow+burstFlash*0.3));ctx.shadowBlur=0;return;}
+  const da=-(typeof _rotV==='number'?_rotV:0)*(1-_alpha),turn=!VIEW.d3&&!_imp&&da;if(turn){ctx.save();ctx.translate(CX,CY);ctx.rotate(da);ctx.translate(-CX,-CY);}   // the walls between ticks, as the balls are drawn (they stepped at 60 Hz beside gliding balls)
   const N=edges.length;edges.forEach((e,i)=>{
     if(e.broken){
-      if(!e.reform)return;                                   // fully open gap — not drawn, balls pour through
-      e.reform=Math.min(1,e.reform+0.007);                  // ETHEREAL repair: grow the wall's presence back over ~2.5s
-      if(e.reform>=1){e.broken=false;e.reform=0;strokeSeg(e,i,N,formGlow);return;} // solid again
+      if(!e.reform)return;                                   // fully open gap — not drawn, balls pour through (it heals in wallUpkeep, on the tick)
       ctx.save();ctx.globalAlpha=e.reform;strokeSeg(e,i,N,formGlow*e.reform);ctx.restore();return; // fade it in
     }
-    strokeSeg(e,i,N,formGlow);});ctx.shadowBlur=0;}
+    strokeSeg(e,i,N,formGlow);});ctx.shadowBlur=0;if(turn)ctx.restore();}
 function drawDebris(){ctx.lineCap="round";ctx.lineWidth=7;
   for(const d of debris){if(d.life<=0)continue;const ca=Math.cos(d.ang),sa=Math.sin(d.ang);
     const ax=d.mx+(d.hx*ca-d.hy*sa),ay=d.my+(d.hx*sa+d.hy*ca),bx=d.mx-(d.hx*ca-d.hy*sa),by=d.my-(d.hx*sa+d.hy*ca);
@@ -6728,43 +7029,47 @@ function drawRipples(){for(let i=ripples.length-1;i>=0;i--){const r=ripples[i];
   ctx.strokeStyle=`rgba(255,255,255,${r.a.toFixed(3)})`;ctx.lineWidth=1.6;
   ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*0.32,0,0,7);ctx.stroke();
   r.r+=r.vr;r.a*=0.92;if(r.a<0.03)ripples.splice(i,1);}}
-// THE BROKEN-OUT GOO, DRAWN AS ONE LIQUID: real metaballs. Each drop adds a soft dot (a falloff sprite, 'lighter') to a
-// quarter-size field; the field is cut at a threshold, so drops that are close run together into one skin, a thin neck
-// between two blobs is a string, and a lone drop is a round bead (the classic metaball, Blinn 1982, done on a canvas as
-// blur-and-threshold, at half size). The skin is shaded by the field's depth: the chord's colour, deeper at the rim and lighter in the
-// thick middle, so it reads as a wet lump. It replaced softBlobs here, which stamped every drop as its own disc: once the
-// goo broke up, a heap of separate beads, gravel (2026-11-21 screenshots). Only the goo's box is read back.
-let _bbC=null,_bbX=null,_bbDot=null;
-function burstBlobs(){
-  const w=W>>1,h=H>>1;   // (half size: at a quarter the skin's edge was cut on 4 px steps and upscaled into stairs)
-  if(!_bbC||_bbC.width!==w||_bbC.height!==h){_bbC=document.createElement('canvas');_bbC.width=w;_bbC.height=h;_bbX=_bbC.getContext('2d',{willReadFrequently:true});}
-  if(!_bbDot){_bbDot=document.createElement('canvas');_bbDot.width=_bbDot.height=32;const d=_bbDot.getContext('2d'),g=d.createRadialGradient(16,16,0,16,16,16);
-    // (faint: the dots ADD, and a field that reaches 255 inside is a hard on/off mask with stair-step edges and no depth;
-    // at 0.2 a packed lump reads ~110 and a lone drop ~50, so the skin has a slope to soften and light)
-    g.addColorStop(0,'rgba(255,255,255,0.16)');g.addColorStop(0.35,'rgba(255,255,255,0.11)');g.addColorStop(0.7,'rgba(255,255,255,0.04)');g.addColorStop(1,'rgba(255,255,255,0)');d.fillStyle=g;d.fillRect(0,0,32,32);}
-  const X=_bbX;X.setTransform(1,0,0,1,0,0);X.globalCompositeOperation='source-over';X.clearRect(0,0,w,h);X.globalCompositeOperation='lighter';
-  let x0=w,y0=h,x1=0,y1=0;
-  for(const p of particles){const rr=Math.max(3,p.r*1.45),cx=p.x/2,cy=p.y/2;   // (the dot's reach: ~2.9 drop radii, so neighbours' dots overlap into a smooth field)
-    if(cx<-rr||cy<-rr||cx>w+rr||cy>h+rr)continue;X.drawImage(_bbDot,cx-rr,cy-rr,rr*2,rr*2);
+// THE SLIME THAT GOT OUT, DRAWN AS ONE WET LIQUID (metaballs, Blinn 1982). Every drop adds a soft dot to a quarter-size field;
+// the field is cut at a threshold, so close drops run into one skin, a thin neck is a string, a lone drop a bead. It is lit
+// like the slime in the tank (2026-12-22: it was the flat colour with a pale lip and a hard cut at the picture's edge, "a
+// cookie" beside the glossy lump it had just left): the field is the thickness, its slope is the way the skin faces, with a
+// soft light from the top left, a wet glint, a deeper see-through rim, and it fades out before the canvas ends. The field is
+// read small and smooth and shaded at half size between its samples, so there are no stairs. Only the goo's box is worked.
+let _bbC=null,_bbX=null,_bbDot=null,_bbF=null,_bbFX=null;
+// a wide soft copy of a field (a box blur run twice, running sums): a packed lump's own field is flat on top, its wide copy is a dome
+function domeOf(F,G,T,w,h,r){const pass=(a,b,n,m,sn,sm)=>{const k=1/(2*r+1);for(let j=0;j<m;j++){let s=0,o=j*sm;for(let i=0;i<=r&&i<n;i++)s+=a[o+i*sn];for(let i=0;i<n;i++){b[o+i*sn]=s*k;if(i+r+1<n)s+=a[o+(i+r+1)*sn];if(i-r>=0)s-=a[o+(i-r)*sn];}}};
+  pass(F,T,w,h,1,w);pass(T,G,h,w,w,1);pass(G,T,w,h,1,w);pass(T,G,h,w,w,1);}
+function burstBlobs(list){list=list||particles;const d3=VIEW.d3&&!_labOn()&&!_imp;   // (3D: each drop where it really is, seen through the tumbling box)
+  const w=W>>1,h=H>>1,fw=W>>2,fh=H>>2;
+  if(!_bbC){_bbC=document.createElement('canvas');_bbC.width=w;_bbC.height=h;_bbX=_bbC.getContext('2d');
+    _bbF=document.createElement('canvas');_bbF.width=fw;_bbF.height=fh;_bbFX=_bbF.getContext('2d',{willReadFrequently:true});
+    _bbDot=document.createElement('canvas');_bbDot.width=_bbDot.height=48;const d=_bbDot.getContext('2d'),g=d.createRadialGradient(24,24,0,24,24,24);
+    for(let i=0;i<=8;i++){const q=i/8,v=(1-q*q)*(1-q*q);g.addColorStop(q,'rgba(255,255,255,'+(0.2*v).toFixed(4)+')');}d.fillStyle=g;d.fillRect(0,0,48,48);}   // (faint: the dots add up, and the field must not clip inside a packed lump)
+  const X=_bbFX;X.globalCompositeOperation='source-over';X.clearRect(0,0,fw,fh);X.globalCompositeOperation='lighter';
+  let x0=fw,y0=fh,x1=0,y1=0;
+  for(const p of list){const a=p.ox==null?1:_alpha,qx=p.ox==null?p.x:p.ox+(p.x-p.ox)*a,qy=p.oy==null?p.y:p.oy+(p.y-p.oy)*a,z=p.z==null?0.5:p.z,q=d3?P3(qx,qy,p.oz==null?z:p.oz+(z-p.oz)*a):null;
+    const rr=Math.max(3,p.r*0.95*(q?q[2]:1)),cx=(q?q[0]:qx)/4,cy=(q?q[1]:qy)/4;
+    if(cx<-rr||cy<-rr||cx>fw+rr||cy>fh+rr)continue;X.drawImage(_bbDot,cx-rr,cy-rr,rr*2,rr*2);
     if(cx-rr<x0)x0=cx-rr;if(cy-rr<y0)y0=cy-rr;if(cx+rr>x1)x1=cx+rr;if(cy+rr>y1)y1=cy+rr;}
-  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(w,Math.ceil(x1));y1=Math.min(h,Math.ceil(y1));
-  if(x1<=x0||y1<=y0)return;
-  const bw=x1-x0,bh=y1-y0,img=X.getImageData(x0,y0,bw,bh),D=img.data,c=liqRGB,T=44,E=10;
-  let F=burstBlobs._f;if(!F||F.length<bw*bh)F=burstBlobs._f=new Uint8Array(bw*bh*2);
-  for(let i=0,j=0;j<bw*bh;i+=4,j++)F[j]=D[i];   // the field (one channel is enough: the dots are white)
-  for(let y=0,i=0;y<bh;y++)for(let x=0;x<bw;x++,i+=4){const j=y*bw+x,f=F[j];
-    if(f<T-E){D[i+3]=0;continue;}
-    const a=f>=T+E?1:(f-(T-E))/(2*E),k=Math.min(1,Math.max(0,(f-T)/80));   // edge alpha; how deep into the lump
-    // lit from the top left: the field's slope across the pixel (up-left minus down-right) is the surface facing the light
-    // (the field climbs INTO the goo, so a skin facing the top-left light is where the field rises toward the
-    // bottom right: down-right minus up-left; read 5 px apart, so it is the lump's shape, not each drop's bump)
-    const sl=(x>4&&y>4&&x<bw-5&&y<bh-5)?(F[j+5*bw+5]-F[j-5*bw-5])/45:0;
-    // body shade, and a glint on the lit slopes, both inside the skin only (k): on the rim's steep edge they drew a pale
-    // fuzzy fringe round every lump
-    const m=0.74+0.3*k+Math.max(-0.16,Math.min(0.16,sl*0.14))*k,g=Math.pow(Math.max(0,Math.min(1,(sl-0.35)*1.4)),1.5)*0.75*k;   // (the glint: wet, as the GL goo's clearcoat)
-    D[i]=Math.min(255,c[0]*m+(255-c[0]*m)*g);D[i+1]=Math.min(255,c[1]*m+(255-c[1]*m)*g);D[i+2]=Math.min(255,c[2]*m+(255-c[2]*m)*g);D[i+3]=Math.round(a*238);}
-  X.globalCompositeOperation='source-over';X.clearRect(0,0,w,h);X.putImageData(img,x0,y0);
-  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(_bbC,x0,y0,bw,bh,x0*W/w,y0*H/h,bw*W/w,bh*H/h);ctx.restore();}
+  x0=Math.max(0,Math.floor(x0)-1);y0=Math.max(0,Math.floor(y0)-1);x1=Math.min(fw,Math.ceil(x1)+1);y1=Math.min(fh,Math.ceil(y1)+1);
+  const bw=x1-x0,bh=y1-y0;if(bw<3||bh<3)return;
+  const D0=X.getImageData(x0,y0,bw,bh).data,n=bw*bh;let F=burstBlobs._f;if(!F||F.length<n)F=burstBlobs._f=new Float32Array(fw*fh);
+  // the thickness, smoothed once over its 8 neighbours: the lump's shape, not each drop's bump
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const j=y*bw+x,l=x?1:0,r=x<bw-1?1:0,u=y?bw:0,d=y<bh-1?bw:0;
+    F[j]=(4*D0[j*4+3]+2*(D0[(j-l)*4+3]+D0[(j+r)*4+3]+D0[(j-u)*4+3]+D0[(j+d)*4+3])+D0[(j-l-u)*4+3]+D0[(j+r-u)*4+3]+D0[(j-l+d)*4+3]+D0[(j+r+d)*4+3])/16;}
+  if(!burstBlobs._g||burstBlobs._g.length<n){burstBlobs._g=new Float32Array(fw*fh);burstBlobs._t=new Float32Array(fw*fh);}
+  const G=burstBlobs._g;domeOf(F,G,burstBlobs._t,bw,bh,5);
+  const ow=(bw-1)*2,oh=(bh-1)*2,img=_bbX.createImageData(ow,oh),D=img.data,T=34,E=9,fade=28;
+  let c=liqRGB;if(d3){const m=(c[0]+c[1]+c[2])/3;c=[c[0]+(255-c[0])*0.12,c[1]*0.94,c[2]*0.92].map(v=>Math.max(0,Math.min(255,m+(v-m)*1.35)));}   // the tank's own candy colour, not the washed average
+  for(let y=0,i=0;y<oh;y++){const fy=y>>1,ty=(y&1)*0.5+0.25,ey=Math.min(1,(oh-y+(fh-y1)*2)/fade,(y+y0*2)/fade);
+    for(let x=0;x<ow;x++,i+=4){const fx=x>>1,tx=(x&1)*0.5+0.25,j=fy*bw+fx,a=F[j],b=F[j+1],e=F[j+bw],g=F[j+bw+1],top=a+(b-a)*tx,bot=e+(g-e)*tx,f=top+(bot-top)*ty;
+      if(f<T-E){continue;}
+      const al=f>=T+E?1:(f-T+E)/(2*E),k=Math.min(1,(f-T+E)/95),gx=((b-a)*(1-ty)+(g-e)*ty)*0.05+(G[j+1]-G[j])*0.09,gy=(bot-top)*0.05+(G[j+bw]-G[j])*0.09,s=1.5*(1-k*0.45),   // the skin leans over at the rim and flattens on top
+        nz=1/Math.sqrt(1+(gx*gx+gy*gy)*s*s),nx=-gx*s*nz,ny=-gy*s*nz,L=Math.max(0,-0.42*nx-0.58*ny+0.7*nz),hl=Math.max(0,-0.24*nx-0.36*ny+0.9*nz),sp=Math.pow(hl,46)*0.72*Math.min(1,k*2.2),
+        m=0.7+0.4*L+0.08*k,ex=Math.min(1,(ow-x+(fw-x1)*2)/fade,(x+x0*2)/fade);
+      D[i]=Math.min(255,c[0]*m+(255-c[0]*m)*sp);D[i+1]=Math.min(255,c[1]*m+(255-c[1]*m)*sp);D[i+2]=Math.min(255,c[2]*m+(255-c[2]*m)*sp);D[i+3]=al*(0.66+0.24*k)*255*Math.max(0,Math.min(ex,ey));}}
+  _bbX.clearRect(0,0,w,h);_bbX.putImageData(img,0,0);
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(_bbC,0,0,ow,oh,x0*4+2,y0*4+2,ow*2,oh*2);ctx.restore();}
 function softBlobs(col,in3D){ // glossy goo: upscale metaballs + sweeping shine + wet top rim — dust ball no more (perf mode keeps just the base)
   loctx.clearRect(0,0,loC.width,loC.height);
   loctx.fillStyle=col;
@@ -6867,9 +7172,10 @@ function drawParticles(noDrops){ // the goo: floats as a blob while young, settl
       ctx.strokeStyle='rgba(255,255,255,0.45)';ctx.lineWidth=1.1;ctx.stroke();
     }else{surfY=null;softBlobs(LC.blob);} // young goo: a weightless blob hanging mid-shape, already slowing balls that pass through
     drawRipples();
-    if(!noDrops)for(const p of particles){if(p.pooled)continue; // fresh spray: crisp droplets in the note's own color, inside the glass
+    if(!noDrops)for(const p of particles){if(p.pooled||p.out)continue; // fresh spray: crisp droplets in the note's own color, inside the glass
       ctx.fillStyle=aurora(p.hue,58,0.95);ctx.beginPath();ctx.arc(p.x,p.y,2.2,0,7);ctx.fill();}
     ctx.restore();
+    if(!noDrops&&SPILL.outs.length)burstBlobs(SPILL.outs);   // what poured out of an open wall
   }else{ // broken open: goo spills free, no clip — it's escaping
     surfY=null;burstBlobs();drawRipples();
     if(!noDrops)for(const p of particles){if(p.pooled)continue;
@@ -7296,8 +7602,9 @@ function drawGoo3D(){if(fillState==="fill"&&goo3D()){
     // green slime near white again in this canvas view (the one without a graphics card)
     const f=slimeRGB(c.map(v=>v+(255-v)*0.25));
     softBlobs(`rgba(${f.map(v=>v|0).join(',')},.9)`,true);return;}
+  if(fillState!=="fill"&&!_imp){burstBlobs();return;}
   ctx.save();ctx.transform(...planeAt(0.5));drawParticles(true);ctx.restore();}
-function drawDroplets3D(){for(const p of particles){if(p.pooled)continue;const s=P3(p.x,p.y,p.z==null?0.5:p.z);
+function drawDroplets3D(){if(fillState==="fill"&&SPILL.outs.length&&!_imp)burstBlobs(SPILL.outs);for(const p of particles){if(p.pooled||p.out)continue;const s=P3(p.x,p.y,p.z==null?0.5:p.z);
   ctx.fillStyle=aurora(p.hue,58,0.95);ctx.beginPath();ctx.arc(s[0],s[1],2.2*s[2],0,7);ctx.fill();}}
 // each ball is a pre-painted sprite (glow + lit sphere + highlight), one per colour, painted once and
 // stamped every frame: a gradient built per ball per frame was what made 3D dearer than 2D on slow phones
@@ -7315,7 +7622,7 @@ function ballSprite(bh,under){const k=bh+(under?'u':'');let c=_ballSpr.get(k);if
 function drawBalls3D(){
   const order=balls.slice().sort((a,b)=>(b.z||0)-(a.z||0));
   for(const b of order){const tl=b.trail.length,bh=Math.round(b.hue*360),under=fillState==="fill"&&gooAt(b.x,b.y,b.z)>0.3;
-    let bx=lerpX(b),by=lerpY(b),bz=(b.pz==null?(b.z||0):b.pz+((b.z||0)-b.pz)*_alpha);
+    let bx=lerpX(b),by=lerpY(b),bz=lerpZ(b);
     if(b.px!=null&&Math.hypot(b.x-b.px,b.y-b.py)>BR*2.2){bx=b.x;by=b.y;bz=b.z||0;}
     const wv=wormView(b,performance.now());if(wv&&wv.hide)continue;   // in the other dimension
     if(wv&&wv.x!=null){bx=CX+wv.x;by=CY+wv.y;bz=wv.z/BOXD+0.5;}
@@ -7344,16 +7651,15 @@ function glEnsure(){if(GLV.api||GLV.loading||!GLV.want||!VIEW.d3)return;if(!glCa
 window.__glLost=()=>{GLV.want=false;if(GLV.api)GLV.api.show(false);GLV.api=null;};
 window.__gl=GLV;
 // what the canvas views do inside their drawing that the physics depends on, done here for the GL view
-// the wall upkeep drawShape() does for the flat views: a gap grows back, a struck wall fades
+// a gap grows back over ~2.5 s, on the physics tick (it was per drawn frame: twice as fast at 120 Hz, never in a hidden tab)
 function wallUpkeep(){if(fillState==="fill")for(const e of edges){if(e.broken&&e.reform){e.reform=Math.min(1,e.reform+0.007);if(e.reform>=1){e.broken=false;e.reform=0;}}}
   }   // (the flash fade that lived here is in draw(), on the clock)
 function glFrame(){viewTick();
-  wallUpkeep();
   if(!particles.length){surfY=null;mMask=null;_poolMode=false;measuredFill=Math.max(0,measuredFill-0.02);}
   else{liquidColor();if(fillState==="fill"&&(++mFrame%10===0||!mMask))measureFill();}
   for(let i=ripples.length-1;i>=0;i--){const r=ripples[i];r.r+=r.vr;r.a*=0.92;if(r.a<0.03)ripples.splice(i,1);}
   GLV.api.setLite(LITE);GLV.api.render();
-  if(fillState!=="fill"&&particles.length){ctx.save();ctx.transform(...planeAt(0.5));burstBlobs();ctx.restore();}   // the goo broken out: a liquid on the canvas over the GL tank (see burstBlobs)
+  if(fillState!=="fill"&&particles.length)burstBlobs();else if(SPILL.outs.length)burstBlobs(SPILL.outs);   // the goo broken out: a liquid on the canvas over the GL tank (see burstBlobs)
   }
 function draw(){
   // A FLASH FADES ON THE CLOCK, not per drawn frame: 0.86 a tick at 60 Hz, whatever the screen runs at (at 120 Hz, and in
@@ -7457,7 +7763,7 @@ function simTick(now){
     for(const q of particles){const x=q.x-CX,y=q.y-CY;q.x=CX+x*c-y*sn;q.y=CY+x*sn+y*c;const vx=q.vx||0,vy=q.vy||0;q.vx=vx*c-vy*sn;q.vy=vx*sn+vy*c;}}
   if(solidMorphTick())rebuild();    // a solid growing into the next one: the slice follows it
   curSegs=(fillState==="fill")?null:computeSegs();
-  wormTick();step();fillPhysics(now);
+  wallUpkeep();wormTick();step();fillPhysics(now);
 }
 // FIXED TIMESTEP: physics used to run once per drawn frame, so a 30fps phone moved balls half as fast
 // as a 60fps desktop (and a 144Hz monitor ran too fast). Now we run exactly 60 ticks per real second on
@@ -7469,8 +7775,12 @@ let _acc=0,_lastTick=0,_beatIdx=-1,_alpha=0,_lastDraw=0;const FIXED=1000/60,MAXT
 // repeat. Measured by sampling the drawn position: 19% duplicate frames at 60Hz and 28% at 120Hz,
 // which is the refresh rate of the hardware anyone would actually demo this on. The physics does not
 // change; the renderer just draws each ball _alpha of the way from where it was to where it is.
-const lerpX=(b)=>(b.px==null?b.x:b.px+(b.x-b.px)*_alpha);
-const lerpY=(b)=>(b.py==null?b.y:b.py+(b.y-b.py)*_alpha);
+// ...AND THROUGH THE WALL IT TOUCHED. A straight line from before a bounce to after it cuts the corner: the ball turned round short
+// of the glass (up to 4 px at 200 bpm). step() keeps where in the tick it touched (ct) and the spot (hx, hy, hz).
+const _lp=(a,h,c,t)=>t?(_alpha<t?a+(h-a)*_alpha/t:h+(c-h)*(_alpha-t)/Math.max(1e-6,1-t)):a+(c-a)*_alpha;
+const lerpX=(b)=>(b.px==null?b.x:_lp(b.px,b.hx,b.x,b.ct));
+const lerpY=(b)=>(b.py==null?b.y:_lp(b.py,b.hy,b.y,b.ct));
+const lerpZ=(b)=>(b.pz==null?(b.z||0):_lp(b.pz,b.hz,b.z||0,b.ct));
 function update(now){ // shared by the rAF loop (visible) and the worker heartbeat (hidden tab)
   if(!isFinite(now))now=_lastTick||performance.now();
   transport(now);
@@ -8452,7 +8762,7 @@ function autoBeat(step){
     if(bar%4===0&&AUTO.bars.length>=4){const L=AUTO.bars.length,sum=a=>a.reduce((x,y)=>x+y,0),n=sum(AUTO.bars),ballBars=sum(AUTO.bbs)/bpb,n4=sum(AUTO.bars.slice(L-4));
       const perBall=ballBars>1?n/ballBars:0,aim=autoAim();
       // ...and a slow trim for what that misses (a fresh ball has not sung yet, the room is a whole number of balls)
-      if(n4>0)AUTO.ki=Math.max(0.7,Math.min(1.5,AUTO.ki*Math.pow(aim/(n4/4),0.3)));
+      if(n4>0)AUTO.ki=Math.max(0.5,Math.min(1.5,AUTO.ki*Math.pow(aim/(n4/4),0.3)));
       AUTO.k0=AUTO.k;AUTO.kT=perBall>0?Math.max(0.12,Math.min(2,aim/perBall/7*AUTO.ki)):AUTO.kT;AUTO.g0=step;}}
   AUTO.k=AUTO.k0+(AUTO.kT-AUTO.k0)*Math.min(1,(step-AUTO.g0)/(4*bpb));
   // fewer notes means fewer balls, not only fewer new ones: balls only leave through an open wall, which a solid's
@@ -8745,7 +9055,8 @@ window.growBack=growBack;
     // off the tank too when a spot allows (a landscape phone's studio has the tank at the left edge); else off the controls only
     const t=cv.getBoundingClientRect(),offTank=([x,y])=>!(x<t.right&&x+w>t.left&&y<t.bottom&&y+h>t.top);
     const at=cands.find(c=>free(c)&&offTank(c))||cands.find(free)||cands[0];
-    chip.style.left=at[0]+'px';chip.style.top=at[1]+'px';
+    const was=chip.style.left+chip.style.top;chip.style.left=at[0]+'px';chip.style.top=at[1]+'px';
+    if(chip.style.left+chip.style.top!==was&&window._playCols)window._playCols();   // (play's side columns made room for it where it stood before)
     // a background mote already sitting where the button lands steps aside (the motes avoid buttons when THEY
     // are placed, but this button can move after them)
     document.querySelectorAll('.mote').forEach(m=>{const r=m.getBoundingClientRect();if(r.right>at[0]-6&&r.left<at[0]+w+6&&r.bottom>at[1]-6&&r.top<at[1]+h+6)m.style.display='none';});}
@@ -8784,10 +9095,10 @@ function phPush(t,i){_phQ.push(t,i);if(_phQ.length>128)_phQ.splice(0,_phQ.length
   if(!_phRaf&&!document.hidden)_phRaf=requestAnimationFrame(phPaint);}
 function phPaint(){_phRaf=0;if(!AC)return;
   const g=document.getElementById('stepGrid');
-  if(!g||!g.offsetWidth){_phQ.length=0;return;}              // nobody is looking at the grid
+  const tw=window._twStep;if(!g||(!g.offsetWidth&&!tw)){_phQ.length=0;return;}              // nobody is looking at the grid
   const now=AC.currentTime;let step=-2;
   while(_phQ.length&&_phQ[0]<=now){_phQ.shift();step=_phQ.shift();}
-  if(step!==-2){step=step%(16*kitBars());
+  if(step!==-2){step=step%(16*kitBars());if(tw)tw(step);
     if(step!==_phOn){
       g.querySelectorAll('.now').forEach(c=>c.classList.remove('now'));
       g.querySelectorAll('[data-i="'+step+'"]').forEach(c=>c.classList.add('now'));
@@ -9920,7 +10231,8 @@ const chillers=[]; // full-view slimes with cursor physics
   function tick(){
     const now=performance.now(),dt=Math.min(50,now-lastT);lastT=now;
     if(S.playing&&!drumOn)wBeat+=dt*S.bpm/60000;
-    if((++_lf%60)===0)relayout(); // catch mode/layout changes once a second (five rect reads a run; mode changes call _wormRelayout themselves)
+    if((++_lf%60)===0){const was=el.style.left+el.style.display;relayout();if(el.style.left+el.style.display!==was&&window._rgirlRelayout)window._rgirlRelayout();}   // (he moved: the girl on the floor steps clear of him)
+    // catch mode/layout changes once a second (five rect reads a run; mode changes call _wormRelayout themselves)
     // ground cycle: rest ~4 bars (only the head pokes), then rise & wiggle ~8 bars, loop
     const bt=beats(), bar=Math.floor(bt/4), cyc=((bar%12)+12)%12, up=cyc>=4||now<dblUntil;   // (a tap brings a resting worm up for his dance)
     rise+=((up?1:0)-rise)*(now<dblUntil?0.16:0.045);              // smooth emerge / sink (a tap: up quick, ~0.3 s)
@@ -10518,36 +10830,101 @@ let _lastStar=0;
 window.slimeStar=function(){}; // intentionally a no-op — a "win" is its own reward, not a leash
 // ---------- splash: three doors into one instrument (the required audio-unlock tap doubles as the choice) ----------
 (function(){
-  // learn = a note with a question-mark curve? no: keep them literal and childproof.
-  //   learn  -> a hand ringing a bell / a note with sparkles  => a single note + sparkle
-  //   play   -> the tank itself: a hexagon with a ball in it
-  //   studio -> faders
-  const _mc=(d)=>'<svg viewBox="0 0 34 34" width="42" height="42" fill="none" stroke="#5a4f78" stroke-width="2.3" '+
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
-  const MC_ICO={
-    learn:  _mc('<path d="M13 25V9l12-2.4V23"/><circle cx="9.5" cy="25.5" r="3.6"/><circle cx="21.5" cy="23.5" r="3.6"/>'), // two notes
-    play:   _mc('<path d="M17 4 L28 10.5 V23.5 L17 30 L6 23.5 V10.5 Z"/><circle cx="17" cy="17" r="3.2" fill="#5a4f78"/>'), // the tank
-    studio: _mc('<path d="M9 5v10M9 21v8M25 5v6M25 17v12"/><circle cx="9" cy="18" r="3"/><circle cx="25" cy="14" r="3"/>')  // faders
-  };
+  // THE FRONT DOOR IS A SHOW (Flah 2026-12-21: "more like the FM1 vibe ... load in and u get the sparkly arp intro thing and
+  // an animation of our slime guys havin fun ... highlighting each option should be more playful ... unique each one").
+  // The same story as the FM-1's power-on: the slime drops in, headphones land on him, a sparkly arp, the open major 7
+  // and the name. Each door is a little scene of its own and performs when it is pointed at, focused, or it is its turn.
+  const pic=(n,c)=>'<img class="'+(c||'')+'" src="'+n+'.png" alt="" draggable="false">';
+  const SCENE={
+    learn:'<i class="sdStep s1"></i><i class="sdStep s2"></i><i class="sdStep s3"></i><span class="sdHop">'+pic('minis/pear1')+'</span>',
+    play:'<svg class="sdTank" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="sdHex"><path d="M50 5 89 27.5 89 72.5 50 95 11 72.5 11 27.5Z"/></clipPath></defs>'+
+      '<path d="M50 5 89 27.5 89 72.5 50 95 11 72.5 11 27.5Z" fill="#fff" fill-opacity=".5"/><g clip-path="url(#sdHex)"><g class="sdGoo"><path d="M-40 60Q-27 52-14 60T12 60 38 60 64 60 90 60 116 60 142 60V160H-40Z" fill="#7fe0c0"/><path d="M-40 66Q-27 59-14 66T12 66 38 66 64 66 90 66 116 66 142 66V160H-40Z" fill="#4fc9a6"/></g></g>'+
+      '<g fill="none" stroke-width="5" stroke-linecap="round"><path d="M50 5 89 27.5" stroke="#f2a23a"/><path d="M89 27.5V72.5" stroke="#ef7fae"/><path d="M89 72.5 50 95" stroke="#9b7be6"/><path d="M50 95 11 72.5" stroke="#5aa9ee"/><path d="M11 72.5V27.5" stroke="#4fc9a6"/><path d="M11 27.5 50 5" stroke="#b6cf4a"/></g></svg>'+
+      '<span class="sdBall">'+pic('minis/pink3')+'</span>',
+    studio:pic('mixslime_bass','sdB1')+pic('mixslime_keys','sdB3')+pic('mixslime_drum','sdB2'),
+    tools:'<i class="sdBox"></i><span class="sdArm">'+pic('minis/violet2')+'</span>'};
+  const door=(m,name,sub)=>{const tool=m==='tools';
+    return '<div class="spDoor '+(tool?'':'modeCard mc-'+m+(last===m?' last':''))+'" '+(tool?'id="toolsCard"':'data-m="'+m+'"')+' data-door="'+m+'" role="button" tabindex="0">'+
+      '<span class="mcIco sdScene sd-'+m+'" aria-hidden="true">'+SCENE[m]+'</span><b>'+name+'</b><span class="sdSub">'+sub+'</span></div>';};
   const sp=document.createElement('div');sp.id='splash';
   let last='play';try{last=localStorage.getItem('slimehedron-mode')||'play';}catch(e){}
-  sp.innerHTML='<div class="bob" style="width:min(180px,46vw);height:min(180px,46vw);position:relative"><img src="slimelogo.png" alt="slimehedron" style="width:100%;height:100%;object-fit:contain;display:block"></div>'+
-    '<div class="splashWm">slimehedron<span class="dot">.</span></div>'+
-    '<div id="modeCards">'+
-    // an icon per door: a child who cannot read still has to be able to pick one.
-    '<div class="modeCard mc-learn'+(last==='learn'?' last':'')+'" data-m="learn"><span class="mcIco">'+MC_ICO.learn+'</span><b>learn</b><span>lessons, in order</span></div>'+
-    '<div class="modeCard mc-play'+(last==='play'?' last':'')+'" data-m="play"><span class="mcIco">'+MC_ICO.play+'</span><b>play</b><span>just press things</span></div>'+
-    '<div class="modeCard mc-studio'+(last==='studio'?' last':'')+'" data-m="studio"><span class="mcIco">'+MC_ICO.studio+'</span><b>studio</b><span>build a track</span></div>'+
-    '</div>'+
-    '<div id="toolsCard" role="button" tabindex="0"><b>tools</b><i>metronome &middot; chords &middot; circle of fifths &middot; drums</i></div>'+
-    '<div id="spResume"></div>'+
+  sp.innerHTML='<div class="spShow"><div class="splashWm" role="img" aria-label="slimehedron">'+
+      [...'slimehedron'].map((c,i)=>'<span aria-hidden="true" style="--i:'+i+'">'+c+'</span>').join('')+'<span class="dot" aria-hidden="true" style="--i:11">.</span></div>'+
+    '<div class="spBand">'+
+      '<button type="button" class="spSlime sB" data-sl="bass" title="play the bass" aria-label="the bass slime">'+pic('mixslime_bass')+'</button>'+
+      '<button type="button" class="spSlime sH" data-sl="hero" title="hear the tune" aria-label="the slime: hear the tune"><span class="spHero">'+pic('slimelogo')+
+        '<svg class="spPhones" viewBox="0 0 120 100" aria-hidden="true"><path d="M15 62C10 8 110 8 105 62" fill="none" stroke="#5b46a8" stroke-width="8" stroke-linecap="round"/><rect x="4" y="50" width="19" height="34" rx="9" fill="#ff9cc4" stroke="#5b46a8" stroke-width="4"/><rect x="97" y="50" width="19" height="34" rx="9" fill="#ff9cc4" stroke="#5b46a8" stroke-width="4"/></svg></span></button>'+
+      '<button type="button" class="spSlime sD" data-sl="drum" title="play the drums" aria-label="the drum slime">'+pic('mixslime_drum')+'</button>'+
+      '<button type="button" class="spSlime sK" data-sl="keys" title="play the keys" aria-label="the keys slime">'+pic('mixslime_keys')+'</button>'+
+    '</div></div>'+
+    '<div class="spGo"><div id="modeCards">'+door('learn','learn','lessons, in order')+door('play','play','just press things')+
+      door('studio','studio','build a track')+door('tools','tools','beat, keys, chords')+'</div>'+
+    '<div id="spResume"></div></div>'+
+    '<div class="spFoot">'+
     // The adult standing behind the child decides whether this ever gets opened again, and nothing on
     // the front door told them what it is. One line, every word of it checkable, no marketing.
     '<div id="spPitch">free &middot; no account &middot; no ads &middot; nothing is tracked &middot; works offline</div>'+
     '<div id="spShareRow"><button id="shareApp" title="share slimehedron with a friend"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 L20 5 L15 20 L11 13 Z"/></svg><span>share slimehedron</span></button></div>'+
-    '<div class="spCredit">© 2026 FlahMusic · <a href="https://github.com/FlahMusic/Slimehedron" target="_blank" rel="noopener">source</a> · <a href="https://github.com/FlahMusic/Slimehedron/blob/main/LICENSE" target="_blank" rel="noopener">license</a> · <a id="spSupport" href="https://ko-fi.com/flahmusic" target="_blank" rel="noopener">☕ support</a><br><a href="teachers/">for grown-ups</a> · <a href="privacy.html">privacy</a></div>'; // credit + license link + tip jar
+    '<div class="spCredit">© 2026 FlahMusic · <a href="https://github.com/FlahMusic/Slimehedron" target="_blank" rel="noopener">source</a> · <a href="https://github.com/FlahMusic/Slimehedron/blob/main/LICENSE" target="_blank" rel="noopener">license</a> · <a id="spSupport" href="https://ko-fi.com/flahmusic" target="_blank" rel="noopener">☕ support</a><br><a href="teachers/">for grown-ups</a> · <a href="privacy.html">privacy</a></div></div>';
   document.body.appendChild(sp);
-  function boot(m){sp.classList.add('gone');setTimeout(()=>sp.remove(),600);
+  // ---- its sounds. A browser keeps a page silent until it is touched, so the arp plays on load where it is allowed and
+  // otherwise with the first tap on the slimes. Pointing at a door plays only once sound is already on.
+  const calm=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
+  let _shown=0;const SPT=[];const at=(ms,f)=>SPT.push(setTimeout(f,ms));
+  const awake=()=>{try{return !!AC&&AC.state==='running'&&!window.__noAudio;}catch(e){return false;}};
+  function bell(m,ms,vel,len){try{const t=AC.currentTime+0.02+(ms||0)/1000,f=440*Math.pow(2,(m-69)/12),g=AC.createGain(),o=AC.createOscillator(),p=AC.createOscillator(),pg=AC.createGain(),d=len||0.5;
+    o.type='sine';o.frequency.value=f;p.frequency.value=f*3;pg.gain.setValueAtTime(f*1.6*(vel||0.5),t);pg.gain.exponentialRampToValueAtTime(1,t+Math.min(0.28,d));p.connect(pg);pg.connect(o.frequency);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.17*(vel||0.5),t+0.006);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(master||AC.destination);o.start(t);p.start(t);o.stop(t+d+0.05);p.stop(t+d+0.05);}catch(e){try{oops('splash bell: '+e.message);}catch(_){}}}
+  const drum=(v,ms,a)=>{try{dHit(v,AC.currentTime+0.02+(ms||0)/1000,a||0.7,true);}catch(e){}};
+  const ARP=[79,84,88,91,95,93,91,88,86];   // the FM-1's jingle (slime.c SL_JINGLE), note for note
+  function star(host,i,m){if(calm())return;const e=document.createElement('i');e.className='spStar';const a=-0.35-(i/8)*2.45,r=host.clientWidth*0.62;
+    e.style.cssText='--x:'+(Math.cos(a)*r).toFixed(0)+'px;--y:'+(Math.sin(a)*r).toFixed(0)+'px;--h:'+((m*30)%360);host.appendChild(e);setTimeout(()=>e.remove(),900);}
+  const kick=(el,c,ms)=>{if(!el)return;el.classList.remove(c);el.classList.add('in');   /* (playing means he is on the stage: on a slow load a letter rang before its entrance, then made it) */
+    void el.offsetWidth;el.classList.add(c);setTimeout(()=>el.classList.remove(c),ms);};
+  const hero=sp.querySelector('.sH'),slimeOf=k=>sp.querySelector('[data-sl="'+k+'"]');
+  // the tune: nine sparkles, then everybody lands on the chord
+  function jingle(delay){const d=delay||0,loud=awake();
+    if(loud){ARP.forEach((m,i)=>bell(m,d+i*100,0.55,0.55));[48,55,64,71].forEach(m=>bell(m,d+940,0.42,2));[[88,0],[95,150],[98,350]].forEach(([m,x])=>bell(m,d+940+x,0.5,1.4));bell(36,d+940,0.8,1.3);drum('K',d+940,0.6);drum('h',d+940,0.4);}
+    ARP.forEach((m,i)=>at(d+i*100,()=>{star(hero,i,m);const L=sp.querySelectorAll('.splashWm span');kick(L[i],'ding',420);if(L[i+2]&&i===8)kick(L[i+2],'ding',420);}));
+    at(d,()=>kick(hero,'groove',1000));at(d+940,()=>sp.querySelectorAll('.spSlime').forEach(e=>kick(e,'jump',620)));}
+  // each slime plays its own part when it is tapped
+  const PART={hero:()=>jingle(0),
+    bass:()=>{[36,43,48,43].forEach((m,i)=>bell(m,i*170,1,0.42));},
+    drum:()=>{drum('K',0,0.9);drum('h',140,0.6);drum('s',280,0.8);drum('h',420,0.6);drum('K',490,0.7);drum('s',600,0.8);},
+    keys:()=>{[[60,64,67,71],[62,65,69,72]].forEach((c,i)=>c.forEach((m,k)=>bell(m,i*340+k*14,0.45,0.7)));}};
+  // ...and each door does its own thing: up the steps, the tank fills, the band hits, the tick
+  const ACT={learn:()=>[60,64,67].forEach((m,i)=>bell(m,60+i*190,0.55,0.4)),
+    play:()=>[72,67,76,79,84].forEach((m,i)=>bell(m,i*95,0.45,0.35)),
+    studio:()=>{drum('K',0,0.7);bell(36,0,0.8,0.4);[60,64,67,71].forEach(m=>bell(m,170,0.35,0.5));drum('s',340,0.6);drum('h',170,0.4);},
+    tools:()=>{for(let i=0;i<4;i++)drum(i?'h':'r',i*190,0.55);}};
+  let _turn=0,_idle=null,_lastAct='',_lastAt=0;
+  function perform(k,sound){const el=sp.querySelector('[data-door="'+k+'"]');if(!el)return;const now=performance.now();
+    if(!calm())kick(el,'go',1300);
+    if(sound&&awake()&&(k!==_lastAct||now-_lastAt>900)){_lastAct=k;_lastAt=now;ACT[k]();}}
+  sp.querySelectorAll('.spDoor').forEach(el=>{const k=el.dataset.door;
+    el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){_turn=performance.now();perform(k,true);}});
+    el.addEventListener('focus',()=>{if(el.matches(':focus-visible')){_turn=performance.now();perform(k,true);}});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enter(k);}});});
+  // a finger never hovers: with nobody pointing at them the doors take turns
+  let _di=0;_idle=setInterval(()=>{if(!sp.isConnected||sp.classList.contains('gone')){clearInterval(_idle);return;}
+    if(document.hidden||performance.now()-_turn<4000)return;perform(['learn','play','studio','tools'][_di++%4],false);},1900);
+  // THE INTRO. A second visit in the same tab starts from the end of it.
+  (function(){let seen=0;try{seen=+sessionStorage.getItem('slimehedron-intro')||0;sessionStorage.setItem('slimehedron-intro','1');}catch(e){}
+    if(seen||calm()||/[?&](m|mode|l|lesson)=/.test(location.search))return;
+    /* each one comes in ONCE: without .in, a letter that rang (.ding) or a slime that jumped came in all over again */
+    const came=e=>{if(/^sp(Drop|InL|InR|Phones|Name)$/.test(e.animationName))e.target.classList.add('in');};
+    sp.addEventListener('animationend',came);sp.addEventListener('animationcancel',came);
+    sp.classList.add('intro');at(3000,()=>sp.classList.remove('intro'));
+    let ok=false;try{const c=new (window.AudioContext||window.webkitAudioContext)();ok=c.state==='running';c.close();}catch(e){}
+    if(ok)try{initAudio();}catch(e){}
+    at(1160,()=>{if(_shown)return;_shown=awake()?1:0;jingle(0);});})();
+  function enter(k){ // the door does its thing as you go through it
+    const el=sp.querySelector('[data-door="'+k+'"]');
+    if(el){const r=el.getBoundingClientRect();sp.style.transformOrigin=(r.left+r.width/2)+'px '+(r.top+r.height/2)+'px';}
+    if(k==='tools'){window.__openTools=1;boot('studio');}else boot(k);
+    if(awake()&&k!=='play')ACT[k]();}   // play opens silent: its first sound is the child's own (ADR 0005)
+  function boot(m){sp.classList.add('gone');SPT.forEach(clearTimeout);clearInterval(_idle);setTimeout(()=>sp.remove(),600);
     if(window.__openTools){window.__openTools=0;setTimeout(()=>{try{window._toolsMenu();}catch(e){}},700);}
     enableMotion();initAudio();if(AC&&AC.state==="suspended")AC.resume();
     applyMode(m);
@@ -10633,11 +11010,15 @@ window.slimeStar=function(){}; // intentionally a no-op — a "win" is its own r
     }catch(e){}
   })();
   sp.addEventListener('pointerdown',e=>{
-    if(e.target.closest('#toolsCard')){window.__openTools=1;boot('studio');return;} // tools ride on a live studio
+    if(e.target.closest('#toolsCard')){enter('tools');return;} // tools ride on a live studio
     const carry=e.target.closest('#spCarry');        // ...and neither is the carry-on chip: it is a lesson
     if(carry){window.__deepLesson=carry.dataset.u;boot('learn');return;}
-    const card=e.target.closest('.modeCard[data-m]');
-    boot(card?card.dataset.m:last);}); // tap a door to choose — tap anywhere else to resume where you left off
+    const card=e.target.closest('.modeCard[data-m]');if(card){enter(card.dataset.m);return;}
+    // anywhere else: sound wakes up and somebody plays
+    const sl=e.target.closest('.spSlime'),k=sl?sl.dataset.sl:'hero';initAudio();
+    const go=()=>{_shown=1;kick(slimeOf(k),k==='hero'?'groove':'jump',620);PART[k]();};
+    if(AC&&AC.state==='suspended'){const p=AC.resume();if(p&&p.then)p.then(go,()=>{});else go();}else go();});
+  sp.addEventListener('keydown',e=>{const sl=e.target.closest('.spSlime');if(!sl||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();sl.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));});
   // ?m=learn&l=addti  — a teacher puts one URL on the board and every child lands on the same screen,
   // with no account, no class code and no setup. Cheapest line in the file; the only route to a class.
   try{
@@ -10669,16 +11050,14 @@ window.slimeStar=function(){}; // intentionally a no-op — a "win" is its own r
 //  already running -- nothing here has to re-plumb the app.
 // ================================================================================================
 (function(){
-  const ic=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+  const im=(n,c)=>'<img class="'+(c||'')+'" src="'+n+'.png" alt="" draggable="false">';
+  const HUES=['#ff9cc4','#ffb38a','#ffd25e','#d6e27a','#a5df8c','#7bd6b6','#7ccfe6','#8fb8fb','#a9a4f7','#c9a4f2','#e7a0e3','#ffa3b8'];
+  const wheelPic='<svg class="tpWheel" viewBox="0 0 100 100" aria-hidden="true">'+HUES.map((h,i)=>{const a=i/12*2*Math.PI;return '<circle cx="'+(50+38*Math.sin(a)).toFixed(1)+'" cy="'+(50-38*Math.cos(a)).toFixed(1)+'" r="9" fill="'+h+'"/>';}).join('')+'</svg>';
   const TOOLS={
-    metro: {name:'Metronome', sub:'a steady click to play along to', tint:'#9fe6cf',
-            ico:ic('<path d="M9 3h6l4 18H5L9 3z"/><path d="M12 17V7"/>')},
-    cof:   {name:'Circle of fifths', sub:'how the keys sit next to each other', tint:'#c4a9f5',
-            ico:ic('<circle cx="12" cy="12" r="9"/><path d="M12 3v4M19.8 8.5l-3.8 1.3M16.7 19.4l-2.3-3.3M7.3 19.4l2.3-3.3M4.2 8.5l3.8 1.3"/>')},
-    chord: {name:'Chords', sub:'build a progression and hear it', tint:'#ffb6d6',
-            ico:ic('<circle cx="6" cy="17" r="2.6"/><circle cx="12" cy="14" r="2.6"/><circle cx="18" cy="11" r="2.6"/><path d="M6 14.4V6l12-2.5v8"/>')},
-    drums: {name:'Drum machine', sub:'tap out a beat, step by step', tint:'#ffd3a8',
-            ico:ic('<path d="M3 9h18v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><ellipse cx="12" cy="9" rx="9" ry="3"/><path d="M7 12v3M12 12v3M17 12v3"/>')}
+    metro: {name:'Metronome', tint:'#ffd9a3', edge:'#d39a4c', scene:'<i class="sdBox"></i><span class="sdArm">'+im('minis/violet2')+'</span>'},
+    cof:   {name:'Circle of fifths', tint:'#c9bdfb', edge:'#8a74d8', scene:wheelPic+im('minis/grn','tpMid sm')},
+    chord: {name:'Chords', tint:'#ffc0d9', edge:'#d97aa6', scene:'<span class="tpPile">'+im('minis/teal2')+im('minis/orange')+im('minis/pink3')+'</span>'},
+    drums: {name:'Drum machine', tint:'#a9ecd6', edge:'#4fae92', scene:im('mixslime_drum','tpMid jam')}
   };
   const ov=document.createElement('div');ov.id='toolsOv';document.body.appendChild(ov);
   let borrowed=null;            // {node, home, next} so the node goes back exactly where it was
@@ -10691,93 +11070,169 @@ window.slimeStar=function(){}; // intentionally a no-op — a "win" is its own r
     borrowed={node:n, home:n.parentNode, next:n.nextSibling, wasHidden:n.hidden};
     n.hidden=false; host.appendChild(n); return true; };
 
-  const close=()=>{ stopMetro(); giveBack(); ov.classList.remove('on'); ov.innerHTML='';
+  // A tool plays only its own part: the band or the slime another tool does not need rests until it closes.
+  let rested=[];
+  const rest=(on,btn)=>{try{if(on&&$(btn)){$(btn).click();rested.push(btn);}}catch(e){}};
+  const wake=()=>{rested.forEach(b=>{try{$(b).click();}catch(e){}});rested=[];};
+  let mRaf=0,watch=0;
+  const quiet=()=>{ stopMetro(); clearInterval(watch); watch=0; window._twStep=null; wake(); try{if(S.playing)setPlaying(false);}catch(e){} giveBack(); };
+  const close=()=>{ quiet(); ov.classList.remove('on'); ov.innerHTML='';
     document.body.classList.remove('tools-on'); };
   window._toolsClose=close;
 
-  function shell(title,bodyHTML){
-    ov.innerHTML='<div class="twCard"><div class="twHead"><button class="twX" data-tw="back" aria-label="back" title="back">&#8592;</button>'+
+  function shell(title,bodyHTML,cls){
+    ov.innerHTML='<div class="twCard"><div class="twHead"><button class="twX" data-tw="back" aria-label="back to the tools" title="back">&#8592;</button>'+
       '<b>'+title+'</b><button class="twX" data-tw="exit" aria-label="close tools" title="close tools">&#10005;</button></div>'+
-      '<div class="twBody">'+bodyHTML+'</div></div>';
+      '<div class="twBody '+(cls||'')+'">'+bodyHTML+'</div></div>';
   }
   function menu(){
-    stopMetro(); giveBack();
-    ov.innerHTML='<div class="twCard"><div class="twHead"><b>Tools</b>'+
+    quiet();
+    ov.innerHTML='<div class="twCard"><div class="twHead"><span style="width:56px"></span><b>Tools</b>'+
       '<button class="twX" data-tw="exit" aria-label="close tools" title="close tools">&#10005;</button></div>'+
       '<div class="twGrid">'+Object.keys(TOOLS).map(k=>{const T=TOOLS[k];
-        return '<button class="twPick" data-tool="'+k+'" style="--tt:'+T.tint+'">'+T.ico+
-               '<b>'+T.name+'</b><i>'+T.sub+'</i></button>';}).join('')+'</div></div>';
+        return '<button class="twPick" data-tool="'+k+'" style="--tt:'+T.tint+';--te:'+T.edge+'"><span class="sdScene" aria-hidden="true">'+T.scene+'</span><b>'+T.name+'</b></button>';}).join('')+'</div></div>';
   }
   window._toolsMenu=()=>{document.body.classList.add('tools-on');ov.classList.add('on');menu();};
+  const say=(m,ms,vel,len)=>{try{initAudio();if(AC.state==='suspended')AC.resume();playSynth(440*Math.pow(2,(m-69)/12),vel||84,0.6,len||0.9,true,AC.currentTime+0.01+(ms||0)/1000);}catch(e){try{oops('tools: '+e.message);}catch(_){}}};
+  const chordSay=(pc,qual)=>{const b=48+((pc%12)+12)%12;(CQUAL[qual]||CQUAL.maj).forEach((iv,i)=>say(b+iv+(b<52?12:0),i*16,78,1.2));};
 
-  // ---------- METRONOME (the one genuinely new instrument) ----------
-  let mTimer=null,mBeat=0,mSig=4;
-  function click(acc){ try{ if(!AC)return;
-      const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
-      o.type='square'; o.frequency.setValueAtTime(acc?1600:1050,t);
+  // ---------- METRONOME ----------
+  // Its clicks are booked ahead on the audio clock (it was a setInterval, which drifts and stumbles when the page is busy);
+  // the slime on the arm and the slimes in the row read the same clock, so they land with the click you hear.
+  const SPEED=[[60,'very slow'],[76,'slow'],[108,'walking'],[132,'quick'],[168,'fast'],[999,'very fast']];
+  const speedWord=v=>SPEED.find(x=>v<x[0])[1];
+  let mTimer=null,mSig=4,mNext=0,mN=0,mLog=[],mFrom=-1;
+  function click(t,acc){ try{ if(!AC)return;
+      const o=AC.createOscillator(),g=AC.createGain();
+      o.type='triangle'; o.frequency.setValueAtTime(acc?1760:1174.7,t);o.frequency.exponentialRampToValueAtTime(acc?1500:1000,t+0.03);
       g.gain.setValueAtTime(0.0001,t);
-      g.gain.exponentialRampToValueAtTime(acc?0.28:0.16,t+0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001,t+0.055);
-      o.connect(g);g.connect(master||AC.destination);o.start(t);o.stop(t+0.07);
+      g.gain.exponentialRampToValueAtTime(acc?0.5:0.3,t+0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.07);
+      o.connect(g);g.connect(master||AC.destination);o.start(t);o.stop(t+0.08);
     }catch(e){} }
+  window._twMetro=()=>mLog.slice();   // readable: dev-tools checks the clicks are even and the arm turns on them
   function paintBeats(){ const w=document.getElementById('twBeats'); if(!w)return;
     w.innerHTML=Array.from({length:mSig},(_,i)=>'<i class="'+(i===0?'acc':'')+'"></i>').join(''); }
-  function stopMetro(){ if(mTimer){clearInterval(mTimer);mTimer=null;}
-    const b=document.querySelector('[data-tw="mstart"]'); if(b){b.classList.remove('on');b.textContent='start';} }
-  function startMetro(){ stopMetro(); mBeat=0;
-    const tick=()=>{ const w=document.getElementById('twBeats'); if(w){[...w.children].forEach((e,i)=>e.classList.toggle('on',i===mBeat));}
-      click(mBeat===0); mBeat=(mBeat+1)%mSig; };
-    tick(); mTimer=setInterval(tick,60000/(S.bpm||90));
+  function stopMetro(){ if(mTimer){clearInterval(mTimer);mTimer=null;} cancelAnimationFrame(mRaf);mLog=[];mFrom=-1;
+    const b=document.querySelector('[data-tw="mstart"]'); if(b){b.classList.remove('on');b.textContent='start';}
+    const a=document.getElementById('mtArm');if(a)a.style.transform='';
+    const w=document.getElementById('twBeats');if(w)[...w.children].forEach(e=>e.classList.remove('on')); }
+  function startMetro(){ stopMetro(); try{initAudio();if(AC.state==='suspended')AC.resume();}catch(e){}
+    mN=0;mNext=AC.currentTime+0.06;
+    const book=()=>{const P=60/(S.bpm||90);if(mNext<AC.currentTime-0.2)mNext=AC.currentTime+0.05;
+      while(mNext<AC.currentTime+0.18){click(mNext,mN%mSig===0);mLog.push({t:mNext,n:mN,P});if(mLog.length>12)mLog.shift();mN++;mNext+=P;}};
+    book(); mTimer=setInterval(book,40);
+    const lat=()=>{try{return AC.outputLatency||AC.baseLatency||0;}catch(e){return 0;}},still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw=()=>{mRaf=requestAnimationFrame(draw);const now=AC.currentTime-lat();let c=null;for(const e of mLog)if(e.t<=now)c=e;if(!c)return;
+      const a=document.getElementById('mtArm'),u=Math.min(1,(now-c.t)/c.P),side=c.n%2?1:-1;
+      if(a&&!still)a.style.transform='rotate('+(side*27*Math.cos(Math.PI*u)).toFixed(2)+'deg)';   // it turns round on the click
+      if(c.n!==mFrom){mFrom=c.n;const w=document.getElementById('twBeats');if(w)[...w.children].forEach((e,i)=>e.classList.toggle('on',i===c.n%mSig));}};
+    draw();
     const b=document.querySelector('[data-tw="mstart"]'); if(b){b.classList.add('on');b.textContent='stop';} }
+  const tempoRow=()=>'<div class="twPlate twTempo"><div class="twNum"><span class="twBig" id="twBpm">'+Math.round(S.bpm||90)+'</span><span class="twWord" id="twWord">'+speedWord(S.bpm||90)+'</span></div>'+
+      '<button class="twBtn alt" data-tw="slower" title="slower" aria-label="slower" style="padding:0">&minus;</button><input type="range" id="twTempo" min="40" max="200" step="1" value="'+Math.round(S.bpm||90)+'" aria-label="tempo">'+
+      '<button class="twBtn alt" data-tw="faster" title="faster" aria-label="faster" style="padding:0">+</button></div>';
   function metroUI(){
     shell(TOOLS.metro.name,
-      '<div class="twRow"><div class="twBig" id="twBpm">'+Math.round(S.bpm||90)+'</div>'+
-      '<label for="twTempo">tempo</label><input type="range" id="twTempo" min="40" max="200" step="1" value="'+Math.round(S.bpm||90)+'" aria-label="tempo"></div>'+
-      '<div id="twBeats"></div>'+
-      '<div class="twRow"><button class="twBtn" data-tw="mstart">start</button>'+
-      [2,3,4,6].map(n=>'<button class="twBtn'+(n===mSig?' on':'')+'" data-tw="msig" data-n="'+n+'" title="'+n+' beats in a bar">'+n+'/4</button>').join('')+
-      '</div><p class="twNote">The first beat of every bar is the loud one. Count along with it out loud.</p>');
+      '<button class="mtStage" data-tw="mslime" title="start or stop" aria-label="start or stop the metronome"><svg class="mtBox" viewBox="0 0 72 100" aria-hidden="true"><path d="M27 4Q36 0 45 4L69 92Q70 99 62 99H10Q2 99 3 92Z" fill="#e9a566" stroke="#a9672f" stroke-width="2.4"/><path d="M29 13H43L53 72H19Z" fill="#fff3dc" stroke="#c98a4e" stroke-width="1.6"/><path d="M8 82H64" stroke="#a9672f" stroke-width="2"/></svg>'+
+        '<span class="mtArm" id="mtArm">'+im('minis/violet2')+'</span></button>'+
+      '<div class="mtSide"><div id="twBeats"></div>'+tempoRow()+
+      '<div class="twRow"><button class="twBtn go" data-tw="mstart">start</button><button class="twBtn pk" data-tw="mtap">tap the speed</button></div>'+
+      '<div class="twRow" role="group" aria-label="beats in a bar">'+[2,3,4,6].map(n=>'<button class="twBtn'+(n===mSig?' on':'')+'" data-tw="msig" data-n="'+n+'" title="'+n+' beats in a bar" aria-label="'+n+' beats in a bar" aria-pressed="'+(n===mSig)+'">'+n+'</button>').join('')+'</div></div>','two');
     paintBeats();
   }
-  // ---------- the three borrowed panels ----------
-  function hostUI(title,sel,extra,note){
-    shell(title,(extra||'')+'<div class="twHost"></div>'+(note?'<p class="twNote">'+note+'</p>':''));
-    const host=ov.querySelector('.twHost');
-    if(!borrow(sel,host))host.innerHTML='<p class="twNote">that panel is not available on this build</p>';
-  }
-  const tempoRow=()=>'<div class="twRow"><div class="twBig" id="twBpm">'+Math.round(S.bpm||90)+'</div>'+
-      '<label for="twTempo">tempo</label><input type="range" id="twTempo" min="40" max="200" step="1" value="'+Math.round(S.bpm||90)+'" aria-label="tempo"></div>';
+  const setT=v=>{v=Math.max(40,Math.min(200,Math.round(v)));try{setBpm(v);}catch(err){S.bpm=v;}
+    const n=document.getElementById('twBpm'),w=document.getElementById('twWord'),r=document.getElementById('twTempo');if(n)n.textContent=v;if(w)w.textContent=speedWord(v);if(r&&+r.value!==v)r.value=v;};
+  let taps=[];
+  function tapT(){const n=performance.now();if(taps.length&&n-taps[taps.length-1]>2000)taps=[];taps.push(n);if(taps.length>6)taps.shift();
+    try{initAudio();if(AC.state==='suspended')AC.resume();click(AC.currentTime+0.005,taps.length===1);}catch(e){}
+    if(taps.length>1)setT(60000/((n-taps[0])/(taps.length-1)));}
+  const more=(word)=>'<details class="twMore"><summary>'+word+'</summary><div class="twHost"></div></details>';
+  const hold=(sel)=>{const host=ov.querySelector('.twHost');if(!borrow(sel,host))host.innerHTML='<p class="twNote">that panel is not available on this build</p>';};
+  const goBtn='<button class="twBtn go" data-tw="run">play</button>';
+  const runLbl=()=>{const b=ov.querySelector('[data-tw="run"]');if(b){b.classList.toggle('on',!!S.playing);b.textContent=S.playing?'stop':'play';}if(!S.playing)ov.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));};
 
-  function open(k){
-    stopMetro(); giveBack();
-    if(k==='metro')return metroUI();
-    if(k==='cof'){ hostUI(TOOLS.cof.name,'#cofWheel','',
-      'The key you are in is lit up. Its closest neighbours are the two beside it.');
-      try{updateWheel();}catch(e){} return; }
-    if(k==='chord'){ hostUI(TOOLS.chord.name,'#chordPanel',tempoRow(),
-      'Add chords, then press play. The dice rolls a new progression in this key.'); return; }
-    if(k==='drums'){ hostUI(TOOLS.drums.name,'#drumEditor',tempoRow(),
-      'Each row is one drum. Tap a square to add a hit. Slide sideways for more steps.');
-      try{ window._rebuildStepGrid&&window._rebuildStepGrid(); }catch(e){}   // re-lay it out for this window's width
-      try{ if(typeof drumOn!=='undefined'&&!drumOn&&$("drumBtn"))$("drumBtn").click(); }catch(e){}
-      return; }
+  // ---------- CIRCLE OF FIFTHS: tap a key, hear its home chord, the slime hops there ----------
+  function cofUI(){
+    shell(TOOLS.cof.name,'<div class="cwWrap"><div class="twHost"></div>'+im('minis/grn','cwSlime')+'</div><p class="twNote">Tap a key to hear it. The two beside it are its closest friends: they share 6 of their 7 notes.</p>');
+    hold('#cofWheel');rest(S.slimeMode,'slimeBig');
+    const svg=ov.querySelector('#cofSvg'),sl=ov.querySelector('.cwSlime');let at=-1;
+    const sync=()=>{try{updateWheel();}catch(e){}if(!svg)return;const pc=((Math.round(S.root)%12)+12)%12,i=COF.indexOf(pc);
+      svg.querySelectorAll('.cofNode').forEach((g,k)=>{g.style.setProperty('--kc',HUES[k]);const d=Math.min((k-i+12)%12,(i-k+12)%12);g.classList.toggle('cofNear',d===1);});
+      if(i===at)return;const vb=svg.viewBox.baseVal,p=cofPos(i);sl.style.left=((p[0]-vb.x)/vb.width*100)+'%';sl.style.top=((p[1]-vb.y-9)/vb.height*100)+'%';
+      if(at>=0){sl.classList.remove('hop');void sl.offsetWidth;sl.classList.add('hop');}at=i;};
+    sync();watch=setInterval(sync,250);
   }
+  // ---------- CHORDS: seven pads that always fit the key; a tap plays one and puts it in the song ----------
+  const PADART=['minis/pink3','minis/orange','minis/pear1','minis/grn','minis/teal2','minis/violet','minis/violet3'];
+  const keyChords=()=>{const r=((S.root%12)+12)%12;return (isMinorScale()?[[0,'min'],[3,'maj'],[5,'min'],[7,'min'],[8,'maj'],[10,'maj'],[2,'dim']]:[[0,'maj'],[2,'min'],[4,'min'],[5,'maj'],[7,'maj'],[9,'min'],[11,'dim']]).map(c=>({pc:(r+c[0])%12,qual:c[1]}));};
+  const chName=c=>PC_LBL[c.pc].split('/')[0].trim()+({maj:'',min:'m',dim:'\u00b0'}[c.qual]!=null?{maj:'',min:'m',dim:'\u00b0'}[c.qual]:' '+c.qual);
+  const chCol=pc=>{const h=HUES[COF.indexOf(pc)];return '--c:'+h+';--d:color-mix(in srgb,'+h+' 68%,#3a3358)';};
+  function chordUI(){
+    shell(TOOLS.chord.name,'<div class="twPlate chSong" id="chSong"></div>'+
+      '<div class="chPads">'+keyChords().map((c,i)=>'<button class="chPad" title="play '+chName(c)+' and add it to the song" data-ch="'+i+'" style="'+chCol(c.pc)+'">'+im(PADART[i])+'<span>'+chName(c)+'</span></button>').join('')+'</div>'+
+      '<div class="twRow">'+goBtn+'<button class="twBtn alt" data-tw="chdice">surprise me</button><button class="twBtn pk" data-tw="chclear">start over</button></div>'+tempoRow()+more('more chords'));
+    hold('#chordPanel');rest(S.slimeMode,'slimeBig');songPaint();
+    watch=setInterval(()=>{const on=S.playing&&cmActive();let k=on?chordAt():-1;ov.querySelectorAll('#chSong button').forEach((b,i)=>b.classList.toggle('now',i===k));
+      if(songKey()!==_song)songPaint();runLbl();},90);
+  }
+  const chordAt=()=>{const n=CHORD_MODE.prog.length;return n?((CHORD_MODE.idx-1)%n+n)%n:-1;};
+  let _song='';const songKey=()=>CHORD_MODE.prog.map(c=>c.pc+c.qual).join();
+  function songPaint(){const h=document.getElementById('chSong');if(!h)return;_song=songKey();
+    h.innerHTML=CHORD_MODE.prog.map((c,i)=>'<button class="chSlot" data-chx="'+i+'" style="'+chCol(c.pc)+(chName(c).length>4?';font-size:14px':'')+'" title="take out '+chName(c)+'" aria-label="take out '+chName(c)+'">'+chName(c)+'</button>').join('')+
+      (CHORD_MODE.prog.length<4?Array.from({length:4-CHORD_MODE.prog.length},()=>'<span class="chSlot" aria-hidden="true"></span>').join(''):'');}
+  function songSet(){CHORD_MODE.on=CHORD_MODE.prog.length>0;CHORD_MODE.idx=0;CHORD_MODE.barsLeft=0;cmSave();try{window._cpRefresh();}catch(e){}songPaint();}
+  // ---------- DRUMS: three big rows over the same pattern the studio grid edits (a tap here taps that grid) ----------
+  const DR=[['h','hi-hat','#ffd25e','#c9962a'],['s','snare','#ff8f7e','#c2503f'],['K','kick','#a98df0','#6b4fc0']];
+  const real=(v,i)=>document.querySelector('#stepGrid .sgCell[data-v="'+v+'"][data-i="'+i+'"]');
+  function drumUI(){
+    shell(TOOLS.drums.name,'<div class="twPlate" style="width:min(100%,1000px)"><div class="drGrid"><div class="drRow drTop"><span></span><div class="drNums" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div></div>'+
+      DR.map(([v,n,c,d])=>'<div class="drRow" style="--c:'+c+';--d:'+d+'"><button class="drWho" data-hit="'+v+'" title="play the '+n+'" aria-label="play the '+n+'"><i></i>'+n+'</button><div class="drCells" role="group" aria-label="'+n+'">'+
+        Array.from({length:16},(_,i)=>'<button class="drCell'+(i%4===0?' q':'')+'" data-dv="'+v+'" data-di="'+i+'" title="'+n+' on beat '+((i>>2)+1)+(i%4?', step '+(i%4+1):'')+'" aria-label="'+n+', beat '+((i>>2)+1)+', step '+(i%4+1)+'"></button>').join('')+'</div></div>').join('')+'</div></div>'+
+      '<div class="twRow">'+goBtn+'<button class="twBtn alt" data-tw="drdice">surprise me</button><button class="twBtn pk" data-tw="drclear">empty</button></div>'+tempoRow()+more('every drum'));
+    hold('#drumEditor');try{window._rebuildStepGrid&&window._rebuildStepGrid();}catch(e){}
+    rest(S.slimeMode,'slimeBig');rest(typeof bandOn!=='undefined'&&bandOn,'bandBtn');
+    try{if(typeof drumOn!=='undefined'&&!drumOn&&$("drumBtn"))$("drumBtn").click();}catch(e){}
+    drPaint();watch=setInterval(()=>{drPaint();runLbl();},200);
+    window._twStep=i=>ov.querySelectorAll('.drCell').forEach(c=>c.classList.toggle('now',i>=0&&+c.dataset.di===i%16));
+  }
+  function drPaint(){ov.querySelectorAll('.drCell').forEach(c=>{const r=real(c.dataset.dv,c.dataset.di),on=!!r&&r.classList.contains('on');if(c.classList.contains('on')!==on)c.classList.toggle('on',on);c.setAttribute('aria-pressed',on);});}
+  function drSet(v,i,on){for(let b=0;b<4;b++){const r=real(v,i+16*b);if(r&&r.classList.contains('on')!==on)r.click();}}
 
+  function open(k){ quiet(); if(k==='metro')return metroUI(); if(k==='cof')return cofUI(); if(k==='chord')return chordUI(); if(k==='drums')return drumUI(); }
+
+  // the pads and the drums sound on the press, not the release
+  const DROW=v=>DR.find(d=>d[0]===v);
+  ov.addEventListener('pointerdown',(e)=>{
+    const h=e.target.closest('[data-hit]');if(h){try{initAudio();if(AC.state==='suspended')AC.resume();dHit(h.dataset.hit,AC.currentTime+0.005,0.9,true);}catch(err){}h.classList.add('hit');setTimeout(()=>h.classList.remove('hit'),110);return;}
+    const p=e.target.closest('.chPad');if(p){const c=keyChords()[+p.dataset.ch];chordSay(c.pc,c.qual);p.classList.remove('hit');void p.offsetWidth;p.classList.add('hit');setTimeout(()=>p.classList.remove('hit'),300);
+      if(CHORD_MODE.prog.length<8){CHORD_MODE.prog.push({pc:c.pc,qual:c.qual,bars:1});songSet();}return;}
+    if(e.target.closest('[data-tw="mtap"]'))tapT();
+  });
+  ov.addEventListener('keydown',(e)=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.chPad,[data-hit],[data-tw="mtap"]')){e.preventDefault();e.target.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));}});
   ov.addEventListener('click',(e)=>{
     const pick=e.target.closest('[data-tool]'); if(pick)return open(pick.dataset.tool);
+    const dc=e.target.closest('.drCell');if(dc){drSet(dc.dataset.dv,+dc.dataset.di,!dc.classList.contains('on'));drPaint();return;}
+    const cx=e.target.closest('[data-chx]');if(cx){CHORD_MODE.prog.splice(+cx.dataset.chx,1);songSet();return;}
+    const kn=e.target.closest('.cwWrap .cofNode');if(kn){chordSay(+kn.dataset.pc,isMinorScale()?'min':'maj');return;}
     const b=e.target.closest('[data-tw]'); if(!b)return;
     const a=b.dataset.tw;
     if(a==='exit'){close();try{location.reload();}catch(err){}return;}
     if(a==='back')return menu();
+    if(a==='mslime')return mTimer?stopMetro():startMetro();
+    if(a==='slower'||a==='faster')return setT((S.bpm||90)+(a==='slower'?-2:2));
+    if(a==='run'){try{initAudio();if(AC.state==='suspended')AC.resume();if(!S.playing&&ov.querySelector('#chSong')&&CHORD_MODE.prog.length)songSet();setPlaying(!S.playing);}catch(err){}runLbl();return;}
+    if(a==='chdice'){$('cpDice').click();songPaint();return;}
+    if(a==='chclear'){CHORD_MODE.prog=[];songSet();return;}
+    if(a==='drclear'){DR.forEach(d=>{for(let i=0;i<16;i++)drSet(d[0],i,false);});drPaint();return;}
+    if(a==='drdice'){DR.forEach(d=>{for(let i=0;i<16;i++){const p=d[0]==='K'?(i===0?1:i%8===0?.8:i%4===2?.3:.1):d[0]==='s'?(i===4||i===12?1:i%4===3?.12:0):(i%2===0?.85:.2);drSet(d[0],i,Math.random()<p);}});drPaint();return;}
     if(a==='mstart')return mTimer?stopMetro():startMetro();
-    if(a==='msig'){mSig=+b.dataset.n;[...ov.querySelectorAll('[data-tw="msig"]')].forEach(x=>x.classList.toggle('on',+x.dataset.n===mSig));
+    if(a==='msig'){mSig=+b.dataset.n;[...ov.querySelectorAll('[data-tw="msig"]')].forEach(x=>{x.classList.toggle('on',+x.dataset.n===mSig);x.setAttribute('aria-pressed',+x.dataset.n===mSig);});
       paintBeats();if(mTimer)startMetro();return;}
   });
   ov.addEventListener('input',(e)=>{
     if(e.target.id!=='twTempo')return;
-    const v=+e.target.value; try{setBpm(v);}catch(err){S.bpm=v;}
-    const n=document.getElementById('twBpm'); if(n)n.textContent=v;
-    if(mTimer)startMetro();                       // the click follows the slider immediately
+    setT(+e.target.value);   // the next click is booked at the new speed
   });
   addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))close();});
 })();
@@ -11291,8 +11746,8 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
         else if(r.bottom>=vh*0.7){ if(r.top<high)high=r.top;      // and the bottom strip,
           // per side, and only what is actually ABOVE/BELOW that column: the mixer floats to the right of
           // the Sound column, so it must not shorten it, and nothing on the left may shorten the right one
-          if(r.left<cL.right+8&&r.right>cL.left-8&&r.top<highL)highL=r.top;
-          if(r.left<cR.right+8&&r.right>cR.left-8&&r.top<highR)highR=r.top; }
+          if(r.left<cL.right+6&&r.right>cL.left-8&&r.top<highL)highL=r.top;   // (+6, not +8: layLand stands the keyboard button exactly 8 px beside the column; at 8 each made room for the other and the column stayed shrunk)
+          if(r.left<cR.right+2&&r.right>cR.left-2&&r.top<highR)highR=r.top; }
       }
       document.documentElement.style.setProperty('--psTop',(low>0?Math.round(low)+10:12)+'px');
       // never let one tall thing in a corner collapse the column to nothing: 45% of the screen is the
@@ -11311,7 +11766,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
         const need=col.scrollHeight, have=col.clientHeight;
         const gaps=(parseFloat(getComputedStyle(col).rowGap)||0)*Math.max(0,items.length-1);
         // ...but never below a 44px button: past that point the column scrolls instead of shrinking
-        const bt=col.querySelector('.psBtn'),bh=bt?bt.getBoundingClientRect().height:0;
+        const bt=col.querySelector('.psBtn'),bh=bt?bt.offsetHeight:0;   /* (its laid-out height: a bouncing button measured taller, and all five shrank under 44) */
         const zMin=bh>0?Math.min(1,Math.ceil(44/bh*1000)/1000):0.6;   // rounded UP: toFixed(3) below must never land at 43.99px
         if(need>have+1&&have>gaps){const z=Math.max(zMin,(have-gaps-2)/(need-gaps));if(z<0.999)items.forEach(it=>{it.style.zoom=z.toFixed(3);});}
       }
@@ -11347,7 +11802,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
     }
   }catch(e){} };
   setTop();
-  addEventListener('resize',setTop);
+  window._playCols=setTop;addEventListener('resize',setTop);
   addEventListener('orientationchange',()=>setTimeout(setTop,120));
   try{ if(window.ResizeObserver){const ro=new ResizeObserver(setTop);
          for(const sel of ['header','#topRight','#studioBar','#kbMap']){const e=document.querySelector(sel);if(e)ro.observe(e);} }

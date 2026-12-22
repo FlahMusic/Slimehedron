@@ -291,12 +291,86 @@ fn the_goo_fills_over_the_song_and_stops_at_full() {
         }
         eprintln!("seed {}: fill at bar 8 {:.2}, 16 {:.2}, 32 {:.2}, 64 {:.2}, 110 {:.2}; most goo drops {} of {}",
             seed, fill[7], fill[15], fill[31], fill[63], fill[109], most, t.goo().cap());
-        assert!(fill[7] < fill[15] && fill[15] < fill[31] && fill[31] < fill[63], "seed {}: the goo did not keep growing", seed);
+        // it rises over the song, though every open wall lets some of it pour out (2026-12-22), and it brims before bar 90
+        assert!(fill[7] < fill[31] && fill[31] < fill[63], "seed {}: the goo did not keep growing", seed);
+        let brim = fill.iter().position(|&f| f >= 0.9);
+        assert!(brim.is_some_and(|b| (56..90).contains(&b)), "seed {}: brimmed at bar {:?}", seed, brim);
+        assert!((1..fill.len()).any(|b| fill[b] < fill[b - 1] - 0.03), "seed {}: no open wall let any slime out", seed);
         // the shape's song: the music clock lets it fill about a 75th of the way a bar (3D), whatever the hit rate.
         // Measured: 0.46 at bar 32 on every seed (the web: 0.85 +- 0.07 at bar 64).
-        assert!((0.35..0.55).contains(&fill[31]), "seed {}: fill at bar 32 is {:.2}, off the 64-bar song", seed, fill[31]);
+        assert!((0.25..0.55).contains(&fill[31]), "seed {}: fill at bar 32 is {:.2}, off the 64-bar song", seed, fill[31]);
         assert!(most <= t.goo().cap(), "seed {}: {} goo drops, past the budget of {}", seed, most, t.goo().cap());
         assert!(fill.iter().all(|&f| f <= 1.0));
+    }
+}
+
+/// THE SLIME AND THE SOUND ARE ONE THING (2026-12-22): a burst lets all of it out, and the level goes down with it.
+#[test]
+fn a_burst_pours_the_goo_out() {
+    let mut t = Tank::new(TankSettings::default(), 4);
+    t.start(0.0);
+    run(&mut t, 0, 180 * 30);
+    let f0 = t.goo().fill();
+    assert!(f0 > 0.25, "nothing to pour ({:.2})", f0);
+    t.burst();
+    let mut last = f0;
+    for i in 0..300u64 {
+        run(&mut t, 5400 + i, 1);
+        let f = t.goo().fill();
+        assert!(f <= last + 1e-9 && last - f < 0.12, "tick {}: the level jumped {:.3} -> {:.3}", i, last, f);
+        last = f;
+    }
+    assert!(last < 0.05, "still {:.2} full 5 s after the burst", last);
+}
+
+/// Every shape holds its slime by its own glass: solids by their faces, curved shapes by their bowed walls, the
+/// impossible ones on their chart; and every one of them fills.
+#[test]
+fn every_shape_holds_and_fills_with_its_own_slime() {
+    let q = TankSettings::default();
+    for (name, s) in [("cube", TankSettings { solid: 2, ..q }), ("solid 1", TankSettings { solid: 1, ..q }), ("curved solid", TankSettings { solid: 4, curved: true, ..q }),
+        ("curved 5", TankSettings { walls: 5, curved: true, ..q }), ("mobius", TankSettings { imp: 1, ..q }), ("klein", TankSettings { imp: 2, ..q }), ("penrose", TankSettings { imp: 4, ..q })] {
+        let mut t = Tank::new(s, 9);
+        t.start(0.0);
+        let mut worst = f64::NEG_INFINITY;
+        for i in 0..180u64 * 24 {
+            run(&mut t, i, 1);
+            if i % 20 != 0 { continue; }
+            t.goo_work(usize::MAX);
+            let (c, sn) = (t.rot.cos(), t.rot.sin());
+            for p in t.goo.drops().iter().filter(|p| p.pooled) {
+                let (x, y, z) = (p.x - CX, p.y - CY, (p.z - 0.5) * BOXD);
+                if t.s.imp > 0 {
+                    let b = t.imp_box;
+                    worst = worst.max(b[0] - p.x).max(p.x - b[2]).max(b[1] - p.y).max(p.y - b[3]);
+                } else if !t.planes.is_empty() {
+                    for k in &t.planes { worst = worst.max((k.n[0] * c - k.n[1] * sn) * x + (k.n[0] * sn + k.n[1] * c) * y + k.n[2] * z - k.d); }
+                } else {
+                    let h = hyp_p(p.x, p.y);
+                    for e in &t.walls[..t.n] { worst = worst.max(-mdot(h, e.hn) * HYP_RD / 2.0); }
+                    worst = worst.max(z.abs() - BOXD / 2.0);
+                }
+            }
+        }
+        eprintln!("{}: fill {:.2} at bar 24, {} of {} drops, deepest {:.2} px past the glass", name, t.goo().fill(), t.goo().drops().len(), t.goo().cap(), worst);
+        assert!(worst < 0.5, "{}: slime {:.2} px outside the glass", name, worst);
+        assert!((0.12..0.6).contains(&t.goo().fill()), "{}: fill {:.2} at bar 24", name, t.goo().fill());
+    }
+}
+
+/// The strange shapes keep time (they were never steered): most notes ring within 20 ms of the grid as they bounce.
+#[test]
+fn curved_and_impossible_shapes_keep_time() {
+    let q = quiet();
+    for (name, s) in [("curved 5", TankSettings { walls: 5, curved: true, ..q }), ("curved solid", TankSettings { solid: 4, curved: true, ..q }), ("mobius", TankSettings { imp: 1, ..q }), ("penrose", TankSettings { imp: 4, ..q })] {
+        let mut t = Tank::new(s, 3);
+        t.start(0.0);
+        for _ in 0..5 { t.add_ball(); }
+        let mut h = Vec::new();
+        for i in 0..40u64 { if t.balls().len() < 5 { t.add_ball(); } h.extend(run(&mut t, i * 90, 90)); }
+        let on = h.iter().filter(|x| x.hit_grid_ms <= 20.0).count();
+        eprintln!("{}: {} of {} bounces within 20 ms of the grid", name, on, h.len());
+        assert!(h.len() > 40 && on as f64 > 0.5 * h.len() as f64, "{}: {} of {} on the grid", name, on, h.len());
     }
 }
 
@@ -391,7 +465,8 @@ fn the_goo_spread_over_the_blocks_is_the_goo_done_on_the_tick() {
 }
 
 /// The goo is the goo it was before it could be spread over the blocks (2026-12-17): 3000 ticks at 200 bpm, seed 5,
-/// every drop's and every note's bits hashed, the number the old code gave (examples/goo_print.rs prints it).
+/// every drop's and every note's bits hashed (examples/goo_print.rs prints it). A new number means the slime moves differently:
+/// on purpose on 2026-12-22 (it was 909 drops, 809b32e1ab7fd9e4), when the fill began to be read every tick.
 #[test]
 fn the_goo_is_the_goo_it_was() {
     let mut t = Tank::new(TankSettings::default(), 5);
@@ -402,6 +477,21 @@ fn the_goo_is_the_goo_it_was() {
         for s in hits { for b in s.bytes() { mix(b as u64); } }
         for p in t.goo().drops() { for v in [p.x, p.y, p.z, p.vx, p.vy, p.vz, p.r] { mix(v.to_bits()); } }
     }
-    assert_eq!(t.goo().drops().len(), 909);
-    assert_eq!(format!("{:016x}", h), "809b32e1ab7fd9e4");
+    assert_eq!(t.goo().drops().len(), 913);
+    assert_eq!(format!("{:016x}", h), "2de580e726164174");
+}
+
+/// A bounce always sends the note off the wall (2026-12-22: a turning wall caught a skimming note up every ~65 ms).
+#[test]
+fn a_note_never_skims_the_wall_it_hit() {
+    for i in 0..360 {
+        let (a, n) = ((i as f64).to_radians(), [0.6, 0.0, 0.8]);
+        let mut b = Ball { vx: 3.0 * a.cos(), vy: 3.0 * a.sin(), vz: 1.0 / BOXD, ..Default::default() };
+        let sp = b.vx.hypot(b.vy).hypot(b.vz * BOXD);
+        Tank::off_wall(&mut b, n[0], n[1], n[2]);
+        let after = b.vx.hypot(b.vy).hypot(b.vz * BOXD);
+        let out = n[0] * b.vx + n[1] * b.vy + n[2] * b.vz * BOXD;
+        assert!((after - sp).abs() < 1e-9, "the speed changed: {sp} -> {after}");
+        assert!(out <= -sp / 3.0 + 1e-9, "at {i} degrees it still flies along the wall ({out})");
+    }
 }

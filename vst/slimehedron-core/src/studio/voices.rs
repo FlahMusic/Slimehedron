@@ -83,7 +83,7 @@ impl Lead {
         let v = vel / 127.0;
         let dud = !firm && r() < 0.05;
         let ej = if firm { 1.0 } else { 0.85 + r() * 0.3 };
-        let gap = if firm { 0.002 } else { 0.008 + r() * 0.017 };
+        let gap = if firm { 0.002 } else { 0.003 + r() * 0.005 };
         let tr = t + gap;
         let shorten = 1.15 - imp * 0.4;
         let a = ((s.atk + ff * 0.09) * ej).max(0.004);

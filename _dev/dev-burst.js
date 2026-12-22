@@ -37,7 +37,7 @@ const SEEDS=[1,2,3];   // a burst is random (how the walls fly decides how long 
   particles.length=0;let sd=7;const rnd=()=>((sd=sd*1103515245+12345&0x7fffffff)/0x7fffffff);
   for(let y=CY+R*0.85;y>CY-R*0.6;y-=PR*1.75)for(let x=CX-R;x<CX+R;x+=PR*2){const q=mkDrop(x+rnd()*2,y+rnd()*2,0.5,0,0,0,0.3,PR,80,true,0,0);
     let inside=true;for(const e of edges)if((q.x-e.ax)*e.nx+(q.y-e.ay)*e.ny<PR)inside=false;if(inside)particles.push(q);}
-  for(let i=0;i<20;i++){relaxParticles();for(const q of particles)bounceInside(q);}
+  for(let i=0;i<20;i++){relaxDrops(false,1);for(const q of particles)bounceInside(q);}
   const N0=particles.length;let T=performance.now();startBreak(T);
   const out={N0,spread:0,dust:0,at2:0,at55:0,rough:0,ms:0,nan:0};
   const dustShare=()=>{const P=particles.filter(q=>q.x>-20&&q.x<W+20&&q.y<H+20),n=P.length,par=P.map((_,i)=>i),f=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;};

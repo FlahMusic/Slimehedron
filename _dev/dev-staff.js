@@ -109,7 +109,7 @@ const m=await p3.evaluate(()=>({
   notes:document.querySelectorAll('.stNote').length,
   now:document.querySelectorAll('.stNote.now').length,
   keys:[...document.querySelectorAll('.stKey')].map(k=>k.textContent),
-  title:(document.querySelector('.lgSay')||{}).textContent||'',
+  title:[...document.querySelectorAll('#learnOverlay .lgSay')].filter(e=>e.checkVisibility()).map(e=>e.textContent).join(' | '),   // (the instruction moved up to the teacher slime, 2026-12-22)
   keyPx:(()=>{const r=document.querySelector('.stKey');const b=r.getBoundingClientRect();
     return {w:Math.round(b.width),h:Math.round(b.height)};})()}));
 ok(m.notes>=3&&m.notes<=6,'one short phrase is on screen, not a wall of notes ('+m.notes+')');

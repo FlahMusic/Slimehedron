@@ -565,7 +565,7 @@ static void sl_env_read(uint32_t part)       /* the part's envelope as its sound
 {
     static const uint8_t P[5] = {P_ATK, P_DEC, P_SUS, P_REL, P_GLIDE};
     uint32_t i;
-    for (i = 0; i < 5u; i++) sl_env_v[part][i] = (uint8_t)(sl_env_fm(part) && i < 4u ? 64 : clamp(trk[part].p[P[i]], 0, 127));
+    for (i = 0; i < 5u; i++) sl_env_v[part][i] = (uint8_t)(sl_env_fm(part) && i < 4u ? 64 : clamp(sl_env_own(part, P[i]), 0, 127));
 }
 static void sl_onoff(sl_pcol *c, const char *name, int on, const char *yes, const char *no) { sl_col(c, name, on ? yes : no, -1, on ? 0 : 2); }
 static void sl_ch_txt(char *b, uint32_t ch, const char *zero) { char n[8]; b[0] = 0; if (ch == 0xFFu) sl_cat(b, zero, b + 11); else sl_cat(b, sl_num(n, (int32_t)ch + 1), b + 11); }

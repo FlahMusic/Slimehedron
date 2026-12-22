@@ -1,8 +1,29 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-21",
+  "default": "slimehedron-2026-12-22",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-22",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 6",
+      "date": "2026-12-22",
+      "file": "firmwares/slimehedron-2026-12-22.fwsc",
+      "sha256": "0613b04cf601208de6a8050fab38b8f6620573fb20a2bf397e4a6af9ea1f8a54",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The slime shapes every note: they ring longer as it fills and tighten as it pours out.",
+      "changes": [
+        "Notes start softer and ring longer as the slime rises",
+        "When the wall breaks and it pours out, they tighten up again, smoothly"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-21",
       "family": "slimehedron",

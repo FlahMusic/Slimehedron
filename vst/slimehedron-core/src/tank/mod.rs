@@ -13,7 +13,7 @@
 use crate::music::chord::home_chord;
 use crate::music::scales::{by_id, Scale};
 use crate::Rng;
-use goo::Goo;
+use goo::{Gap, Goo};
 use melody::Melody;
 
 pub mod goo;
@@ -106,6 +106,11 @@ fn mdot4(a: [f64; 4], b: [f64; 4]) -> f64 { -a[0] * b[0] + a[1] * b[1] + a[2] * 
 /// define it: Klein coordinates are the solid's px / HKR, sized so its corners sit at Klein 0.954 (Poincare 0.74,
 /// where a 2D curved shape's corners sit).
 pub fn hkr() -> f64 { solid::SOLID_R / 0.954 }
+fn face_dist(curved: bool, d: f64) -> f64 {
+    if !curved { return d; }
+    let q = (d / hkr()).min(0.95);
+    q / (1.0 + (1.0 - q * q).sqrt()) * HYP_RD
+}
 /// A point in Klein coordinates -> the Poincare ball (both unit: the ball's rim is 1)
 pub fn klein_to_ball(k: [f64; 3]) -> [f64; 3] {
     let r2 = k[0] * k[0] + k[1] * k[1] + k[2] * k[2];
@@ -364,11 +369,7 @@ impl Tank {
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
         t.make_solid();
         t.rebuild(false);
-        // a regular polygon: its area, and the way from the middle to a wall's midpoint
-        let n = t.n as f64;
-        let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
-        let room = t.walls[..t.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
-        t.goo = Goo::new(area, room);
+        t.goo = t.new_goo();
         t
     }
 
@@ -387,19 +388,14 @@ impl Tank {
     /// the balls keep flying.
     pub fn set_settings(&mut self, s: TankSettings) {
         let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid || s.curved != self.s.curved || s.imp != self.s.imp;
-        let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid;
+        let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid || s.curved != self.s.curved || s.imp != self.s.imp;
         self.s = s;
         self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
         if shape {
             self.make_solid();
             self.rebuild(false);
         }
-        if walls_changed {
-            let n = self.n as f64;
-            let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
-            let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
-            self.goo = Goo::new(area, room);
-        }
+        if walls_changed { self.goo = self.new_goo(); }
     }
     /// The DAW jumped (a loop, a locate): start the grid here and forget the melody's beat clock.
     pub fn relocate(&mut self, now_ms: f64) { self.last_tick = now_ms; self.now = now_ms; self.mel_next = None; self.tick_count = 0; }
@@ -410,16 +406,81 @@ impl Tank {
             e.reform = 0.0;
         }
         self.broken_n = 0;
+        self.goo.burst(&mut self.rng); // the slime pours out with them, and the sound opens as it goes
+    }
+    /// How far a face at distance `d` from the middle really is (px): a curved face bows inward (Klein -> Poincare).
+    fn face_dist(&self, d: f64) -> f64 { face_dist(self.s.curved, d) }
+    /// An empty barrel of goo, sized for the shape as it stands.
+    fn new_goo(&self) -> Goo {
+        if self.s.imp > 0 {
+            let b = self.imp_box;
+            return Goo::flat(b, if self.s.imp == 4 { (b[2] - b[0]) / 2.0 * PEN_IN } else { 0.0 });
+        }
+        if !self.planes.is_empty() {
+            // its volume: a pyramid from the middle to each face
+            let vol: f64 = self.planes.iter().zip(&self.faces).map(|(p, f)| {
+                let mut a = [0.0; 3];
+                for i in 1..f.len().saturating_sub(1) {
+                    let (u, w) = ([0, 1, 2].map(|k| f[i][k] - f[0][k]), [0, 1, 2].map(|k| f[i + 1][k] - f[0][k]));
+                    a[0] += u[1] * w[2] - u[2] * w[1];
+                    a[1] += u[2] * w[0] - u[0] * w[2];
+                    a[2] += u[0] * w[1] - u[1] * w[0];
+                }
+                (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt() / 2.0 * p.d / 3.0
+            }).sum();
+            let d = self.planes.iter().map(|p| p.d).fold(f64::INFINITY, f64::min);
+            let room = self.face_dist(d);
+            return Goo::solid(vol * (room / d).powi(3), room);
+        }
+        // a regular polygon: its area, and the way from the middle to a wall's midpoint (a curved one's walls bow in)
+        let n = self.n as f64;
+        let mut area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
+        let mut room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
+        if self.s.curved {
+            room = self.walls[..self.n].iter().map(|e| (e.mx - CX).hypot(e.my - CY)).fold(f64::INFINITY, f64::min);
+            area = n * room * room * (std::f64::consts::PI / n).tan();
+        }
+        Goo::new(area, room)
+    }
+    /// The faces the goo is held by as they stand now: a solid's, or a curved shape's bowed walls and its two panes.
+    fn goo_planes(&mut self) {
+        if self.s.imp > 0 { return; }
+        if !self.planes.is_empty() {
+            let (c, s, curved) = (self.rot.cos(), self.rot.sin(), self.s.curved);
+            let k = self.planes.iter().map(|p| ([p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]], face_dist(curved, p.d)));
+            self.goo.set_planes(k);
+        } else if self.s.curved {
+            let k = self.walls[..self.n].iter().map(|e| {
+                let (x, y) = (e.mx - CX, e.my - CY);
+                let d = x.hypot(y).max(1e-6);
+                ([x / d, y / d, 0.0], d)
+            }).chain([([0.0, 0.0, 1.0], BOXD / 2.0), ([0.0, 0.0, -1.0], BOXD / 2.0)]);
+            self.goo.set_planes(k);
+        }
+    }
+    /// The open wall the slime pours through, if there is one.
+    fn gap(&self) -> Option<Gap> {
+        if self.s.imp > 0 { return None; }
+        let i = (0..self.n).find(|&i| self.walls[i].broken && self.walls[i].reform < 0.55)?;
+        let e = &self.walls[i];
+        if !self.planes.is_empty() {
+            let k = self.wall_face[i];
+            let p = self.planes.get(usize::try_from(k).ok()?)?;
+            let (c, s) = (self.rot.cos(), self.rot.sin());
+            let n = [p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]];
+            let d = self.face_dist(p.d);
+            return Some(Gap { key: 1000 + k, c: n.map(|q| q * d), n });
+        }
+        let c = [e.mx - CX, e.my - CY, 0.0];
+        let n = if self.s.curved { let d = c[0].hypot(c[1]).max(1e-6); [c[0] / d, c[1] / d, 0.0] } else { [-e.nx, -e.ny, 0.0] };
+        Some(Gap { key: i as i32, c, n })
     }
     /// A new shape from the wreckage (the site's commitReform): fresh walls, an empty barrel of goo.
     pub fn reform(&mut self, walls: usize) {
         self.s.walls = walls.clamp(3, MAX_WALLS);
         self.make_solid();
         self.rebuild(false);
-        let n = self.n as f64;
-        let area = 0.5 * n * R * R * (std::f64::consts::TAU / n).sin();
-        let room = self.walls[..self.n].iter().map(|e| ((e.ax + e.bx) / 2.0 - CX).hypot((e.ay + e.by) / 2.0 - CY)).fold(f64::INFINITY, f64::min);
-        self.goo = Goo::new(area, room);
+        self.goo = self.new_goo();
     }
     /// ONE STEP ALONG A STRAIGHT LINE OF THE CURVED SPACE (the web's hypSub). The ball's heading and its speed as it
     /// would be at the centre; it covers 2|v|/RD of hyperbolic distance a tick, exactly, on the hyperboloid (a straight
@@ -1243,6 +1304,8 @@ impl Tank {
                 self.goo.splash(b.x, b.y, b.z.clamp(0.0, 1.0), -nx, -ny, &mut self.rng);
                 self.jitter(b);
             }
+            let p = self.planes[k];
+            Self::off_wall(b, p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]);
         }
         false
     }
@@ -1328,6 +1391,8 @@ impl Tank {
                 if self.wall_face[i] == hit { self.walls[i].flash = 1.0; }
             }
             self.jitter(b);
+            let p = self.planes[kk];
+            Self::off_wall(b, p.n[0] * c - p.n[1] * s, p.n[0] * s + p.n[1] * c, p.n[2]);
             if now - b.last_hit > 60.0 {
                 b.last_hit = now;
                 let gd = self.goo.density(b.x, b.y, b.z);
@@ -1499,10 +1564,10 @@ impl Tank {
         if self.s.auto_notes { self.auto_notes(now); }
         self.worm_tick(now);
         self.step(now);
-        if self.s.imp == 0 {
-            self.goo.set_deferred(self.goo_deferred); // a new shape's goo starts undeferred
-            self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, &mut self.rng);
-        }
+        self.goo.set_deferred(self.goo_deferred); // a new shape's goo starts undeferred
+        self.goo_planes();
+        let gap = self.gap();
+        self.goo.step(now, self.bpm, &self.walls[..self.n], &self.balls, gap, &mut self.rng);
         // the view leans round once every 16 bars (the web's `viewTick`, which the balls' gravity reads)
         self.phi += std::f64::consts::TAU * (FIXED / 1000.0) / (16.0 * (4.0 * 60.0 / self.bpm).max(0.2));
         // a healing wall fades back in (the web does this in the 3D draw, wallUpkeep)
@@ -1657,7 +1722,7 @@ impl Tank {
                             let goo = if under { ((0.35 + 0.65 * depth) * ((1.0 - b.visc) / 0.2)).min(1.0) } else { 0.0 };
                             let imp = (vn.abs() / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
                             self.trigger(e.cents, imp, goo, false, Some(wi), now);
-                            if self.s.imp == 0 { self.goo.splash(b.x, b.y, b.z, nx, ny, &mut self.rng); } // the note's drops join the pool
+                            self.goo.splash(b.x, b.y, b.z, nx, ny, &mut self.rng); // the note's drops join the pool
                         }
                     }
                 }
@@ -1739,6 +1804,21 @@ impl Tank {
     pub fn goo(&self) -> &Goo { &self.goo }
 
     /// Knock a bouncing ball a little off its angle; its speed stays.
+    /// A note leaves the wall it hit (the web's `offWall`): at least a third of its speed is off the wall after a bounce, so a
+    /// turning wall does not catch a skimming note up again and again. `n` points out of the tank; the speed never changes.
+    fn off_wall(b: &mut Ball, nx: f64, ny: f64, nz: f64) {
+        let vz = b.vz * BOXD;
+        let sp = b.vx.hypot(b.vy).hypot(vz);
+        let vn = nx * b.vx + ny * b.vy + nz * vz;
+        if sp < 1e-6 || vn <= -sp / 3.0 { return; }
+        let (tx, ty, tz) = (b.vx - vn * nx, b.vy - vn * ny, vz - vn * nz);
+        let tl = tx.hypot(ty).hypot(tz);
+        let (k, q) = if tl > 1e-9 { (sp * 8f64.sqrt() / 3.0 / tl, sp / 3.0) } else { (0.0, sp) };
+        b.vx = tx * k - nx * q;
+        b.vy = ty * k - ny * q;
+        b.vz = (tz * k - nz * q) / BOXD;
+    }
+
     fn jitter(&mut self, b: &mut Ball) {
         if self.s.chaos <= 0.0 { return; }
         let sp = (b.vx * b.vx + b.vy * b.vy).sqrt();
@@ -1769,13 +1849,100 @@ impl Tank {
         }
     }
 
+    /// The curved tanks keep time too (the web's hypHitTicks): the ball flies P cosh s + V sinh s, so its distance to a wall
+    /// is a cosh s + b sinh s, and it touches where a quadratic in e^s says. The walls turn with the shape: three rounds.
+    fn hyp_hit_ticks(&self, b: &Ball) -> f64 {
+        let (rb, solid) = (HYP_RD, !self.planes.is_empty());
+        let u = [(b.x - CX) / rb, (b.y - CY) / rb, if solid { (b.z - 0.5) * BOXD / rb } else { 0.0 }];
+        let vz = if solid { b.vz * BOXD } else { 0.0 };
+        let r2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
+        let sp = b.vx.hypot(b.vy).hypot(vz);
+        if !(r2 < 0.99) || sp < 1e-6 { return f64::INFINITY; }
+        let d = 1.0 - r2;
+        let w = [b.vx / sp, b.vy / sp, vz / sp];
+        let uw = u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
+        let p = [(1.0 + r2) / d, 2.0 * u[0] / d, 2.0 * u[1] / d, 2.0 * u[2] / d];
+        let v = [2.0 * uw / d, w[0] + 2.0 * u[0] * uw / d, w[1] + 2.0 * u[1] * uw / d, w[2] + 2.0 * u[2] * uw / d];
+        let (ds, sr) = (2.0 * sp / rb, (2.0 * BR / rb).sinh());
+        let mut best = f64::INFINITY;
+        if !solid && b.vz != 0.0 {
+            let t = if b.vz < 0.0 { b.z / (-b.vz * b.tq) } else { (1.0 - b.z) / (b.vz * b.tq) }; // the panes
+            if t >= 0.0 { best = t; }
+        }
+        let mut wall = |n: [f64; 4]| {
+            let mut t = 0.0f64;
+            for _ in 0..3 {
+                let (s, c) = (self.rot_v * t).sin_cos();
+                let m = [n[0], n[1] * c - n[2] * s, n[1] * s + n[2] * c, n[3]]; // pointing in
+                let (a, bb) = (mdot4(p, m), mdot4(v, m));
+                let q = sr * sr - a * a + bb * bb;
+                if a <= sr || q < 0.0 { return; }
+                let (e, rt) = (a + bb, q.sqrt());
+                let z = if e.abs() < 1e-9 { (a - bb) / (2.0 * sr) } else {
+                    let g = |z: f64| if z > 1.0 { z } else { f64::INFINITY };
+                    g((sr - rt) / e).min(g((sr + rt) / e))
+                };
+                if !z.is_finite() || z <= 0.0 { return; }
+                t = z.ln() / ds;
+            }
+            if t >= 0.0 && t < best { best = t; }
+        };
+        if solid {
+            let (c, s) = (self.rot.cos(), self.rot.sin());
+            for (k, pl) in self.planes.iter().enumerate() {
+                if self.face_open(k) { continue; }
+                let q = pl.d / hkr();
+                let l = (1.0 - q * q).max(1e-12).sqrt();
+                wall([-q / l, -(pl.n[0] * c - pl.n[1] * s) / l, -(pl.n[0] * s + pl.n[1] * c) / l, -pl.n[2] / l]);
+            }
+        } else {
+            for e in &self.walls[..self.n] {
+                if e.broken && e.reform < 0.55 { continue; }
+                wall([e.hn[0], e.hn[1], e.hn[2], 0.0]);
+            }
+        }
+        best
+    }
+
+    /// Ticks until a ball on an impossible shape next rings a wall, across one seam at most (the web's impHitTicks).
+    fn imp_hit_ticks(&self, b: &Ball) -> f64 {
+        let (mut q, mut acc) = (*b, 0.0);
+        for _ in 0..2 {
+            let (mut best, mut st, mut sm) = (f64::INFINITY, f64::INFINITY, None);
+            for e in &self.walls[..self.n] {
+                if e.broken && e.reform < 0.55 { continue; }
+                let d = (q.x - e.ax) * e.nx + (q.y - e.ay) * e.ny;
+                let sd = if e.two && d < 0.0 { -1.0 } else { 1.0 };
+                let (dn, vs) = (d * sd, (q.vx * e.nx + q.vy * e.ny) * sd);
+                if vs >= -1e-6 || dn < BR { continue; }
+                let t = (dn - BR) / -vs;
+                if t >= best { continue; }
+                let (ex, ey) = (e.bx - e.ax, e.by - e.ay);
+                let u = ((q.x + q.vx * t - e.ax) * ex + (q.y + q.vy * t - e.ay) * ey) / (ex * ex + ey * ey).max(1e-9);
+                if (-0.05..=1.05).contains(&u) { best = t; }
+            }
+            for s in &self.seams[..self.nseams] {
+                let vn = q.vx * s.nx + q.vy * s.ny;
+                if vn >= -1e-6 { continue; }
+                let t = ((q.x - s.ax) * s.nx + (q.y - s.ay) * s.ny) / -vn;
+                if t >= 0.0 && t < st { st = t; sm = Some(*s); }
+            }
+            if best <= st { return acc + best; }
+            let Some(s) = sm else { return f64::INFINITY };
+            q.x += q.vx * st - s.nx * 0.01; // just across, as the ball will go
+            q.y += q.vy * st - s.ny * 0.01;
+            if !self.imp_seam(&mut q) { return f64::INFINITY; }
+            acc += st;
+        }
+        f64::INFINITY
+    }
+
     /// Ticks until this ball next makes a note (a wall or a pane), flying straight at its current speed. A spinning
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
     fn hit_ticks(&self, b: &Ball) -> f64 {
         let mut best = f64::INFINITY;
-        if self.s.curved || self.s.imp > 0 {
-            return best; // a curved path: not steered (the note still waits at most QWAIT for the grid)
-        }
+        if self.s.imp > 0 { return self.imp_hit_ticks(b); }
+        if self.s.curved { return self.hyp_hit_ticks(b); }
         if !self.planes.is_empty() {
             // straight flight to the first face (the web's hitTicks for a solid, the shape still)
             let (c, s) = (self.rot.cos(), self.rot.sin());

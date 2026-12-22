@@ -11,7 +11,8 @@
 //  moment it reaches 20% of its peak:
 //    1. a hand's note rings within 10 ms of its time (median), the latest within 12
 //    2. and steady: the spread from earliest to latest at most 2 ms
-//    3. a falling drop's ring keeps its texture: its delays still spread at least 8 ms (the pause is theirs)
+//    3. a falling drop's ring keeps a little texture (2 ms or more) and lands within 12 ms of its bounce. (It was "at least
+//       8 ms" while the pause was 8-25 ms; that rang after the bounce you see, and Flah asked for the two to be one: 3-8 ms now.)
 //  Sabotage: SAB=old (the random pause on hands too) fails 1 and 2.
 //  Needs a local server: python -m http.server 8765. Run from the project root: node _dev/dev-handtime.js
 // ============================================================================================
@@ -52,6 +53,6 @@ const SAB=process.env.SAB||'';
  const H=st(r.hand),D=st(r.drop);
  ok(H.med<=10&&H.max<=12,`1. a hand's note rings within 10 ms (median ${H.med.toFixed(1)} ms, latest ${H.max.toFixed(1)})`);
  ok(H.max-H.min<=2,`2. and steady (${(H.max-H.min).toFixed(1)} ms from earliest to latest)`);
- ok(D.max-D.min>=8,`3. a falling drop keeps its texture (its rings spread ${(D.max-D.min).toFixed(1)} ms, ${D.min.toFixed(1)}..${D.max.toFixed(1)})`);
+ ok(D.max-D.min>=2&&D.max<=12,`3. a falling drop keeps a little texture and still rings with its bounce (spread ${(D.max-D.min).toFixed(1)} ms, ${D.min.toFixed(1)}..${D.max.toFixed(1)}; latest at most 12)`);
  ok(errs.length===0,'no page errors '+errs.slice(0,2).join(' | '));
  await b.close();console.log(FAIL.length?FAIL.length+' FAILURE(S)':'a hand is on time');process.exit(FAIL.length?1:0);})();

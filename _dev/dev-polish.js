@@ -33,7 +33,7 @@ const open=async(b,w,h)=>{const ctx=await b.newContext({viewport:{width:w,height
      return bad;});
    ok(leak.length===0,'['+tag+'] nothing floats above the splash'+(leak.length?': '+leak.slice(0,3).join(', '):''));
    // and each door must be recognisable without reading
-   const icons=await p.evaluate(()=>[...document.querySelectorAll('.modeCard')].map(c=>!!c.querySelector('.mcIco svg')));
+   const icons=await p.evaluate(()=>[...document.querySelectorAll('.modeCard')].map(c=>!!c.querySelector('.mcIco svg,.mcIco img')));
    ok(icons.length===3&&icons.every(Boolean),'['+tag+'] every splash door carries an icon, not just a word ('+icons.filter(Boolean).length+'/3)');
    await ctx.close();}
 

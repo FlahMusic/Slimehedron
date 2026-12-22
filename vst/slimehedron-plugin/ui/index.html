@@ -151,7 +151,7 @@ body.vibes #main,body.vibes #main.narrow{grid-template-columns:minmax(0,1fr) cla
 #vibePad{position:relative;aspect-ratio:1.45/1;margin-top:14px;border-radius:20px;overflow:hidden;cursor:grab;touch-action:none;border:2px solid rgba(255,255,255,.9);
   background:linear-gradient(0deg,rgba(72,66,140,.62),rgba(150,130,214,.34) 45%,rgba(255,240,180,.72)),linear-gradient(90deg,#a9dcef,#d9c8fa 50%,#ffb4c9);box-shadow:inset 0 3px 12px rgba(80,60,140,.22)}
 #vibePad:active{cursor:grabbing}
-#vibePad span{position:absolute;font-weight:700;font-size:13px;color:#2f2a44;background:rgba(255,255,255,.72);border-radius:9px;padding:2px 8px;pointer-events:none}
+#vibePad span{position:absolute;z-index:2;font-weight:700;font-size:13px;color:#2f2a44;background:rgba(255,255,255,.72);border-radius:9px;padding:2px 8px;pointer-events:none}
 #vibePuck{position:absolute;width:72px;margin:-36px 0 0 -36px;pointer-events:none;z-index:1}
 #vibePuck img{display:block;width:100%;transform-origin:50% 100%;transform:scale(var(--sx,1),var(--sy,1));filter:drop-shadow(0 5px 4px rgba(50,40,100,.35));animation:sway var(--dur,1.2s) ease-in-out infinite alternate}
 @keyframes sway{from{rotate:calc(var(--rot,6deg) * -1)}to{rotate:var(--rot,6deg)}}
@@ -199,7 +199,7 @@ body.vibes #main,body.vibes #main.narrow{grid-template-columns:minmax(0,1fr) cla
 // Two feeds: /frame (the tank, the bar, the levels) once a screen frame, and /params (every control's value, the steps,
 // the grid) a few times a second, and right after the page changes something. Controls repaint only when they change.
 const send=line=>{try{window.ipc.postMessage(line);}catch(e){}};
-let META=[],BYID={},KITS=null,SCALES=[],ST=null,FR=null,PREVB=null,PREVT=0,FRT=0,FRDT=16;
+let META=[],BYID={},KITS=null,SCALES=[],ST=null,FR=null,RAW=null,PREV=null,FRT=0,FRDT=16;
 const NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const held={};               // params being dragged: the poll does not move them back under a finger
 let paramsSoon=0;
@@ -213,8 +213,8 @@ async function frameLoop(){
   for(;;){
     try{const f=await next;next=getFrame();
       const now=performance.now();
-      if(FR){PREVB=FR.balls;PREVT=FRT;FRDT=Math.max(8,Math.min(100,now-FRT));}
-      FR=f;FRT=now;if(ST)Object.assign(ST,f);
+      if(RAW){PREV=RAW;FRDT=Math.max(8,Math.min(100,now-FRT));}
+      RAW=f;if(!FR)FR=f;FRT=now;if(ST)Object.assign(ST,f);
       paintTop();}catch(e){await new Promise(r=>setTimeout(r,200));next=getFrame();}
     await nextFrame();}}
 async function paramsLoop(){
@@ -247,10 +247,46 @@ function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width
 new ResizeObserver(fit).observe(cv);
 // depth: the back pane sits smaller and higher (the site's prism, seen from a little above)
 const P=(x,y,z)=>{const k=1-0.26*z;return [VIEW.ox+(360+(x-360)*k)*VIEW.s,VIEW.oy+(360+(y-360)*k-z*34)*VIEW.s];};
-// the balls glide between two pictures of the engine (it moves them at 60 Hz; the pictures come once a frame)
-function lerpBalls(){if(!FR)return [];const b=FR.balls;if(!PREVB||PREVB.length!==b.length)return b;
-  const t=Math.min(1,(performance.now()-FRT)/FRDT);return b.map((q,i)=>{const p=PREVB[i];
-    if(Math.hypot(q[0]-p[0],q[1]-p[1])>60)return q;return [p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];});}
+// THE WHOLE TANK GLIDES between two pictures of the engine (it moves at 60 Hz; the pictures come once a frame). Only the balls
+// did: they slid against walls, faces and slime that stepped (2026-12-22). FR is the picture to draw now, mixed from the
+// last two (PREV, RAW); a thing that jumped further than it can fly in a tick is a different thing, and is not mixed.
+function mixFrame(){if(!RAW)return;const a=PREV,b=RAW;if(!a||a===b||a.imp!==b.imp||a.walls.length!==b.walls.length){FR=b;return;}
+  const t=Math.min(1,(performance.now()-FRT)/FRDT),L=(p,q,far)=>!p||Math.abs(q[0]-p[0])>far||Math.abs(q[1]-p[1])>far?q:[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
+  const F=Object.assign({},b);
+  F.balls=a.balls.length===b.balls.length?b.balls.map((q,i)=>L(a.balls[i],q,40)):b.balls;
+  F.drops=b.drops.map((q,i)=>L(a.drops[i],q,14));
+  F.walls=b.walls.map((q,i)=>{const p=a.walls[i],w=q.slice();if(Math.hypot(q[0]-p[0],q[1]-p[1])<40)for(let k=0;k<4;k++)w[k]=p[k]+(q[k]-p[k])*t;return w;});
+  if(b.mids&&a.mids&&a.mids.length===b.mids.length)F.mids=b.mids.map((q,i)=>q&&a.mids[i]?[a.mids[i][0]+(q[0]-a.mids[i][0])*t,a.mids[i][1]+(q[1]-a.mids[i][1])*t]:q);
+  if(b.faces&&a.faces&&a.faces.length===b.faces.length)F.faces=b.faces.map((q,i)=>{const p=a.faces[i];return p[0]===q[0]&&p[2].length===q[2].length?[q[0],q[1],q[2].map((v,k)=>p[2][k]+(v-p[2][k])*t)]:q;});
+  if(Math.abs(b.rot-a.rot)<0.5)F.rot=a.rot+(b.rot-a.rot)*t;
+  FR=F;}
+// THE SLIME, ONE WET SKIN (the site's burstBlobs, metaballs, Blinn 1982): every drop adds a soft dot to a small field; the field
+// is cut at a threshold and lit as a surface. It was a thousand separate fuzzy blobs.
+const GS={dot:null,f:document.createElement('canvas'),o:document.createElement('canvas')};GS.fx=GS.f.getContext('2d',{willReadFrequently:true});GS.ox=GS.o.getContext('2d');
+function hslRGB(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return 255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)));};return [f(0),f(8),f(4)];}
+// a wide soft copy of a field (a box blur run twice, running sums): a packed lump's own field is flat on top, its wide copy is a dome
+function domeOf(F,G,T,w,h,r){const pass=(a,b,n,m,sn,sm)=>{const k=1/(2*r+1);for(let j=0;j<m;j++){let s=0,o=j*sm;for(let i=0;i<=r&&i<n;i++)s+=a[o+i*sn];for(let i=0;i<n;i++){b[o+i*sn]=s*k;if(i+r+1<n)s+=a[o+(i+r+1)*sn];if(i-r>=0)s-=a[o+(i-r)*sn];}}};
+  pass(F,T,w,h,1,w);pass(T,G,h,w,w,1);pass(G,T,w,h,1,w);pass(T,G,h,w,w,1);}
+function gooSkin(drops,hue){if(!drops.length)return;const W=cv.width,H=cv.height,q=Math.max(1,Math.min(W,H)/240),fw=Math.ceil(W/q),fh=Math.ceil(H/q),X=GS.fx;
+  if(!GS.dot){const c=GS.dot=document.createElement('canvas');c.width=c.height=48;const d=c.getContext('2d'),g=d.createRadialGradient(24,24,0,24,24,24);
+    for(let i=0;i<=8;i++){const u=i/8,v=(1-u*u)*(1-u*u);g.addColorStop(u,'rgba(255,255,255,'+(0.2*v).toFixed(4)+')');}d.fillStyle=g;d.fillRect(0,0,48,48);}
+  if(GS.f.width!==fw||GS.f.height!==fh){GS.f.width=fw;GS.f.height=fh;GS.o.width=fw*2;GS.o.height=fh*2;}
+  X.globalCompositeOperation='source-over';X.clearRect(0,0,fw,fh);X.globalCompositeOperation='lighter';
+  let x0=fw,y0=fh,x1=0,y1=0;const rs=VIEW.s*30/q;
+  for(const d of drops){const p=P(d[0],d[1],d[2]),r=rs*(1-0.26*d[2]),x=p[0]/q,y=p[1]/q;if(x<-r||y<-r||x>fw+r||y>fh+r)continue;X.drawImage(GS.dot,x-r,y-r,2*r,2*r);
+    if(x-r<x0)x0=x-r;if(y-r<y0)y0=y-r;if(x+r>x1)x1=x+r;if(y+r>y1)y1=y+r;}
+  x0=Math.max(0,Math.floor(x0)-1);y0=Math.max(0,Math.floor(y0)-1);x1=Math.min(fw,Math.ceil(x1)+1);y1=Math.min(fh,Math.ceil(y1)+1);const bw=x1-x0,bh=y1-y0;if(bw<3||bh<3)return;
+  const D0=X.getImageData(x0,y0,bw,bh).data,n=bw*bh;if(!GS.a||GS.a.length<n)GS.a=new Float32Array(fw*fh);const F=GS.a;
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const j=y*bw+x,l=x?1:0,r=x<bw-1?1:0,u=y?bw:0,d=y<bh-1?bw:0;
+    F[j]=(4*D0[j*4+3]+2*(D0[(j-l)*4+3]+D0[(j+r)*4+3]+D0[(j-u)*4+3]+D0[(j+d)*4+3])+D0[(j-l-u)*4+3]+D0[(j+r-u)*4+3]+D0[(j-l+d)*4+3]+D0[(j+r+d)*4+3])/16;}
+  if(!GS.g||GS.g.length<n){GS.g=new Float32Array(fw*fh);GS.t=new Float32Array(fw*fh);}const G=GS.g;domeOf(F,G,GS.t,bw,bh,7);
+  const ow=(bw-1)*2,oh=(bh-1)*2,img=GS.ox.createImageData(ow,oh),D=img.data,T=34,E=9,c=hslRGB(hue,0.78,0.7);
+  for(let y=0,i=0;y<oh;y++){const fy=y>>1,ty=(y&1)*0.5+0.25;for(let x=0;x<ow;x++,i+=4){const fx=x>>1,tx=(x&1)*0.5+0.25,j=fy*bw+fx,a=F[j],b=F[j+1],e=F[j+bw],g=F[j+bw+1],top=a+(b-a)*tx,bot=e+(g-e)*tx,f=top+(bot-top)*ty;
+    if(f<T-E)continue;
+    const al=f>=T+E?1:(f-T+E)/(2*E),k=Math.min(1,(f-T+E)/110),gx=((b-a)*(1-ty)+(g-e)*ty)*0.05+(G[j+1]-G[j])*0.13,gy=(bot-top)*0.05+(G[j+bw]-G[j])*0.13,s=1.5*(1-k*0.45),nz=1/Math.sqrt(1+(gx*gx+gy*gy)*s*s),nx=-gx*s*nz,ny=-gy*s*nz,
+      li=Math.max(0,-0.42*nx-0.58*ny+0.7*nz),sp=Math.pow(Math.max(0,-0.24*nx-0.36*ny+0.9*nz),46)*0.72*Math.min(1,k*2.2),m=0.7+0.4*li+0.08*k;
+    D[i]=Math.min(255,c[0]*m+(255-c[0]*m)*sp);D[i+1]=Math.min(255,c[1]*m+(255-c[1]*m)*sp);D[i+2]=Math.min(255,c[2]*m+(255-c[2]*m)*sp);D[i+3]=al*(0.62+0.26*k)*255;}}
+  GS.ox.clearRect(0,0,GS.o.width,GS.o.height);GS.ox.putImageData(img,0,0);cx.save();cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(GS.o,0,0,ow,oh,(x0+0.5)*q,(y0+0.5)*q,ow*q/2,oh*q/2);cx.restore();}
 // the wormholes: a swirl lying on its wall, its mouth turned into the tank
 function drawWorms(){if(!FR||!FR.worms)return;const s=VIEW.s,t=performance.now()/1000;
   // a hole on a wall or a solid's face: at its depth, squashed by how far its face turns away from you
@@ -330,7 +366,7 @@ function drawPen3D(){const B=impBox(),[x0,y0,x1,y1]=B,S2=Math.floor(FR.walls.len
   const P=penIso(S2),cnt=penCnt(S2),ph=performance.now()*0.000012,s=VIEW.s,sc=p=>[VIEW.ox+p[0]*s,VIEW.oy+p[1]*s],items=[];
   const lit=new Array(S2).fill(0);FR.walls.forEach((w,k)=>{const i=k>>1;if(i<S2)lit[i]=Math.max(lit[i],w[4]);});
   for(const st of P.steps)items.push({d:st.d,kind:'step',st,lit:lit[st.i]||0,hue:st.i/S2});
-  for(const b of lerpBalls()){if(b[0]<x0-30||b[0]>x1+30||b[1]<y0-30||b[1]>y1+30)continue;const p=penProj(B,b[0],b[1]);items.push({d:p[2]-0.001,kind:'ball',p});}
+  for(const b of FR.balls){if(b[0]<x0-30||b[0]>x1+30||b[1]<y0-30||b[1]>y1+30)continue;const p=penProj(B,b[0],b[1]);items.push({d:p[2]-0.001,kind:'ball',p});}
   const gs=Math.max(1,Math.ceil(FR.drops.length/220));for(let k=0;k<FR.drops.length;k+=gs){const q=FR.drops[k],p=penProj(B,q[0],q[1]);items.push({d:p[2]-0.0005,kind:'goo',p});}
   items.sort((a,b)=>b.d-a.d);
   const hue=chordHue(FR.pc),ball=sprite('ball',hue);
@@ -364,7 +400,7 @@ function drawImp3D(){const n=IMPN[FR.imp],now=performance.now(),dt=Math.min(100,
   IMPV.pick=[];for(let j=0;j<=NV;j++)for(let i=0;i<=NU;i++){const g=G[j][i];IMPV.pick.push([g[0],g[1],x0+(x1-x0)*i/NU,y0+(y1-y0)*j/NV,g[2]]);}
   FR.walls.forEach((w,k)=>{if(w[5]>0.95)return;const P=[];for(let q=0;q<=6;q++){const t=q/6;P.push(impProj(n,B,w[0]+(w[2]-w[0])*t,w[1]+(w[3]-w[1])*t));}
     let d=0;for(const p of P)d+=p[2];items.push({d:d/P.length-1,kind:'wall',w,k,P});});
-  for(const b of lerpBalls()){if(b[0]<x0-30||b[0]>x1+30||b[1]<y0-30||b[1]>y1+30)continue;const p=impProj(n,B,b[0],b[1]);items.push({d:p[2]-2,kind:'ball',p});}
+  for(const b of FR.balls){if(b[0]<x0-30||b[0]>x1+30||b[1]<y0-30||b[1]>y1+30)continue;const p=impProj(n,B,b[0],b[1]);items.push({d:p[2]-2,kind:'ball',p});}
   const step=Math.max(1,Math.ceil(FR.drops.length/220));for(let k=0;k<FR.drops.length;k+=step){const q=FR.drops[k],p=impProj(n,B,q[0],q[1]);items.push({d:p[2]-1,kind:'goo',p});}
   items.sort((a,b)=>b.d-a.d);
   const hue=chordHue(FR.pc),ball=sprite('ball',hue),blob=sprite('blob',hue),nw=FR.walls.length;
@@ -397,7 +433,7 @@ const impBtn=document.getElementById('impBtn');
 impBtn.onclick=()=>{IMP3D=!IMP3D;try{localStorage.setItem('slime-imp2d',IMP3D?'0':'1');}catch(e){}};
 function draw(){  requestAnimationFrame(draw);
   const W=cv.width,H=cv.height;cx.clearRect(0,0,W,H);
-  if(!FR)return;
+  mixFrame();if(!FR)return;
   const s=VIEW.s,walls=FR.walls,n=walls.length;if(!n)return;
   const hue=chordHue(FR.pc);
   const ib=FR.imp>=1&&FR.imp<=4;if(impBtn.style.display!==(ib?'block':'none'))impBtn.style.display=ib?'block':'none';
@@ -406,9 +442,8 @@ function draw(){  requestAnimationFrame(draw);
   // a burst: the slime bursts out in a flash of its colour, which fades over the wreckage
   if(FR.burst>0){const k=Math.max(0,1-FR.burst*3),[bx,by]=P(360,360,0.5);const g=cx.createRadialGradient(bx,by,0,bx,by,420*s);
     g.addColorStop(0,`hsla(${hue},85%,80%,${0.55*k})`);g.addColorStop(1,`hsla(${hue},85%,80%,0)`);cx.fillStyle=g;cx.fillRect(0,0,W,H);}
-  // the goo: soft blobs in the chord's colour, back to front
-  const blob=sprite('blob',hue),drops=FR.drops.slice().sort((a,b)=>b[2]-a[2]);
-  for(const d of drops){const [x,y]=P(d[0],d[1],d[2]),r=13*s*(1-0.26*d[2]);cx.drawImage(blob,x-r,y-r,2*r,2*r);}
+  // the slime, in the chord's colour
+  gooSkin(FR.drops,hue);
   cx.lineJoin='round';
   // A SOLID: its real faces, far ones first; the far half behind the balls, the near half over them as glass
   const faces=(FR.faces||[]).map(f=>{const q=f[2],pts=[];let dz=0;for(let i=0;i<q.length;i+=3){const z=q[i+2]/360+0.5;pts.push(P(q[i]+360,q[i+1]+360,z));dz+=z;}
@@ -435,7 +470,7 @@ function draw(){  requestAnimationFrame(draw);
   cx.fillStyle='rgba(255,255,255,.18)';cx.fill();cx.strokeStyle='rgba(120,100,180,.28)';cx.lineWidth=2*s;cx.stroke();
   for(const w of walls){const a=P(w[0],w[1],0),b=P(w[0],w[1],1);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.strokeStyle='rgba(120,100,180,.22)';cx.stroke();}}
   // the balls, far ones first
-  const balls=lerpBalls().slice().sort((a,b)=>b[2]-a[2]),ball=sprite('ball',hue);
+  const balls=FR.balls.slice().sort((a,b)=>b[2]-a[2]),ball=sprite('ball',hue);
   const disk=FR.disk||0;
   if(disk){const [dx,dy]=P(360,360,0);cx.beginPath();cx.arc(dx,dy,disk*s,0,7);cx.strokeStyle='rgba(120,100,180,.25)';cx.setLineDash([4*s,8*s]);cx.lineWidth=1.5*s;cx.stroke();cx.setLineDash([]);}
   for(const b of balls){const [x,y]=P(b[0],b[1],b[2]),ks=disk?Math.max(0.08,1-((b[0]-360)**2+(b[1]-360)**2+(faces.length?((b[2]-0.5)*360)**2:0))/(disk*disk)):1,r=11*s*(1-0.26*b[2])*ks;

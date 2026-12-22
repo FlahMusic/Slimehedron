@@ -13,14 +13,18 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   once. Never on the map alone (updown, findhome, intervals, song). **Rounds**: 3 or 5 a lesson, never 10.
 - **Copy the Beat**: the drum-grid echo (id `sayplay`, ADR 0013). **Drum colours**: kick purple, snare red, hi-hat
   yellow, in learn and in studio's step grid.
-- **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine) that borrow studio's live controls.
+- **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine): full-screen toys that borrow
+  studio's live controls, with the borrowed panel under "more".
 - **Vibes / advanced** (ADR 0016): the two sets of controls. Vibes is the default (moods and the vibe pad); advanced is every
   control. Site: `body.vibes`, `#uiSeg`. Plugin: the same switch in its window. FM-1: HOME pressed on HOME.
 - **Mood**: one tap that sets the whole band (scale, rhythm, wave, tempo, pad spot; `MOODS`, the FM-1's `SL_MOOD`). Seven, and
   **surprise**. Lit only while the band really is that. Not a kit and not a scale.
 - **Vibe pad**: the slime you drag: calm to wild (tempo, how busy), dark to bright (the filter). The FM-1's **energy** and
   **light** knobs. Not the band pad in advanced (`PAD`), which it moves.
-- **Splash / doors**: the first screen with learn / play / studio / tools.
+- **Splash / doors / front door** (ADR 0017): the first screen. The **show** (the name, the hero slime in headphones, the bass, drum and
+  keys slimes: each plays when tapped) over four doors that each **perform** their own move. The **arp**: the FM-1's power-on tune.
+- **A miss teaches** (`teach()` in learn2.js): the sound again, the right answer lit (`.show`), a tap on it goes on. Not scored.
+- **Teacher slime** (`.lgHost`): the lesson's own slime with what to do, always under the title.
 - **Phone** (`PHONE_Q`): narrower than 820 px, or landscape and at most 500 px tall. Every phone rule uses it.
   A **landscape phone** (`body.lp`, `layLand`): studio's tank on the left with a **panel** on its right; play's floor
   buttons in the **gutters** beside its tank. The **floor** (`--floor`): what the open keybed takes from the foot; the
@@ -45,6 +49,9 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **Ball / note**: a bouncing note. It plays when it hits a wall. **Shot** balls (`mute:1`) don't re-play their first hit.
 - **Goo / slime liquid**: the particles that fill the tank. When the tank is full it **bursts** (the goo pours out as a sticky liquid,
   `gooBurstStep`, drawn as one skin, `burstBlobs`) and **reforms** into a new shape (~64 bars).
+- **Spill** (site, plugin): a wall that breaks before the burst lets a share of the slime pour out (`SPILL`, `spill_tick`); the level, and
+  the sound with it, drops and fills again. Not the **burst** (all of it, and a new shape). The **ear** (`slimeEar`, `slime_ear`): the one
+  glide of the level that every sound reads.
 - **Pane**: the front and back glass in 3D. Pane hits play soft chord tones and never feed the chord brain.
 - **Spin**: the shape turning on its own axis (`rot`). Base spin is tempo-locked in play; a **flick** adds momentum (`SPINU`).
 - **Seed**: hold-to-loop marker. Rings its spot once a bar. Does not feed the chord follower.

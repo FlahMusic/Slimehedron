@@ -22,9 +22,10 @@ const TOOLS=[['metro','Metronome'],['cof','Circle of fifths'],['chord','Chords']
   // the shelf is on the front door, under the three doors
   const card=await p.evaluate(()=>{const e=document.getElementById('toolsCard');if(!e)return null;
     const r=e.getBoundingClientRect(),cards=document.getElementById('modeCards').getBoundingClientRect();
-    return {h:Math.round(r.height),below:r.top>=cards.bottom-2,on:r.bottom<=innerHeight+1};});
+    const o=[...document.querySelectorAll('.modeCard')].map(x=>x.getBoundingClientRect());
+    return {h:Math.round(r.height),below:o.length===3&&o.every(q=>q.top<r.top-2||(Math.abs(q.top-r.top)<4&&q.right<=r.left+1)),on:r.bottom<=innerHeight+1};});
   ok(!!card,'['+tag+'] there is a tools card on the front door');
-  if(card){ok(card.below,'['+tag+'] and it sits BELOW the three main doors');
+  if(card){ok(card.below,'['+tag+'] and it comes after the three rooms');
            ok(card.h>=44,'['+tag+'] and it is a real target ('+card.h+'px)');}
 
   // open the shelf
@@ -61,8 +62,30 @@ const TOOLS=[['metro','Metronome'],['cof','Circle of fifths'],['chord','Chords']
       await p.click('#toolsOv [data-tw="mstart"]');await p.waitForTimeout(1400);
       const lit=await p.evaluate(()=>document.querySelectorAll('#twBeats i.on').length);
       ok(lit>=1,'['+tag+'] the metronome runs and shows the beat ('+lit+' lit)');
+      // the clicks are even, and the arm turns round ON them (what you see is what you hear)
+      const m=await p.evaluate(()=>new Promise(done=>{const T=[];const t0=performance.now();(function f(){const a=document.getElementById('mtArm').style.transform.match(/-?[\d.]+/);T.push([AC.currentTime-(AC.outputLatency||AC.baseLatency||0),a?+a[0]:0]);
+        performance.now()-t0<2600?requestAnimationFrame(f):done({log:window._twMetro(),T});})();}));
+      const gaps=m.log.slice(1).map((e,i)=>e.t-m.log[i].t),P=m.log[0].P,off=Math.max(...gaps.map(g=>Math.abs(g-P)))*1000;
+      ok(gaps.length>=3&&off<1,'['+tag+'] the clicks are '+Math.round(P*1000)+' ms apart, every one ('+off.toFixed(2)+' ms off at most)');
+      const at=m.log.filter(e=>e.t>m.T[0][0]&&e.t<m.T[m.T.length-1][0]-.05).map(e=>Math.abs(m.T.reduce((x,y)=>Math.abs(y[0]-e.t)<Math.abs(x[0]-e.t)?y:x)[1]));
+      ok(at.length>=2&&at.every(a=>a>22),'['+tag+'] the arm is at the end of its swing on every click ('+at.map(a=>a.toFixed(0)).join(', ')+' of 27 degrees)');
       await p.click('#toolsOv [data-tw="mstart"]');}
+    if(k==='cof'){const at=()=>p.evaluate(()=>[((S.root%12)+12)%12,document.querySelector('.cwSlime').style.left]);const a=await at();
+      await p.evaluate(()=>{const c=document.querySelectorAll('.cofNode')[8];c.dispatchEvent(new MouseEvent('click',{bubbles:true}));});await p.waitForTimeout(500);const b=await at();
+      ok(b[0]===8&&a[1]!==b[1],'['+tag+'] a tapped key becomes the key and the slime hops to it ('+a[0]+' -> '+b[0]+')');}
+    if(k==='chord'){await p.evaluate(()=>{CHORD_MODE.prog=[];});for(const i of [0,5,3])await p.click('.chPad[data-ch="'+i+'"]');
+      const c=await p.evaluate(()=>({n:CHORD_MODE.prog.length,s:document.querySelectorAll('#chSong button').length,old:document.querySelectorAll('#cpChips .cpChip').length}));
+      ok(c.n===3&&c.s===3&&c.old===3,'['+tag+'] three pads tapped are three chords in the song, here and in the studio panel ('+c.n+', '+c.s+', '+c.old+')');
+      await p.click('[data-tw="run"]');await p.waitForTimeout(900);const r1=await p.evaluate(()=>[S.playing,document.querySelectorAll('#chSong .now').length]);
+      ok(r1[0]&&r1[1]===1,'['+tag+'] play plays them and shows which one is sounding');await p.click('#chSong button');
+      ok(await p.evaluate(()=>CHORD_MODE.prog.length)===2,'['+tag+'] a tapped chord comes out of the song');}
+    if(k==='drums'){const cell=()=>p.evaluate(()=>[document.querySelector('.drCell[data-dv="s"][data-di="3"]').classList.contains('on'),document.querySelector('#stepGrid .sgCell[data-v="s"][data-i="3"]').classList.contains('on')]);
+      const a=await cell();await p.click('.drCell[data-dv="s"][data-di="3"]');await p.waitForTimeout(80);const b=await cell();
+      ok(a[0]===a[1]&&b[0]===b[1]&&a[0]!==b[0],'['+tag+'] a big square and the studio grid are the same pattern ('+a+' -> '+b+')');
+      const sz=await p.evaluate(()=>{const r=document.querySelector('.drCell').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),document.querySelector('.twCard').scrollWidth-document.querySelector('.twCard').clientWidth];});
+      ok(sz[1]>=44&&sz[0]>=30&&sz[2]<=1,'['+tag+'] the squares are '+sz[0]+'x'+sz[1]+' and nothing runs off the side');}
     await p.click('#toolsOv [data-tw="back"]');await p.waitForTimeout(500);
+    ok(!(await p.evaluate(()=>S.playing)),'['+tag+'] leaving '+k+' stops its sound');
   }
 
   // THE ONE THAT MATTERS: every borrowed panel went home

@@ -223,7 +223,7 @@ const LANG={
     ch_name:'Notes stacked up make a CHORD. The band plays them behind you the whole time.',
     ex_do:'Play them. Any of them, as many as you like.',
     exc_do:'Press them. Hear what each one sounds like.',
-    ex_ready:'ask me questions',
+    ex_ready:'I am ready!',
     rev_do:'Play one again.',
     rev_mine:'your music', rev_lessons:'lessons', rev_loop:'loop', rev_tune:'tune', rev_play:'Play your {what}',
     rev_name:'You still had it.',
@@ -260,7 +260,7 @@ const LANG={
     updown_ask:'Did the melody go up, or down?',
     up:'up', down:'down', same:'the same',
     // the ending beat
-    doneTitle:'you did it!', nextLesson:'next lesson', doneAgain:'do it again', startHere:'start here',
+    doneTitle:'you did it!', doneShow:'Now show somebody what you can do.', nextLesson:'next lesson', doneAgain:'do it again', startHere:'start here',
     revReady:'ready'
   }
 };
@@ -395,8 +395,23 @@ function stage(html){
   ov.classList.remove('lab','lmOn');document.body.classList.remove('lm-map');ov.classList.add('stage');
   document.body.classList.add('lab-on','lab-stage');
   ov.innerHTML='<div class="lgStage">'+html+'</div>';
+  hostIn(ov.firstElementChild);
   if(!_heard){const l=ov.querySelector('.lgListen');if(l)l.classList.add('go');}
 }
+// THE TEACHER. Every lesson says what to do in the same place: under the title, from the lesson's own slime. The lessons
+// write their line where they always did (.lgSay); this moves that one node up, so the line and its updates stay theirs.
+let _host='grn';
+const HOSTS=['grn','pink3','violet2','orange','teal2','pear1','violet3','blue3'];
+function hostOf(u){return u.slime||HOSTS[Math.max(0,UNITS.findIndex(x=>x.id===u.id))%HOSTS.length];}   // a lesson keeps its own slime
+function hostIn(st){
+  const says=st.querySelectorAll('.lgSay'),say=says[says.length-1];if(!say||say.closest('.lgParty,.lgEnd'))return;
+  const h=document.createElement('div');h.className='lgHost';
+  if(!st.querySelector('.lgPad'))h.innerHTML='<img src="minis/'+_host+'.png" alt="" draggable="false">';   // a lesson with a slime to tap has its slime already
+  const after=st.querySelector('.lgDots')||st.querySelector('.lgTop');after.insertAdjacentElement('afterend',h);h.appendChild(say);
+}
+function hostSays(ok){const h=ov&&ov.querySelector('.lgHost');if(!h)return;h.classList.remove('yay','hmm');void h.offsetWidth;h.classList.add(ok?'yay':'hmm');}
+// a xylophone bar: the higher the note, the shorter the bar
+const bar=(i,n)=>'--k:'+i+';--st:'+(n>1?(36/(n-1)).toFixed(1):0)+'%';
 function stageOff(){
   if(ov)ov.classList.remove('stage');
   document.body.classList.remove('lab-stage');
@@ -457,6 +472,17 @@ function countIn(t0,P){for(let c=0;c<4;c++)hit('r',t0+c*P,c===0?1.0:0.8);}
 // it has been pressed once. Nothing starts over anything else.
 let _heard=true;
 function needListen(){_heard=false;const b=ov&&ov.querySelector('.lgListen');if(b)b.classList.add('go');}
+// A MISS TEACHES (_docs/research/child-learning.md). It used to say "listen and try again" and then ask something else. Now the
+// same sound plays again, the right answer glows, and the child taps it; then the next question comes. It is not scored: the
+// miss already was. A child who does nothing is not stuck: it goes on by itself after a while.
+let _teach=null;
+function teach(els,again,next){
+  const st=ov&&ov.querySelector('.lgStage');if(!st||!els.length){later(next,1020);return;}
+  let over=false;const done=ms=>{if(over)return;over=true;_teach=null;st.classList.remove('lgShowing');els.forEach(e=>e.classList.remove('show'));later(next,ms);};
+  later(()=>{if(over||!st.isConnected)return;st.classList.add('lgShowing');els.forEach(e=>e.classList.add('show'));try{again();}catch(e){}},650);
+  _teach=el=>{if(els.includes(el)&&st.classList.contains('lgShowing')){hostSays(true);done(700);}};
+  later(()=>done(0),6500);
+}
 function nudgeListen(){const b=ov&&ov.querySelector('.lgListen');if(!b)return;b.classList.remove('go');void b.offsetWidth;b.classList.add('go');}
 // NO SAME ROUND TWICE RUNNING (Flah's logic pass, rule 5: "doing boom tap tap boom 10 times in a row"). With three or
 // more possible answers the next one is never the last one; with two, never three the same in a row (strict
@@ -467,7 +493,7 @@ function freshPick(draw,hist){
   const v=cands.find(fine),out=v===undefined?cands[0]:v;
   hist.unshift(JSON.stringify(out));hist.length=Math.min(hist.length,2);return out;
 }
-function stopAll(){_timers.forEach(clearTimeout);_timers=[];_heard=true;try{LAB.onHit(null);}catch(e){}}   // _heard: a new screen starts with nothing to wait for (LISTEN FIRST, below)
+function stopAll(){_teach=null;_timers.forEach(clearTimeout);_timers=[];_heard=true;try{LAB.onHit(null);}catch(e){}}   // _heard: a new screen starts with nothing to wait for (LISTEN FIRST, below)
 
 // ---------------------------------------------------------------- THE ENDING
 // Every unit finishes here. Not "the name text appears and the drill carries on forever" - an actual
@@ -497,9 +523,9 @@ function finish(id,nameLine){
   stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
       '<h3>'+t(u.title||'u_review')+'</h3><span class="lgCount"></span></div>'+
     '<div class="lgLadder" style="justify-content:safe center;flex:1;text-align:center">'+
-      '<div><img src="minis/'+(u.slime||'grn')+'.png" alt="" draggable="false" style="width:min(150px,34vw);height:auto">'+
+      '<div class="lgEnd"><div class="lgParty">'+['teal2','orange',null,'pink3','violet2'].map(n=>'<img'+(n?'':' class="big"')+' src="minis/'+(n||hostOf(u))+'.png" alt="" draggable="false">').join('')+'</div>'+
       '<p class="lgDone">'+t('doneTitle')+'</p>'+
-      (nameLine?'<p class="lgSay" style="max-width:34ch;margin:6px auto 0">'+nameLine+'</p>':'')+
+      (nameLine?'<p class="lgSay" style="max-width:34ch;margin:6px auto 0">'+nameLine+'</p>':'')+'<p class="lgShowSb">'+t('doneShow')+'</p>'+
       '</div></div>'+
     '<div class="lgChoice">'+
       (nx?'<button data-a2="nextu" data-u="'+nx.id+'" style="--rc:#9fe6cf">'+t(nx.title)+' \u203a</button>':'')+
@@ -1134,11 +1160,11 @@ function ladderUnit(cfg){
   function paint(){
     const use=setOf();
     // built LOW FIRST; the container is column-reverse, so the highest note ends up at the top.
-    const ladder=use.map((d,i)=>
-      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+'">'+
+    const ladder=use.map((d,i,a)=>
+      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
         '<span class="rgName">'+name(d)+'</span>'+
         (cfg.letters?'<span class="rgAbc">'+letterFor(d)+'</span>':'')+
-        '<span class="rgDeg">'+(i===0?'LOW':(i===use.length-1?'HIGH':''))+'</span></button>').join('');
+        '<span class="rgDeg">'+(cfg.names?'':i===0?'low':(i===use.length-1?'high':''))+'</span></button>').join('');
     stage(
       '<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
         '<h3>'+t(cfg.title)+'</h3><span class="lgCount">'+(exploring?'':right+' / '+need)+'</span>'+
@@ -1182,14 +1208,15 @@ function ladderUnit(cfg){
     const fd=document.getElementById('lgFeed'); if(fd)fd.textContent=t(ok?'yes':'notYet');
     const c=document.querySelector('.lgCount'); if(c)c.textContent=right+' / '+need;
     document.querySelectorAll('.lgDots i').forEach((x,i)=>x.classList.toggle('got',i<right));
-    rungs.forEach(r=>r.classList.remove('target'));
+    rungs.forEach(r=>r.classList.remove('target'));hostSays(ok);
     if(right>=need){busy=true;later(()=>{stageOff();finish(id,t(cfg.name));},760);return;}
     // a lesson that grows (two notes, then three, then five) steps up as the child gets them
     if(cfg.phases&&right>0&&right%cfg.phases===0&&phase<(cfg.maxPhase||0)){
       phase++;retake();paint();
       if(cfg.phaseSay&&cfg.phaseSay[phase]){const f2=document.getElementById('lgFeed');
         if(f2)f2.textContent=t(cfg.phaseSay[phase]);}}
-    later(ask,ok?780:1020);
+    if(ok)later(ask,780);
+    else{const tg=target;teach(rungs.filter(r=>cfg.correct?cfg.correct(+r.dataset.deg,tg):+r.dataset.deg===tg),()=>cfg.play(tg,setOf()),ask);}
   }
   // pointerdown, not click: a young child's tap can rest on the glass for seconds
   const commit=(d,flash)=>{
@@ -1217,6 +1244,7 @@ function ladderUnit(cfg){
     e.preventDefault();
     r.classList.add('press');setTimeout(()=>r.classList.remove('press'),90);
     const d=+r.dataset.deg; sing(d,94,.5);
+    if(_teach){_teach(r);return;}
     if(exploring){touched++;return;}    // exploring: the note is the whole point, nothing is scored
     commit(d,false);};
   ov.addEventListener('pointerdown',onDown,true);
@@ -1633,6 +1661,7 @@ function minorShapesUnit(){
   choiceUnit({id:'minorshapes',roam:true,title:'u_minorshapes',hear:'sh_hear',doIt:'sh_do',name:'sh_name',
     scale:'minor',need:5,
     opts:[{v:'nat',label:'sh_nat',tint:'#b5a9f5'},{v:'harm',label:'sh_harm',tint:'#ffd3a8'},{v:'mel',label:'sh_mel',tint:'#9fe6cf'}],
+    art:(v)=>({nat:[7,8,10,12],harm:[7,8,11,12],mel:[7,9,11,12]})[v]||[7],
     pick:()=>['nat','harm','mel'][(Math.random()*3)|0],
     play:(v)=>{
       // walk up 5-6-7-8. natural: flat 6, flat 7. harmonic: flat 6, RAISED 7 (that big gap is the
@@ -1646,6 +1675,7 @@ function modesUnit(){
   choiceUnit({id:'modes',roam:true,title:'u_modes',hear:'md_hear',doIt:'md_do',name:'md_name',
     scale:'major',need:5,
     opts:[{v:'dor',label:'md_dor',tint:'#9fe0c4'},{v:'mix',label:'md_mix',tint:'#ffe0a8'}],
+    art:(v)=>v==='dor'?[0,2,3,5,7,9,10]:[0,2,4,5,7,9,10],
     pick:()=>Math.random()<0.5?'dor':'mix',
     play:(v)=>{
       // dorian = minor with a bright sixth; mixolydian = major with a soft seventh. Play the scale
@@ -1685,30 +1715,14 @@ function staffNoteSVG(step,x,cls,fill){
   return led+'<g class="'+(cls||'')+'">'+stem+
     '<ellipse cx="'+x+'" cy="'+y+'" rx="10.5" ry="8" transform="rotate(-18 '+x+' '+y+')" fill="'+(fill||'#2f2a44')+'"/></g>';
 }
-// The G-clef, generated rather than hand-tuned. Its whole meaning is that the spiral wraps the G
-// line, so that is literally how it is built: a spiral centred on G4, then a sweep up over the top
-// of the staff and back down through it to a hook below. Drawing it beats depending on a music font
-// being installed, and generating it beats me guessing at bezier handles.
+// The G-clef: one pen line, drawn the way it is written by hand. It starts on the G line, curls round it (that curl is what
+// the sign means), climbs through the staff to the loop on top and comes straight down to the hook.
 function clefPath(){
-  const cx=54, cy=ST_TOP+3*ST_GAP;           // the second line from the bottom = G4
-  const pts=[];
-  const N=120, TURNS=2.15, R0=2.6, R1=17.5;
-  for(let i=0;i<=N;i++){
-    const u=i/N, a=Math.PI*0.35+u*TURNS*Math.PI*2, r=R0+(R1-R0)*Math.pow(u,0.88);
-    pts.push([cx+Math.cos(a)*r, cy+Math.sin(a)*r]);
-  }
-  let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
-  for(let i=1;i<pts.length;i++)d+=' L'+pts[i][0].toFixed(1)+' '+pts[i][1].toFixed(1);
-  const [ex,ey]=pts[pts.length-1];
-  // up and over the top of the staff, then straight back down through it, then the tail hook
-  const top=ST_TOP-13, bot=ST_TOP+4*ST_GAP+17;
-  d+=' C'+(ex-6).toFixed(1)+' '+(ey-26)+' '+(cx-9)+' '+(top+16)+' '+(cx+2)+' '+top;
-  d+=' C'+(cx+13)+' '+(top-9)+' '+(cx+21)+' '+(top+13)+' '+(cx+15)+' '+(top+30);
-  d+=' L'+(cx+8)+' '+(bot-16);
-  d+=' C'+(cx+6)+' '+bot+' '+(cx-11)+' '+(bot+3)+' '+(cx-13)+' '+(bot-8);
-  return d;
+  const x=54,y=ST_TOP+3*ST_GAP,g=ST_GAP,p=(a,b)=>(x+a*g).toFixed(1)+' '+(y+b*g).toFixed(1),c=(...q)=>' C'+q.map(v=>p(v[0],v[1])).join(' ');
+  return 'M'+p(-.42,.46)+c([-1,.05],[-.75,-.92],[.12,-.92])+c([1.35,-.92],[1.45,.98],[.08,1])+c([-1.55,1],[-1.95,-.75],[-1.1,-1.85])+
+    c([-.45,-2.7],[.85,-3.3],[.85,-4.4])+c([.85,-5.1],[.5,-5.3],[.25,-5.05])+c([-.35,-4.5],[-.3,-3.7],[-.15,-2.9])+' L'+p(.5,1.7)+c([.68,2.75],[-.75,2.85],[-.72,2]);
 }
-const CLEF='<path class="stClef" d="'+clefPath()+'" fill="none" stroke="#5b4f82" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
+const CLEF='<path class="stClef" d="'+clefPath()+'" fill="none" stroke="#5b4f82" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+(54-.55*ST_GAP).toFixed(1)+'" cy="'+(ST_TOP+5*ST_GAP).toFixed(1)+'" r="4.6" fill="#5b4f82"/>';
 function staffFrame(inner,w){
   let lines='';
   for(let i=0;i<5;i++){const y=ST_TOP+i*ST_GAP;
@@ -1874,10 +1888,10 @@ function jamUnit(cfg){
   LAB.labels(null);LAB.clear();
   function name(d){let c=0;try{c=degCents(d);}catch(e){c=d*200;}return solfegeFor(c)||String(d+1);}
   function paint(){
-    const ladder=USE.map((d,i)=>
-      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+'">'+
+    const ladder=USE.map((d,i,a)=>
+      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
         '<span class="rgName">'+name(d)+'</span>'+
-        '<span class="rgDeg">'+(i===0?'LOW':(i===USE.length-1?'HIGH':''))+'</span></button>').join('');
+        '<span class="rgDeg">'+(i===0?'low':(i===USE.length-1?'high':''))+'</span></button>').join('');
     stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
         '<h3>'+t(TITLE)+'</h3><span class="lgCount">'+(played?t('jam_tally',{n:played}):'')+'</span>'+
         '</div>'+
@@ -2217,14 +2231,26 @@ function reviewUnit(){
 // invisible. This is one octave as thirteen rungs, lit where the notes were. It appears only AFTER
 // the answer, so it teaches instead of giving the game away -- the child hears, decides, and then
 // SEES the gap they just heard. Same widget for both lessons, because it is the same idea both times.
+const RUL_SLIME=['teal2','orange','pink3','pear1','violet','teal4','violet3'];
 function ruler(semis){
   let h='';
   for(let i=12;i>=0;i--){
     const on=semis&&semis.indexOf(i)>=0;
-    h+='<i class="'+(on?'on':'')+'"'+(on?' style="--rc:'+RUNG_TINT[SEMI_TINT[i%12]]+'"':'')+'></i>';
+    const n=on?semis.indexOf(i):0;
+    h+='<i class="'+(on?'on':'')+'"'+(on?' style="--rc:'+RUNG_TINT[SEMI_TINT[i%12]]+';--px:'+(semis.length<2?50:22+56*n/(semis.length-1)).toFixed(0)+'%;--sl:url(minis/'+RUL_SLIME[n%RUL_SLIME.length]+'.png)"':'')+'></i>';
   }
   return h;
 }
+const pips=(a,w)=>'<span class="opPic pips" style="--w:'+(w||24)+'%">'+a.map((q,i)=>'<img src="minis/'+q[2]+'.png" alt="" style="--x:'+q[0]+'%;--y:'+q[1]+'%">').join('')+'</span>',
+  one=(n,c)=>'<span class="opPic '+(c||'')+'"><img src="minis/'+n+'.png" alt=""></span>';
+// an answer is a picture first and a word second (most of the kids this is for cannot read yet)
+const OPT_PIC={fast:one('orange','fast'),slow:one('blue3','slow'),loud:one('pink3','loud'),soft:one('teal2','soft'),
+  up:pips([[18,0,'teal2'],[50,28,'pear1'],[82,56,'orange']]),down:pips([[18,56,'orange'],[50,28,'pear1'],[82,0,'teal2']]),
+  step:pips([[34,8,'teal2'],[64,30,'pink3']],30),skip:pips([[34,0,'teal2'],[64,56,'pink3']],30),
+  bright:one('orange'),dark:one('violet3'),near:pips([[42,4,'teal2'],[58,18,'pink3']],30),far:pips([[42,0,'teal2'],[58,62,'pink3']],30),
+  1:pips([[50,10,'teal2']],34),2:pips([[50,0,'teal2'],[50,36,'orange']],34),3:pips([[50,-4,'teal2'],[50,28,'orange'],[50,60,'pink3']],32),
+  nat:pips([[14,0,'violet'],[38,14,'violet'],[62,34,'violet'],[86,62,'violet']],22),harm:pips([[14,0,'orange'],[38,14,'orange'],[62,52,'orange'],[86,62,'orange']],22),mel:pips([[14,0,'teal2'],[38,30,'teal2'],[62,52,'teal2'],[86,62,'teal2']],22),
+  dor:one('teal4'),mix:one('orange')};
 function choiceUnit(cfg){
   stageOff();
   const need=cfg.need||5;
@@ -2257,20 +2283,20 @@ function choiceUnit(cfg){
       // column, not the ladder's column-reverse: here the sentence sets up the question and the
       // ruler answers it, so they have to read in that order
       '<div class="lgLadder" style="justify-content:safe center;flex:1;flex-direction:column">'+
-        '<p class="lgSay" style="font-size:18px">'+t(cfg.hear)+'</p>'+
-        (cfg.art?'<div class="lgRuler" id="lgRuler">'+ruler(null)+'</div>':'')+'</div>'+
+        (cfg.art?'<div class="lgRuler" id="lgRuler">'+ruler(null)+'</div>':'<div class="lgAct" id="lgAct"><img src="minis/'+(cfg.actor||'grn3')+'.png" alt="" draggable="false"></div>')+'</div>'+
       '<p class="lgSay">'+t(exploring?'exc_do':cfg.doIt)+'</p><div class="lgFeed" id="lgFeed"></div>'+
       (exploring
         ? '<div class="lgHint"><button class="btn primary lgReady" data-lg="ready">'+t('ex_ready')+'</button></div>'
         : '<div class="lgHint"><button class="lgListen" data-a2="lg_again">'+EAR+' '+t('listen')+'</button></div>')+
       '<div class="lgChoice">'+cfg.opts.map(o=>
-        '<button data-ch="'+o.v+'" style="--rc:'+o.tint+'">'+t(o.label)+'</button>').join('')+'</div>');
+        '<button data-ch="'+o.v+'" style="--rc:'+o.tint+'">'+(OPT_PIC[o.v]||'')+'<span>'+t(o.label)+'</span></button>').join('')+'</div>');
   }
   window._lab_lgAgain=()=>{if(!busy&&cur!=null)cfg.play(cur);};
   function showArt(v){ const h=document.getElementById('lgRuler');
     // v==null means "clear it" -- passing null THROUGH to cfg.art lit the ruler before the question
     // was answered, which handed the child the answer instead of teaching them anything
-    if(h&&cfg.art)h.innerHTML=ruler(v==null?null:cfg.art(v)); }
+    if(h&&cfg.art)h.innerHTML=ruler(v==null?null:cfg.art(v));
+    const a=document.getElementById('lgAct');if(a){a.className='lgAct';if(v!=null){void a.offsetWidth;a.classList.add(v);}} }
   let roamAt=0;
   function reKey(){ if(!cfg.roam)return;
     roamAt=ROAM[(Math.random()*ROAM.length)|0];
@@ -2290,6 +2316,7 @@ function choiceUnit(cfg){
       try{cfg.play(b0.dataset.ch);}catch(err){}
       try{showArt(b0.dataset.ch);}catch(err){}
       return; }
+    if(b0&&_teach){e.preventDefault();_teach(b0);return;}
     const b=b0;if(!b||busy||!armed)return;
     if(!_heard){e.preventDefault();nudgeListen();return;}
     e.preventDefault();armed=false;
@@ -2298,8 +2325,9 @@ function choiceUnit(cfg){
     const fd=document.getElementById('lgFeed');if(fd)fd.textContent=t(ok?'yes':'notYet');
     const c=document.querySelector('.lgCount');if(c)c.textContent=right+' / '+need;
     document.querySelectorAll('.lgDots i').forEach((x,i)=>x.classList.toggle('got',i<right));
+    hostSays(ok);
     if(right>=need){busy=true;later(()=>{stageOff();finish(cfg.id,t(cfg.name));},760);return;}
-    later(ask,ok?820:1050);};
+    if(ok)later(ask,820);else{const was=cur;teach([...ov.querySelectorAll('[data-ch="'+was+'"]')],()=>{cfg.play(was);showArt(was);},ask);}};
   ov.addEventListener('pointerdown',onDown,true);
   _render=paint;paint();
   if(!exploring)later(ask,650);   // exploring: their turn first
@@ -2341,10 +2369,10 @@ function echoGame(){
   LAB.labels(null);LAB.clear();
   function name(d){let c=0;try{c=degCents(d);}catch(e){c=d*200;}return solfegeFor(c)||String(d+1);}
   function paint(){
-    const ladder=USE.map((d,i)=>
-      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+'">'+
+    const ladder=USE.map((d,i,a)=>
+      '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
         '<span class="rgName">'+name(d)+'</span>'+
-        '<span class="rgDeg">'+(i===0?'LOW':(i===USE.length-1?'HIGH':''))+'</span></button>').join('');
+        '<span class="rgDeg">'+(i===0?'low':(i===USE.length-1?'high':''))+'</span></button>').join('');
     stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
         '<h3>'+t('g_echo')+'</h3><span class="lgCount">'+right+' / '+need+'</span>'+
         '</div>'+
@@ -2517,11 +2545,11 @@ if(ov)ov.addEventListener('click',(e)=>{
   if(a==='home'){home();return;}
   if(a==='nextu'||a==='again'){const u=UNITS.find(x=>x.id===b.dataset.u);if(!u)return;_part2Of=null;
     stopAll();if(_cleanup){_cleanup();_cleanup=null;}
-    u.run();return;}
+    _host=hostOf(u);u.run();return;}
   if(a==='unit'){const u=UNITS.find(x=>x.id===b.dataset.u);if(!u)return;_part2Of=null;
     stopAll();if(_cleanup){_cleanup();_cleanup=null;}
     try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(err){}
-    u.run();return;}
+    _host=hostOf(u);u.run();return;}
   if(a==='tap'&&window._lab_tap)return window._lab_tap();
   if(a==='kept'&&window._lab_kept)return window._lab_kept(+b.dataset.k,b);
   if(a==='lg_again'&&window._lab_lgAgain){_heard=true;b.classList.remove('go');return window._lab_lgAgain();}
@@ -2533,7 +2561,7 @@ function enter(){
   // a deep link (?l=addti) or the splash's carry-on chip names a lesson to open straight away
   const want=window.__deepLesson; window.__deepLesson=null;
   if(want){const u=UNITS.find(x=>x.id===want);
-    if(u)setTimeout(()=>{try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){} u.run();},80);}
+    if(u)setTimeout(()=>{try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){} _host=hostOf(u);u.run();},80);}
 }
 function exit(){ stopAll(); if(_cleanup){_cleanup();_cleanup=null;}
   try{LAB.give();}catch(e){}

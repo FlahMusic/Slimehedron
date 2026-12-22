@@ -1003,6 +1003,30 @@ static void sl_insert_of(uint32_t ch, uint32_t a, int16_t *p)
 #define SL_BLOOM 16                         /* the melody's and the chords' reverb sends, more at a full tank (of 127) */
 #define SL_ECHO 12                          /* the melody's echo send, more at a full tank (of 127) */
 static uint8_t sl_bloom, sl_echo;
+/* THE NOTES SWELL WITH THE LIQUID (Flah 2026-12-22: "the ADSR and reverb fx etc should adjust accordingly and do so
+ * smoothly"): as it rises the melody's and the chords' notes come in softer and ring longer, and as it pours out of a
+ * broken wall they tighten again, with the sends. Added over the sound's or the person's own envelope, a step at a time,
+ * never read back as theirs (sl_env_own). An FM sound has its own envelopes (its sends bloom still). */
+#define SL_SWELL_A 12                       /* attack, more at a full tank (of 127) */
+#define SL_SWELL_R 18                       /* release */
+static uint8_t sl_swell_a, sl_swell_r;      /* what the liquid asks for now */
+static uint8_t sl_swell_on[3][2];           /* what is on each part's P_ATK and P_REL now */
+static int32_t sl_env_own(uint32_t part, uint32_t id)   /* a part's envelope value without the liquid's share */
+{
+    int32_t v = trk[part % 3u].p[id];
+    return id == P_ATK ? v - sl_swell_on[part % 3u][0] : id == P_REL ? v - sl_swell_on[part % 3u][1] : v;
+}
+static void sl_swell_put(uint32_t part)
+{
+    static const uint8_t ID[2] = {P_ATK, P_REL};
+    uint32_t i;
+    if (part != SL_P_MEL && part != SL_P_COMP) return;
+    for (i = 0; i < 2u; i++) {
+        int32_t own = sl_env_own(part, ID[i]), want = i ? sl_swell_r : sl_swell_a;
+        if (own + want > 127) want = own > 127 ? 0 : 127 - own;
+        trk[part].p[ID[i]] = (int16_t)(own + want); sl_swell_on[part][i] = (uint8_t)want;
+    }
+}
 /* the slime's share on a synth part's reverb and echo sends, over the person's own (sl_fxs) */
 static void sl_morph_put(uint32_t part)
 {
@@ -1035,6 +1059,12 @@ static void sl_slime_morph(int on, double fill, uint32_t dt)
     f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
     sl_wash += (f - sl_wash) * ((float)dt / (600.0f + (float)dt));   /* the site's setTargetAtTime(.., 0.6) */
     w = sl_wash * sl_wash;                                         /* the site's wash: a square taper */
+#ifndef SL_SAB_NOSWELL
+    if ((uint8_t)(w * SL_SWELL_A + 0.5f) != sl_swell_a || (uint8_t)(w * SL_SWELL_R + 0.5f) != sl_swell_r) {
+        sl_swell_a = (uint8_t)(w * SL_SWELL_A + 0.5f); sl_swell_r = (uint8_t)(w * SL_SWELL_R + 0.5f);
+        sl_swell_put(SL_P_MEL); sl_swell_put(SL_P_COMP);
+    }
+#endif
     if ((uint8_t)(w * SL_BLOOM + 0.5f) != sl_bloom || (uint8_t)(w * SL_ECHO + 0.5f) != sl_echo) {
         sl_bloom = (uint8_t)(w * SL_BLOOM + 0.5f); sl_echo = (uint8_t)(w * SL_ECHO + 0.5f);
         sl_morph_put(SL_P_MEL); sl_morph_put(SL_P_COMP);
@@ -1090,6 +1120,7 @@ static void sl_part_sound(uint32_t part, uint32_t i)
     sl_snd_of[part] = (uint8_t)(i % sl_snd_count(part));
     sl_sound_on(part, s->eng, s->name);
     trk[part].p[P_ED_FX] = (int16_t)(trk[part].p[P_ED_FX] + s->trim);
+    if (part < 3u) { sl_swell_on[part][0] = sl_swell_on[part][1] = 0; sl_swell_put(part); }   /* (the preset's own envelope is on: the liquid's share over it) */
     if (sl_fxp[part] == 0u) { sl_fx_read(part); sl_morph_put(part); }
     else sl_fx_apply(part);
     slime_levels();                                        /* (SLOOP's preset loader put the level back to its default) */
@@ -1159,6 +1190,7 @@ static void sl_env_put(uint32_t part)
     uint32_t i;
     if (sl_env_is_fm(part)) { sl_fm_env_gen[part % 3u] = 0xFF; trk[part % 3u].p[P_GLIDE] = sl_env_v[part % 3u][4]; return; }   /* (the main loop puts it on) */
     for (i = 0; i < 5u; i++) trk[part % 3u].p[P[i]] = sl_env_v[part % 3u][i];
+    sl_swell_on[part % 3u][0] = sl_swell_on[part % 3u][1] = 0; sl_swell_put(part % 3u);
 }
 /* THE ARP ON THE MELODY (Flah 2026-12-01: "change ARP mode to no longer affect the chords, but to affect the melody
  * itself ... press and hold notes u want to arp, and then hit the far-right F# note on the keybed to allow u to do a
@@ -1315,7 +1347,7 @@ static volatile uint8_t sl_space_req;       /* portals switched by hand: the sam
 static volatile uint8_t sl_shape_req;       /* a shape picked by hand: the same tank goes on, its walls gliding into the new shape
                                              * (Flah 2026-12-14: "change shapes on fly too without it resetting note data, it
                                              * should flow smoothly and not jittery"; tank.c sh_tank_reshape) */
-static volatile uint32_t sl_tdbg[11];       /* (toggle-check.sh / shape-check.sh / liquid-check.sh: the notes in the tank, the shapes so
+static volatile uint32_t sl_tdbg[14];       /* (toggle-check.sh / shape-check.sh / liquid-check.sh: the notes in the tank, the shapes so
                                              * far, portals, how open x100, its walls, the glide x100, the liquid x1000, the wash
                                              * x1000, frames it poured out of an open wall, the most it held x1000, notes played) */
 #ifndef SL_SAB_SHAPERESET
@@ -1457,7 +1489,7 @@ static void sl_midi_cc(uint32_t cc, uint32_t v)
     else if (cc == 7u) { sl_mix[SL_P_MEL] = (int8_t)(v >= 100u ? (int32_t)(v - 100u) * 12 / 27 : -40 + (int32_t)v * 40 / 100); slime_levels(); }
     else if ((cc == 73u || cc == 75u || cc == 72u) && sl_snd_entry(SL_P_MEL, sl_snd_of[SL_P_MEL])->eng != 9u) {
         if (!sl_env_on[SL_P_MEL]) { uint32_t i; static const uint8_t P[5] = {P_ATK, P_DEC, P_SUS, P_REL, P_GLIDE};
-                                    for (i = 0; i < 5u; i++) sl_env_v[SL_P_MEL][i] = (uint8_t)clamp(trk[SL_P_MEL].p[P[i]], 0, 127); sl_env_on[SL_P_MEL] = 1; }
+                                    for (i = 0; i < 5u; i++) sl_env_v[SL_P_MEL][i] = (uint8_t)clamp(sl_env_own(SL_P_MEL, P[i]), 0, 127); sl_env_on[SL_P_MEL] = 1; }
         sl_env_v[SL_P_MEL][cc == 73u ? 0 : cc == 75u ? 1 : 3] = (uint8_t)v;
         sl_env_put(SL_P_MEL);
     } else if (cc == 120u || cc == 123u) {
@@ -1653,6 +1685,7 @@ static void slime_conduct(void)
     sl_tdbg[3] = (uint32_t)(sl_tank.worm_open * 100.0);
     sl_tdbg[4] = (uint32_t)sl_tank.n; sl_tdbg[5] = (uint32_t)(sl_tank.mo_k * 100.0);
     sl_tdbg[6] = (uint32_t)(sl_liq_level * 1000.0f); sl_tdbg[7] = (uint32_t)(sl_wash * 1000.0f); sl_tdbg[10] = sl_stat.notes;
+    sl_tdbg[11] = sl_swell_r; sl_tdbg[12] = (uint32_t)trk[SL_P_MEL].p[P_REL]; sl_tdbg[13] = (uint32_t)sl_env_own(SL_P_MEL, P_REL);
     sl_tank.s.auto_notes = sl_auto;
     sl_tank.s.busy = SL_BUSY[sl_dens % 5u] / 8.0;
     if (!sl_run) {                                         /* stopped: a new shape (walls, portals, scale) shows at once */

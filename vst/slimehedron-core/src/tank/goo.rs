@@ -12,6 +12,11 @@
 //! budding new ones, so only heart 0 is kept (the other two were computed and never used).
 //! Nothing allocates after [`Goo::new`].
 //!
+//! THE SLIME AND THE SOUND ARE ONE THING (Flah 2026-12-22; the web's THE SLIME POURS OUT OF AN OPEN WALL): an open wall lets a
+//! share of the goo pour out ([`Gap`]), a burst lets all of it go ([`Goo::burst`]), and [`Goo::fill`] follows both, so the
+//! engine's low-pass, echo, room and envelopes do too. A solid holds its goo by its own faces ([`Goo::set_planes`]), and an
+//! impossible shape has the web's flat goo on its chart ([`Goo::flat`]).
+//!
 //! SPREAD OUT (2026-12-17, Flah: "make sure they arent gonna be laggy or slow"): a full goo's tick took 1.2 ms (worst
 //! 4.4), 0.94 of it in [`Goo::relax`], all inside one audio block: at a 128-sample buffer (2.7 ms) that is a dropout.
 //! Nothing reads the goo's after-move work (relax x2, contain, the density grid) before the next tick's balls, so a
@@ -69,7 +74,21 @@ pub struct Drop {
     pub pooled: bool,
     /// Spray past the music clock's allowance: it flies and is gone.
     pub fade: bool,
+    /// 0 in the tank, 1 on its way to an open wall, 2 out of it and falling.
+    pub out: u8,
 }
+
+/// An open wall (or a solid's open face): its middle and its outward normal, px from the tank's middle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Gap { pub key: i32, pub c: [f64; 3], pub n: [f64; 3] }
+
+/// An open wall lets this share of the slime go, over this many seconds (the web's SPILL).
+const SPILL_SHARE: f64 = 0.3;
+/// Past this many bars it holds tight: the last stretch builds to the burst.
+const SPILL_UNTIL: f64 = 50.0;
+const SPILL_SECS: f64 = 2.6;
+/// The flat goo of an impossible shape reads this much thicker (a sheet one drop deep fills a fifth of the grid's cells).
+const FLAT_DENS: f64 = 4.5;
 
 /// A flat grid over the tank, its dimensions fixed by the tank's size.
 #[derive(Debug, Clone, Copy)]
@@ -122,6 +141,19 @@ pub struct Goo {
     stage: Stage,
     wl: [Wall; MAX_WALLS],
     wn: usize,
+    /// How long the shape has really lived, in beats: `fill_beats` falls back when slime is lost and catches up to this.
+    song_beats: f64,
+    /// A solid's faces as they stand (outward normal, distance): the goo is held by them instead of the slice's walls.
+    planes: Vec<([f64; 3], f64)>,
+    /// An impossible shape's chart: its box, and half the stairwell (0: none).
+    chart: Option<([f64; 4], f64)>,
+    gap: i32,
+    spill_left: usize,
+    spill_rate: f64,
+    spill_acc: f64,
+    gap_at: Option<Gap>,
+    /// The burst: how full it was, with how many drops.
+    pouring: Option<(f64, usize)>,
 }
 
 /// Where the after-move work is: binning for relax pass p, its pairs from drop i, the walls from drop i, done.
@@ -130,18 +162,51 @@ enum Stage { Idle, Bin(u8), Pairs(u8, usize), Contain(usize) }
 
 impl Goo {
     /// An empty tank. `area` is the shape's area (px^2), `room` the shortest way from the middle to a wall.
-    pub fn new(area: f64, room: f64) -> Goo {
-        let room = [room, room, BOXD / 2.0];
+    pub fn new(area: f64, room: f64) -> Goo { Goo::sized(area * BOXD, [room, room, BOXD / 2.0], f64::INFINITY) }
+    /// A solid's: its volume, and the shortest way from its middle to a face. A pointed one has much of its inside in
+    /// corners a blob never reaches, so the round room in its middle counts too (the web's `partCap`).
+    pub fn solid(vol: f64, room: f64) -> Goo {
+        let ru = (room - GOO_IN - PR).max(20.0);
+        Goo::sized(vol, [room; 3], 0.25 * 4.18879 * ru * ru * ru / 3300.0)
+    }
+    /// An impossible shape's: a flat sheet on its chart (box x0 y0 x1 y1, half the stairwell's side or 0).
+    pub fn flat(b: [f64; 4], hole: f64) -> Goo {
+        let area = (b[2] - b[0]) * (b[3] - b[1]) - 4.0 * hole * hole;
+        let mut g = Goo::sized(f64::INFINITY, [40.0; 3], area / 260.0);
+        g.chart = Some((b, hole));
+        g
+    }
+    fn sized(vol: f64, room: [f64; 3], most: f64) -> Goo {
         // THE 3D TANK HOLDS GOO BY VOLUME: a prism's inside is its area times its depth (`tankVolume`, `partCap`)
-        let cap = (1600.0f64).min(area * BOXD * GOO_SHARE / 3300.0).floor() as usize;
+        let cap = (1600.0f64).min(vol * GOO_SHARE / 3300.0).min(most).floor().max(8.0) as usize;
         let max = cap * 2 + 16; // the allowance caps the goo at `cap`; spray tops out near 1.15 x cap
         let (rg, gd) = (Grid::new(CELL), Grid::new(GOOC));
         Goo { drops: Vec::with_capacity(max), cap, room, fill_beats: 0.0, measured_fill: 0.0, ticks: 0,
             lava_beat: None, axis: [1.0, 0.0, 0.0], kick: 0.0, heart: [0.0; 3], core: 0.0,
             rg, head: vec![-1; rg.len()], next: vec![-1; max], cells: vec![[0; 3]; max],
-            gd, dens: vec![0.0; gd.len()], dens_n: 0, deferred: false, stage: Stage::Idle, wl: [Wall::default(); MAX_WALLS], wn: 0 }
+            gd, dens: vec![0.0; gd.len()], dens_n: 0, deferred: false, stage: Stage::Idle, wl: [Wall::default(); MAX_WALLS], wn: 0,
+            song_beats: 0.0, planes: Vec::with_capacity(128), chart: None, gap: -1, spill_left: 0, spill_rate: 0.0, spill_acc: 0.0, gap_at: None, pouring: None }
     }
 
+    /// A solid's faces as they stand now (outward normal, distance from the middle).
+    pub fn set_planes(&mut self, p: impl Iterator<Item = ([f64; 3], f64)>) {
+        self.finish(); // (the last tick's walls pass read the old ones)
+        self.planes.clear();
+        self.planes.extend(p.take(128));
+    }
+    /// THE BURST: nothing holds it any more, it heaves out and falls; the level is the share still in the wreckage.
+    pub fn burst(&mut self, rng: &mut Rng) {
+        self.finish();
+        self.pouring = Some((self.measured_fill, self.drops.len().max(1)));
+        for p in self.drops.iter_mut() {
+            let (dx, dy) = ((p.x - CX) / R, (p.y - CY) / R);
+            let s = 0.9 * dx.hypot(dy).min(1.2) + rng.next_f32() as f64 * 0.25;
+            p.out = 2;
+            p.age = 0;
+            p.vx += dx * s * 1.4 + (rng.next_f32() as f64 - 0.5) * 0.3;
+            p.vy += dy * s * 1.4 - 0.6 + (rng.next_f32() as f64 - 0.5) * 0.3;
+        }
+    }
     pub fn drops(&self) -> &[Drop] { &self.drops }
     pub fn cap(&self) -> usize { self.cap }
 
@@ -154,7 +219,9 @@ impl Goo {
     /// Five drops off a wall hit, thrown back into the tank along the wall's normal and fanned along it. Only as many
     /// join the goo as the music clock allows; the rest are spray that fades.
     pub fn splash(&mut self, x: f64, y: f64, z: f64, inx: f64, iny: f64, rng: &mut Rng) {
-        let feed = self.drops.iter().filter(|p| !p.fade).count();
+        if self.pouring.is_some() { return; } // no new fill while it is broken open
+        let z = if self.chart.is_some() { 0.5 } else { z };
+        let feed = self.drops.iter().filter(|p| !p.fade && p.out < 2).count();
         let allowance = (self.fill_beats / 4.0 / (FILL_BARS * 1.13)).min(1.0) * self.cap as f64;
         let keep = (allowance - feed as f64).floor().clamp(0.0, 5.0) as usize;
         let mut rand = || rng.next_f32() as f64;
@@ -167,7 +234,7 @@ impl Goo {
             let px = x + (rand() - 0.5) * 8.0;
             let py = y + (rand() - 0.5) * 8.0;
             self.drops.push(Drop { x: px, y: py, z, vx: inx * sp + tx * tang, vy: iny * sp + ty * tang, vz: 0.0, r: 2.0, age: 0,
-                pooled: false, fade: i >= keep });
+                pooled: false, fade: i >= keep, out: 0 });
         }
     }
 
@@ -189,21 +256,79 @@ impl Goo {
                 }
             }
         }
-        (s * 4.18879 / (27.0 * GOOC * GOOC * GOOC) * 1.9).min(1.0)
+        (s * 4.18879 / (27.0 * GOOC * GOOC * GOOC) * 1.9 * if self.chart.is_some() { FLAT_DENS } else { 1.0 }).min(1.0)
     }
 
     /// One physics tick (`fillPhysics` for the 3D tank). `balls_in` says whether any ball is flying (the song clock
     /// runs while there is goo or a ball, and starts again from an empty tank).
-    pub fn step(&mut self, now_ms: f64, bpm: f64, walls: &[Wall], balls: &[Ball], rng: &mut Rng) {
+    pub fn step(&mut self, now_ms: f64, bpm: f64, walls: &[Wall], balls: &[Ball], gap: Option<Gap>, rng: &mut Rng) {
         self.finish();
-        self.fill_beats = if !self.drops.is_empty() || !balls.is_empty() { self.fill_beats + bpm / 3600.0 } else { 0.0 };
+        if self.pouring.is_some() { self.pour(); return; }
+        if !self.drops.is_empty() || !balls.is_empty() {
+            let db = bpm / 3600.0;
+            self.song_beats += db;
+            self.fill_beats += db * (1.0 + ((self.song_beats - self.fill_beats) / 8.0).clamp(0.0, 3.0)); // catching up after a spill
+        } else { self.song_beats = 0.0; self.fill_beats = 0.0; }
+        self.spill_tick(gap);
         self.drops.retain(|p| !(p.fade && p.age > 34)); // spray that only splashed has flown: gone (in place, no allocation)
         self.step3d(now_ms, bpm, walls, balls, rng);
         self.ticks += 1;
-        if self.ticks % 10 == 0 { self.measure(); } // pooled drops only: the moves decide them, so the fill is exact now
+        self.measure(); // every tick: the sound follows it (every 10th was a staircase)
         self.wn = walls.len().min(MAX_WALLS);
         self.wl[..self.wn].copy_from_slice(&walls[..self.wn]);
         self.stage = Stage::Bin(0);
+        if !self.deferred { self.finish(); }
+    }
+
+    /// Which drops go, while a wall is open: the ones nearest the gap, a share of the goo and no more. Healed, whatever has
+    /// not left goes home.
+    fn spill_tick(&mut self, gap: Option<Gap>) {
+        self.gap_at = gap;
+        let Some(g) = gap else {
+            if self.gap >= 0 { for p in self.drops.iter_mut() { if p.out == 1 { p.out = 0; } } }
+            self.gap = -1;
+            self.spill_left = 0;
+            return;
+        };
+        if g.key != self.gap {
+            let n = self.drops.iter().filter(|p| p.pooled).count();
+            self.gap = g.key;
+            self.spill_left = if n > 12 && self.song_beats < SPILL_UNTIL * 4.0 { (n as f64 * SPILL_SHARE) as usize } else { 0 };
+            self.spill_rate = self.spill_left as f64 / (SPILL_SECS * 60.0);
+            self.spill_acc = 0.0;
+        }
+        if self.spill_left == 0 { return; }
+        self.spill_acc += self.spill_rate;
+        while self.spill_acc >= 1.0 && self.spill_left > 0 {
+            self.spill_acc -= 1.0;
+            self.spill_left -= 1;
+            let (mut best, mut bd) = (usize::MAX, f64::INFINITY);
+            for (i, p) in self.drops.iter().enumerate() {
+                if !p.pooled || p.out != 0 { continue; }
+                let (dx, dy, dz) = (p.x - CX - g.c[0], p.y - CY - g.c[1], (p.z - 0.5) * BOXD - g.c[2]);
+                let d = dx * dx + dy * dy + dz * dz;
+                if d < bd { bd = d; best = i; }
+            }
+            if best != usize::MAX { self.drops[best].out = 1; }
+        }
+    }
+
+    /// A burst's tick: every drop falls, the neighbours' pushes keep it one liquid; gone once it is off the picture.
+    fn pour(&mut self) {
+        for p in self.drops.iter_mut() {
+            p.age += 1;
+            p.vy += GRAV;
+            p.vx *= 0.99; p.vy *= 0.99; p.vz *= 0.96;
+            p.x += p.vx; p.y += p.vy; p.z += p.vz / BOXD;
+        }
+        self.drops.retain(|p| p.y < CY + R * 2.2 && p.age < 600);
+        if let Some((lvl, n)) = self.pouring {
+            let k = self.drops.iter().filter(|p| (p.x - CX).hypot(p.y - CY) < R * 1.05).count();
+            self.measured_fill = lvl * k as f64 / n as f64;
+        }
+        self.dens.fill(0.0);
+        self.dens_n = 0;
+        self.stage = Stage::Bin(1); // (one relax pass: loose, falling)
         if !self.deferred { self.finish(); }
     }
 
@@ -240,8 +365,10 @@ impl Goo {
                 Stage::Contain(i) => {
                     let n = self.drops.len();
                     let e = i.saturating_add(budget).min(n);
-                    let wl = &self.wl[..self.wn];
-                    for p in self.drops[i..e].iter_mut() { contain(p, wl); }
+                    if self.pouring.is_none() {
+                        let (wl, pl, ch) = (&self.wl[..self.wn], &self.planes[..], self.chart);
+                        for p in self.drops[i..e].iter_mut() { if p.out == 0 { hold(p, wl, pl, ch); } }
+                    }
                     budget -= e - i;
                     if e < n { self.stage = Stage::Contain(e); continue; }
                     self.build_density();
@@ -296,8 +423,36 @@ impl Goo {
         self.core = 8.5 * (pooled_n.max(1) as f64).cbrt(); // how big a packed heart of that many drops is
         let (h, axis, kick, core) = (self.heart, self.axis, self.kick, self.core);
         let t = now_ms * 0.001;
+        let (gap, chart, settle) = (self.gap_at, self.chart, self.settle());
+        let (pl, mut left) = (&self.planes[..], 0usize);
         for p in self.drops.iter_mut() {
             p.age += 1;
+            if p.out == 2 {
+                // out of the tank: it falls
+                p.vy += GRAV; p.vx *= 0.99; p.vy *= 0.99; p.vz *= 0.96;
+                p.x += p.vx; p.y += p.vy; p.z += p.vz / BOXD;
+                continue;
+            }
+            if p.out == 1 { if let Some(g) = gap {
+                // drawn to the gap and through it, still part of the lump
+                let q = [p.x - CX, p.y - CY, (p.z - 0.5) * BOXD];
+                let d = [0, 1, 2].map(|i| g.c[i] + g.n[i] * 24.0 - q[i]);
+                let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-6);
+                p.vx = (p.vx + d[0] / l * 0.5) * 0.9; p.vy = (p.vy + d[1] / l * 0.5) * 0.9; p.vz = (p.vz + d[2] / l * 0.5) * 0.9;
+                p.x += p.vx; p.y += p.vy; p.z += p.vz / BOXD;
+                if (p.x - CX - g.c[0]) * g.n[0] + (p.y - CY - g.c[1]) * g.n[1] + ((p.z - 0.5) * BOXD - g.c[2]) * g.n[2] > 0.0 { p.out = 2; p.pooled = false; p.age = 0; left += 1; }
+                continue;
+            } }
+            if chart.is_some() {
+                // a sheet on an impossible shape's chart (the web's flat goo): nearly weightless while young, then it settles
+                if !p.pooled && !p.fade && (p.age > 50 || (p.age > 10 && p.vx.hypot(p.vy) < 1.2)) { p.pooled = true; }
+                if p.pooled && p.r < PR { p.r += 0.12; }
+                p.vy += if p.pooled { GRAV * (0.12 + 0.88 * settle) } else { GRAV };
+                if p.pooled && settle < 1.0 { p.vx += (CX - p.x) * 0.0009 * (1.0 - settle); p.vy += ((CY - R * 0.05) - p.y) * 0.0011 * (1.0 - settle); }
+                p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy *= 0.992; p.z = 0.5; p.vz = 0.0;
+                hold(p, walls, pl, chart);
+                continue;
+            }
             if !p.pooled && !p.fade && (p.age > 40 || (p.age > 10 && (p.vx * p.vx + p.vy * p.vy + p.vz * p.vz).sqrt() < 1.2)) { p.pooled = true; }
             if p.pooled {
                 if p.r < PR { p.r += 0.12; }
@@ -324,9 +479,15 @@ impl Goo {
                 p.vy += GRAV; p.vx *= 0.985; p.vy *= 0.992; p.vz *= 0.96; // spray still flies and falls
             }
             p.x += p.vx; p.y += p.vy; p.z += p.vz / BOXD;
-            contain(p, walls);
+            hold(p, walls, pl, chart);
         }
-        self.wake(balls);
+        if left > 0 {
+            // the shape's clock goes back to the slime that is left
+            let n = pooled_n.saturating_sub(left) as f64;
+            self.fill_beats = self.fill_beats.min(n / (self.cap as f64).max(1.0) * FILL_BARS * 1.13 * 4.0);
+        }
+        self.drops.retain(|p| p.out < 2 || (p.y < CY + R * 2.2 && p.age < 600));
+        if chart.is_none() { self.wake(balls); }
         // then relax twice, contain against the walls, the density grid: Goo::work, now or spread over the blocks
     }
 
@@ -384,6 +545,7 @@ impl Goo {
 
     fn pair(&mut self, i: usize, j: usize) {
         let (mut p, mut q) = (self.drops[i], self.drops[j]);
+        if (p.out == 2) != (q.out == 2) { return; } // (the glass is between them)
         let (mut dx, mut dy, mut dz) = (q.x - p.x, q.y - p.y, (q.z - p.z) * BOXD);
         let d2 = dx * dx + dy * dy + dz * dz;
         let min = p.r + q.r;
@@ -418,15 +580,48 @@ impl Goo {
     }
 }
 
+/// Keep one drop in: an impossible shape's chart, a solid's own faces, or the prism.
+fn hold(p: &mut Drop, walls: &[Wall], planes: &[([f64; 3], f64)], chart: Option<([f64; 4], f64)>) {
+    if let Some((b, hole)) = chart {
+        let m = p.r;
+        if p.x < b[0] + m { p.x = b[0] + m; if p.vx < 0.0 { p.vx *= -0.7; } } else if p.x > b[2] - m { p.x = b[2] - m; if p.vx > 0.0 { p.vx *= -0.7; } }
+        if p.y < b[1] + m { p.y = b[1] + m; if p.vy < 0.0 { p.vy *= -0.7; } } else if p.y > b[3] - m { p.y = b[3] - m; if p.vy > 0.0 { p.vy *= -0.7; } }
+        let (ih, dx, dy) = (hole + m, p.x - CX, p.y - CY);
+        if hole > 0.0 && dx.abs() < ih && dy.abs() < ih {
+            if dx.abs() > dy.abs() { p.x = CX + ih.copysign(dx); p.vx *= -0.5; } else { p.y = CY + ih.copysign(dy); p.vy *= -0.5; }
+        }
+        return;
+    }
+    if planes.is_empty() { return contain(p, walls); }
+    let r = p.r + GOO_IN;
+    // most of the slime sits in the middle, clear of every face: it skips them (an orb has up to 124)
+    let near = planes.iter().fold(f64::INFINITY, |m, q| m.min(q.1)) - r;
+    let (qx, qy, qz) = (p.x - CX, p.y - CY, (p.z - 0.5) * BOXD);
+    if near > 0.0 && qx * qx + qy * qy + qz * qz < near * near { return; }
+    for _ in 0..6 {
+        // (a sharp corner can take a few rounds to settle)
+        let mut moved = false;
+        for (n, d) in planes {
+            let dist = n[0] * (p.x - CX) + n[1] * (p.y - CY) + n[2] * (p.z - 0.5) * BOXD - (d - r);
+            if dist > 1e-6 {
+                moved = true;
+                p.x -= dist * n[0]; p.y -= dist * n[1]; p.z -= dist * n[2] / BOXD;
+                let vn = p.vx * n[0] + p.vy * n[1] + p.vz * n[2];
+                if vn > 0.0 { p.vx -= 1.5 * vn * n[0]; p.vy -= 1.5 * vn * n[1]; p.vz -= 1.5 * vn * n[2]; }
+            }
+        }
+        if !moved { break; }
+    }
+}
+
 /// Keep one drop inside the prism, GOO_IN in from the glass (`gooContain3D` + `bounceInside`): its walls (again only
-/// if it moved: in a corner, leaving one wall can mean entering the next), then its two panes. An open wall lets
-/// the goo through.
+/// if it moved: in a corner, leaving one wall can mean entering the next), then its two panes. An open wall
+/// holds it too: what pours out is chosen by [`Goo::spill_tick`].
 fn contain(p: &mut Drop, walls: &[Wall]) {
     let r = p.r + GOO_IN;
     for _ in 0..3 {
         let (x, y) = (p.x, p.y);
         for e in walls {
-            if e.broken { continue; }
             let dist = (p.x - e.ax) * e.nx + (p.y - e.ay) * e.ny;
             if dist < r {
                 p.x += (r - dist) * e.nx;

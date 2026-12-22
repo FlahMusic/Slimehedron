@@ -2052,6 +2052,33 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       chromium_headless_shell first (watched: 0 new windows). make-zip.cmd's host test still opens the plugin's window.
     * SWEEP: green but for dev-look3d's rim (known flaky) and one dev-mix bass reading (SUITES.md).
     NOT CHECKED BY A MACHINE: how the moods sound to a person, the firmware on a real FM-1, the window in a DAW.
+  - 2026-12-22: THE SLIME AND PHYSICS PASS; A FRONT DOOR, TOOLS AND LESSONS WORTH OPENING (ADR 0017; Flah: "optimization
+    and quality pass on the slime, balls, physics engine, and the non-euclidian and strange shapes ... the audio and
+    visual aspects should be vibing"; the start page "super bare bones"; the tools "horrid AI garbage man"; "same with
+    the lessons"). Spec: _docs/specs/2026-12-22-slime-door-tools-lessons. Research: _docs/research/child-learning.md. sw v189.
+    * SLIME AND SOUND: one glided level (slimeEar, 0.45 s; plugin slime_ear) feeds the low-pass, echo, room and note
+      length. A wall that breaks before the burst lets 0.3 of the slime pour out (SPILL / DRAIN; spill_tick), then it fills
+      again. FM-1: release and attack follow the level (liquid-check 5; SL_SAB_NOSWELL red).
+    * PHYSICS: goo neighbours relaxed in one pass (relaxDrops). A tick, before -> after: hexagon 3.1 -> 1.5 ms, icosa curved
+      1.3 -> 0.5, curved pentagon 1.9 -> 0.9, Klein 11.0 -> 1.5, Penrose 10.6 -> 1.5. Notes are drawn at the point they
+      touch (_lp), curved hits are timed along the curve (hypHitTicks), the burst wears a dome (domeOf), the plugin window
+      draws between frames (mixFrame, gooSkin). Core golden: 913 drops, 2de580e726164174.
+    * FRONT DOOR: the show (name, four tappable slimes, the FM-1's arp) and four doors with their own moves. Browsers keep
+      the arp silent until a touch. A tap beside the doors plays a slime (it used to open the last room). TRAP: an entrance
+      animation comes back when a class that replaced it goes; .in marks who has come in.
+    * TOOLS: full screen on the crayon sky; metronome on the audio clock (window._twMetro), wheel, 7 chord pads, the drum
+      grid clicking studio's own cells; the borrowed panels under "more".
+    * LESSONS: teach() (a miss replays, lights the answer, waits for its tap, 6.5 s at most, not scored), .lgHost, pictures
+      on answers, xylophone rungs, targets that grow with the screen. "A LESSON'S ONE LAYOUT" in index.html.
+    * TESTS: dev-slimeflow, dev-frontdoor, dev-teach (new, sabotaged). dev-surface counts the front door alone (it used to
+      count play underneath: 28 -> 14). dev-teach presses listen itself (SLIME_LISTEN=wait).
+    * A SKIMMING NOTE (old, both versions): a turning face caught a note flying along it up every ~65 ms (one pitch, a cube
+      bar of 25 notes). offWall / Tank::off_wall: a third of its speed is off the wall after a bounce. Solids, flat and curved.
+      It hid because dev-autoadjust ran with the slime's level stuck at 0; the level is now read every tick.
+    * ALSO: an attack curve booked in the past threw on a stalled page (tr is never before now); play's side columns and
+      the keyboard / 3D buttons each made room for the other and stayed shrunk (_playCols); the girl steps clear of the worm.
+    * SWEEP (117 runs): every red was fixed or rerun green, except the ones listed under 2026-12-22 in SUITES.md "Known flaky".
+    NOT CHECKED BY A MACHINE: how it sounds to a person, a real iPad, a child, the plugin in a DAW, the firmware on an FM-1.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

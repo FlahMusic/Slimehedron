@@ -37,6 +37,9 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the tank's physics or auto-notes, when the plugin must match it | dev-vstparity (~6 min; rewrites `_docs/specs/2026-10-28-tank-headless/web-stats.json`, so commit the new numbers with the change). `SPEEDCHECK=1`: fast clock vs real clock. `SABOTAGE=quantoff` passes only if "share on grid" leaves the stored band (the instrument can tell). |
 | the web's auto-notes melody (`setDeg` / `noDrone` / `nextMelodyDeg`) | dev-vstmelody (1 s, no browser; rewrites `vst/slimehedron-core/src/tank/melody_golden.txt`, then `cargo test melody` in `vst/` must pass or the plugin's melody has drifted from the web's). |
 | vibes / advanced: moods, the vibe pad, the switch (ADR 0016) | dev-vibes (~40 s; the default view, 8 screens, the three mood lists). Every other suite starts on ADVANCED (`browser.js`); `SLIME_UI=vibes` before a suite opens it as a first visit does. FM-1: `fm1/firmware/vibes-check.sh`; plugin: dev-vstlook 7 |
+| the front door | dev-frontdoor (~20 s; alone: it opens ten pages and times out beside others; 7 screens, each door's move, the slimes' sound, keys, reduced motion; SAB=samedoor / mute / tall), dev-entry, dev-polish |
+| how a lesson teaches | dev-teach (~60 s; a miss shows and waits, 19 lessons on 3 screens; SAB=noteach / scored / nopic). It presses "listen" itself |
+| the slime's level and the sound, notes and the picture | dev-slimeflow (PART=1..5, SAB=nospill / frozen / nosteer / rawtime) |
 | the plugin's window (`vst/slimehedron-plugin/ui/index.html`): its look, labels, tabs | dev-vstlook (~1 min with cargo; no server: it serves the page as the plugin does, at 1440x900 and 960x620). `VSTLOOK_PAGE=<file>` checks another copy of the page (how it was sabotaged). |
 | the plugin's goo or audio thread | `cargo test the_goo_` in `vst/` (the old goo's fingerprint, and the goo spread over the blocks bit for bit); `cargo run --release --example full_bench` (old against new, block by block, 128-sample buffers, a full tank). |
 
@@ -50,6 +53,11 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
   stands out" / "the rim is its own colour". Not chased yet.
 - `dev-mix` 1. "the bass sits 3 to 10 LU under the melody": -8.4 to -10.9 LU over 7 runs on 2026-12-21, -9.0 on f67eaff; that
   pass touched nothing the bass plays. The limit sits inside the spread. Not chased yet. (Split its kits over 4 runs: ~8 min.)
+- 2026-12-22 (controls on 1c2b2a7 beside it): `dev-gl` "flood when struck", `dev-look3d` rim, `dev-goopro` 1 (main thread ms) and
+  `dev-crowding` "[lesson/landscape] the worm has room" are red there too. `dev-potato` "3D curved at most a third more" compares ~2 ms
+  with ~1.5 ms on a busy PC. `dev-autoadjust` tetrahedron: 6.5 to 7.4 notes a bar over 8 runs, the limit is 7.2 (the control, with its
+  level really read, 6.5 and 7.0, and a cube at 14.8). `dev-chordbed` "stays a BED": 28-31% calm, 65-69% twice in a sweep, green alone.
+  `dev-mix` 1 bass: -10.8 and -11.1 LU here (it was -8.4 to -10.9). Not loosened, not chased.
 - `dev-sw` served `/root/plinktest` (the cloud box only): it now serves the project folder and passes here.
 - `dev-chordbed` "the chords stay audible at every bass/pad crossfader position": read ~0.001-0.006 at position 1 about
   1 run in 2 (2026-11-07: 2 of 4; 2026-11-24: 6 of 15, all on that pass's commits, 0 of 3 on 1490a61, though that pass

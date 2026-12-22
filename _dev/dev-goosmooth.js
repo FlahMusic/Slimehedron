@@ -27,7 +27,8 @@ const FAIL=[];const ok=(c,m)=>{console.log((c?'  PASS  ':'  FAIL  ')+m);if(!c)FA
    // on during the load in most runs, and lite rebuilds the goo every other frame ON PURPOSE (mcEvery 2). This suite is
    // about the full renderer; lite is the governor's business (dev-perfmode). (Flaky 0 / 149 repeats until 2026-11-23.)
    LITE=false;window.__lite=false;document.body.classList.remove('lite');window.__gl.api.setLite(false);
-   startBreak=()=>{};spawn=()=>{};balls.length=0;window.requestAnimationFrame=()=>0;window.__gl.api.gooSync(true);   /* frames drawn in one go: the skin is built here, not in the worker */
+   startBreak=()=>{};spillTick=()=>{};spawn=()=>{};   /* (no spill: a wall left open would pour the goo out, which is motion on purpose; dev-slimeflow 1) */
+   balls.length=0;window.requestAnimationFrame=()=>0;window.__gl.api.gooSync(true);   /* frames drawn in one go: the skin is built here, not in the worker */
    const lt=lavaTick;lavaTick=function(n){const L=lt(n);L.kick[0]=L.kick[1]=L.kick[2]=0;return L;};});
  for(const HZ of [120,60]){
   const r=await p.evaluate(HZ=>{fillState='fill';particles.length=0;balls.length=0;

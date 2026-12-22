@@ -10,6 +10,8 @@
 #   2. 32 s: fuller, the wash deeper (it follows the liquid)
 #   3. 41 s: brimming before the burst (the most it held near full), and it has poured out of a broken wall on the way
 #   4. 47 s: burst into a new shape, the liquid gone with it, the wash opening again
+#   5. (2026-12-22) the melody's notes swell with it: the release grows as it fills, shrinks after the burst, and the sound's
+#      own value under it never moves. Sabotage: SLIME_EXTRA=-DSL_SAB_NOSWELL=1: 5 fails.
 # Sabotage: SLIME_EXTRA=-DSL_SAB_NOWASH=1 (the liquid never reaches the sound): 1, 2 and 4 fail.
 #   sh fm1/firmware/liquid-check.sh
 # (HOME first: the advanced knobs, where the tempo knob's last clicks turn the shape, not the mood)
@@ -27,7 +29,7 @@ for cut in ${CUTS:-12000 32000 41000 47000}; do
     --midi none --shot $cut --lcd-only > "$O/r$cut.log" 2>&1 || tail -20 "$O/r$cut.log" &
 done; wait   # (side by side: emulated time; a run that failed leaves no RAM dump, so the read below stops)
 rd() { python3 "$HOME/fm1w/cmp/ramvar.py" "$ELF" "$O/r$1.ram" "$2" "$3"; }
-python3 - "$(rd 12000 sl_tdbg 11)" "$(rd 32000 sl_tdbg 11)" "$(rd 41000 sl_tdbg 11)" "$(rd 47000 sl_tdbg 11)" "$(rd 12000 sl_mdbg 4)" <<'PY'
+python3 - "$(rd 12000 sl_tdbg 14)" "$(rd 32000 sl_tdbg 14)" "$(rd 41000 sl_tdbg 14)" "$(rd 47000 sl_tdbg 14)" "$(rd 12000 sl_mdbg 4)" <<'PY'
 import sys
 a, b, c, d, m = ([int(x) for x in s.split()] for s in sys.argv[1:6])
 fails = 0
@@ -39,5 +41,7 @@ ok(a[6] >= 80 and a[7] > 50, f"1. 12 s: filling ({a[6] / 10:.1f}%), the wash on 
 ok(b[6] > a[6] + 150 and b[7] > a[7] + 150, f"2. 32 s: fuller ({b[6] / 10:.1f}%), the wash deeper ({b[7] / 10:.1f}%)")
 ok(c[9] >= 850 and c[8] > 0, f"3. 41 s: it held {c[9] / 10:.1f}% at most, poured out of a broken wall for {c[8]} frames on the way")
 ok(d[1] == c[1] + 1 and d[6] < 200 and c[7] > 300 and d[7] < c[7], f"4. 47 s: burst into a new shape ({c[1]} -> {d[1]}), the liquid down to {d[6] / 10:.1f}%, the wash opening ({c[7] / 10:.1f}% -> {d[7] / 10:.1f}%)")
+ok(b[11] >= 3 and b[11] > a[11] and b[12] == b[13] + b[11] and c[11] >= 9 and d[11] < c[11] and a[13] == b[13] == c[13] == d[13],
+   f"5. the notes ring longer as it rises and tighten as it goes (release +{a[11]}, +{b[11]}, +{c[11]}, +{d[11]}), the sound's own release untouched ({a[13]})")
 print("the liquid fills, washes the sound, spills and bursts" if not fails else f"{fails} failed"); sys.exit(1 if fails else 0)
 PY
