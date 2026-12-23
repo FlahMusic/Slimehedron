@@ -1,7 +1,12 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
-history keeps every older one (git log -- _fm1-firmware/slimehedron-fm1.fwsc). Check a file: its sha256 below.
+history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-21  latest: vibes. HOME's knobs are a mood, its energy, its light and the shape
+2026-12-22  latest: the slime shapes every note
+  sha256 0613b04cf601208de6a8050fab38b8f6620573fb20a2bf397e4a6af9ea1f8a54
+  - notes start softer and ring longer as the slime rises
+  - when the wall breaks and it pours out, they tighten up again, smoothly
+
+2026-12-21: vibes. HOME's knobs are a mood, its energy, its light and the shape
   sha256 9c0c48c1dec607ecc74e58ebece65fd251869db9ea932aeb2db09c38eb24f880
   - HOME knob 1 picks a mood (sunny, sleepy, party, spooky, space, rainy, game, surprise): the scale, the rhythm, the
     tempo and all three sounds at once, and the slime plays notes. Knob 2: calm to wild. Knob 3: dark to bright.
@@ -185,4 +190,4 @@ history keeps every older one (git log -- _fm1-firmware/slimehedron-fm1.fwsc). C
   sha256 37f2b9536372b66c020d34b3e7578f429185c56d2787069e7fb096a93a8eedd6
   - the tank (2.5D, chord-coloured slime, bursts on reform), the site's band (11 rhythms with fills, bass, chords,
     key journey), the chip's FPU, the conductor; fm1-emu strict: ~25 fps, no audio dropouts over 160 s
-  - never run on a real FM-1 before Flah's test
+  - never run on a real FM-1 before the owner's test

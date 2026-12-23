@@ -32,7 +32,8 @@ Anything in `_docs/retired/` describes an older app. Never treat it as current.
    threshold to make a flake pass; run a control on the previous commit.
 7. **Sweep** once at the end, with no edits while it runs. Rerun only the failures.
 8. **Review** (`/code-review` against the last commit): standards and spec, two separate reports. Fix, re-run gates.
-9. **Ship**: bump `sw.js`, commit (never push), update the handoff (repo copy AND the claude.ai project copy), then
+9. **Ship**: `downloads/` is the ONE folder Flah gets builds from (plugin zip, `FM-1/`): a pass that touches `vst/` or
+   `fm1/` rebuilds into it, adds the VERSIONS.txt entry, and `node _dev/dev-downloads.js` is green after the commit. Then bump `sw.js`, commit (never push), update the handoff (repo copy AND the claude.ai project copy), then
    end the reply with the plain list of files to upload / delete on GitHub. Say what could not be checked by a machine.
 10. **Retro** (`retro`) after a pass that went sideways: turn each repeated mistake into a check, a rule here, or a
    standards line. A rule that fired once is a note; a mistake that happened twice gets a check.

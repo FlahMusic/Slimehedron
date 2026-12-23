@@ -31,7 +31,7 @@ Plan and open questions: `_docs/specs/2026-11-03-fm1-firmware/brief.md`, `_docs/
 - `firmware/`: the firmware itself, as files that sit on top of SLOOP 2.8.5 (not vendored; `SLOOP_PIN` names the
   commit). `slime.c` is the bridge from the tank to SLOOP's sound engines. `wsl -e bash -lc 'sh fm1/firmware/check-host.sh'`
   builds SLOOP's DSP with the tank on this pc and checks notes, timing and microtonal pitch. GPL-3.0-only, as SLOOP.
-- The test build lives in `_fm1-firmware/` at the top of the repo (the .fwsc, INSTALL-ON-FM1.bat, HOW-TO.txt,
+- The test build lives in `downloads/FM-1/` at the top of the repo (the .fwsc, INSTALL-ON-FM1.bat, HOW-TO.txt,
   VERSIONS.txt): how to install it, rescue it and go back to stock. `sh firmware/build-device.sh` (WSL) rebuilds it; `sh firmware/emu-check.sh MS [KEYS]` runs it in
   fm1-emu's strict mode; `sh firmware/levels.sh` checks the mix; `node host/check-band.js` checks the band against the site.
 - The device checks after a build (each in fm1-emu strict): `sh firmware/boot-check.sh` (power-on, the splash, the cast),

@@ -7,6 +7,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 `browser.js`), like a kid who always listens first. `SLIME_LISTEN=wait` turns that off (dev-learn3 does).
 
 ## 1. Gates: always first, after every edit (about a second, no browser)
+- `dev-downloads` (1 s, no browser): `downloads/` holds the newest plugin and FM-1 builds. Run after the commit.
 - `dev-syntax`: every script parses (the mid-line `//` trap).
 - `dev-loadtest`: the CSS has no swallowed rules.
 

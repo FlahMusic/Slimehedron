@@ -43,11 +43,11 @@ page also fits the frame's height to the device and re-tints its orange Start bu
 
 ## Add a firmware (the common job)
 
-1. Build it. For Slimehedron: `sh fm1/firmware/build-device.sh` in WSL makes `_fm1-firmware/slimehedron-fm1.fwsc`; run
-   its checks (`fm1/README.md` lists them) and write its `_fm1-firmware/VERSIONS.txt` entry.
+1. Build it. For Slimehedron: `sh fm1/firmware/build-device.sh` in WSL makes `downloads/FM-1/slimehedron-fm1.fwsc`; run
+   its checks (`fm1/README.md` lists them) and write its `downloads/FM-1/VERSIONS.txt` entry.
 2. Register it (one id per build: `<family>-<YYYY-MM-DD>`, a letter after the date for a second build that day):
    ```sh
-   node fm1-lab/tools/fm1lab.mjs add _fm1-firmware/slimehedron-fm1.fwsc \
+   node fm1-lab/tools/fm1lab.mjs add downloads/FM-1/slimehedron-fm1.fwsc \
      --id slimehedron-2026-12-02 --name Slimehedron --version "round 4" \
      --summary "One line a person understands" \
      --change "What is new, in plain words" --change "Another thing" \
@@ -109,11 +109,11 @@ New pages of the larger site: copy the `:root` tokens, `.glass`, `.metal`, `.btn
 
 - **The service worker:** the main app's `sw.js` (repository root) controls this folder too; it skips `/fm1-lab/` on
   purpose (a cached `firmwares.json` would hide new builds). Keep that line.
-- **Underscore folders are not published** (GitHub Pages runs Jekyll): `_fm1-firmware/` is the developer's working copy,
-  never a download link. Downloads come from `fm1-lab/firmwares/`.
+- **`downloads/FM-1/` is the owner's folder** (the newest build, its installer .bat, HOW-TO, VERSIONS), never this page's
+  download link: those come from `fm1-lab/firmwares/`. `node _dev/dev-downloads.js` checks the two are the same build.
 - **Jekyll** turns this README into `README.html`; harmless. Never add a `.nojekyll` (a project rule).
 - **No public installer yet.** Installing needs SLOOP's web installer around the file; it runs locally
-  (`_fm1-firmware/INSTALL-ON-FM1.bat`). A public install page (SLOOP's `web/make_site.py` can build one) is the owner's
+  (`downloads/FM-1/INSTALL-ON-FM1.bat`). A public install page (SLOOP's `web/make_site.py` can build one) is the owner's
   call: these builds have never run on a real FM-1.
 - Big binaries: each `.fwsc` is ~600 KB, the wasm 3.4 MB. Retire old builds (`status: "retired"`, or remove the entry
   and its file) when the folder grows past a few dozen.

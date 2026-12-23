@@ -16,6 +16,9 @@ MIDI/
 _origart/
 _to_delete/
 
+# --- the plugin zip, unzipped on this pc: the zip is the one in the repo ---
+downloads/Slimehedron-VST3/
+
 # --- underscore folders are IN the repo but Jekyll does not publish them, so
 #     _docs (internal notes) and _dev (test suites) are not served on the live site.
 #     They are tracked on purpose. Do not add them here. ---

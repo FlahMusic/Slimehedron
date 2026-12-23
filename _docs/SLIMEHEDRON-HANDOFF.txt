@@ -361,7 +361,8 @@ the device bridge shell is Linux and cannot see the Windows Rust install.
       (2) genComp's 'drop one hit on the bass' drew a new pick per hit inside s.filter, dropping none or several: fixed in
       the site AND fm1/core/band.c together (check-band.js keeps them equal). Green: dev-band, chordtest, harmony, harmony2,
       world, drums, bassmix, chordbed, melody; the FM-1's check-host, levels, check-band, 60 s fm1-emu strict.
-    FM-1 FIRMWARE FOLDER: _fm1-firmware/ at the repo root (not published: underscore). slimehedron-fm1.fwsc (always the
+    FM-1 FIRMWARE FOLDER: downloads/FM-1/ (was _fm1-firmware/ until 2026-12-23: one folder for every build, beside the
+      plugin zip; dev-downloads checks it is current). slimehedron-fm1.fwsc (always the
       newest; build-device.sh writes it), INSTALL-ON-FM1.bat (double-click: serves SLOOP's installer with it on localhost),
       HOW-TO.txt, VERSIONS.txt (sha256 per build). No public installer page takes an arbitrary .fwsc; each firmware ships its own.
     FM-1 CONTROLS + FX + HUMANIZED DRUMS (2026-11-16, later). Four pages (HOME / FX per part / SOUND / MIX), every
