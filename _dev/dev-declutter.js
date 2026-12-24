@@ -111,14 +111,14 @@ const onScreen=(p,id)=>p.evaluate(id=>{const e=document.getElementById(id);if(!e
   const m0=await p.evaluate(()=>!!S.midi);await p.click('#midiT2');await p.waitForTimeout(300);
   ok(await p.evaluate(m0=>!!S.midi!==m0&&document.getElementById('midiT').classList.contains('on')===!!S.midi,m0),'[studio] the one in Preferences still switches MIDI out');
   await ctx.close();}
- // ---- 7. the first-run hints never scroll the side panel out from under someone working in it ----
+ // ---- 7. advanced: no first-run hint covers a control or scrolls the panel (ADR 0019; vibes still has them) ----
  {const ctx=await b.newContext({viewport:{width:1440,height:900}});
   await ctx.addInitScript(()=>{try{localStorage.setItem('slimehedron-coach','1');}catch(e){}});   // studio hints still to come
   const p=await ctx.newPage();await p.goto(BASE+'?m=studio');await p.waitForTimeout(2200);
   const hint=await p.evaluate(()=>!!document.getElementById('coach'));
   await tap(p,'#advReveal > summary');await p.waitForTimeout(900);
   const r=await p.evaluate(()=>{const e=document.querySelector('#advReveal > summary').getBoundingClientRect();return e.top>0&&e.bottom<innerHeight;});
-  ok(hint&&r,'[studio] with the first-run hints still showing, opening "more settings" leaves it where you tapped it'+(hint?'':' (no hint was showing)'));
+  ok(!hint&&r,'[studio] advanced shows no first-run hint over its controls (ADR 0019), and "more settings" stays where you tapped it'+(hint?' (a hint is showing)':''));
   await ctx.close();}
  await b.close();
  console.log('\n'+(FAIL.length?FAIL.length+' FAILURE(S)':'declutter pass clean'));

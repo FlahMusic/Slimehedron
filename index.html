@@ -2622,6 +2622,118 @@ body.lp.vibes.mode-studio #vibePuck{width:52px;margin:-26px 0 0 -26px}
   body.mode-studio.kb-open #stage{padding-bottom:max(215px, calc(var(--triW) * .96 + 12px))}
 }
 @media (max-width:820px) and (orientation:portrait) and (max-height:700px){body.mode-studio{--triW:84px}}   /* (a short phone: the tank wins the 16 px) */
+
+/* ================================================================================================
+   AERO GLASS, 2026-12-24 (ADR 0019). Flah: "think y2k frutiger aero and minimalist futurist ... still playful in the
+   colors and crayon based stuff etc background". The page stays crayon; every control is wet glass on top of it: a bright
+   upper half that stops at a line, the colour pooled at the foot, a white rim, a soft shadow in place of the thick side.
+   No backdrop blur anywhere here: it is repainted with the tank every frame. Kept LAST: the one place to change the look.
+   ================================================================================================ */
+:root{
+  --gloss:linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.42) 47%,rgba(255,255,255,.04) 49%,rgba(255,255,255,.30) 100%);
+  --cream:linear-gradient(180deg,#fff 0%,#f3faff 47%,#dcedfb 50%,#eefaff 100%);
+  --aqua:linear-gradient(180deg,#d8f6ff 0%,#8edcf8 47%,#4fc0ee 50%,#8cecf4 100%);
+  --lime:linear-gradient(180deg,#f0ffd9 0%,#c4f08c 47%,#9adf57 50%,#d3f79b 100%);
+  --grape:linear-gradient(180deg,#f0e8ff 0%,#cdb7ff 47%,#ac8ff7 50%,#d5c3ff 100%);
+  --rose:linear-gradient(180deg,#fff0f5 0%,#ffc9dc 47%,#ff9fc0 50%,#ffd0e0 100%);
+  --edge:rgba(40,92,150,.22);--lip:#fff;
+  --shadow:0 12px 34px rgba(24,64,120,.24);
+  --depth:0 0 0 1px rgba(70,120,180,.20),0 3px 10px rgba(24,64,120,.20),inset 0 1px 0 #fff,inset 0 -6px 10px rgba(255,255,255,.55);
+  --depthUp:0 0 0 1px rgba(70,120,180,.24),0 7px 18px rgba(24,64,120,.26),inset 0 1px 0 #fff,inset 0 -6px 10px rgba(255,255,255,.7);
+  --depthIn:0 0 0 1px rgba(70,120,180,.32),0 1px 3px rgba(24,64,120,.20),inset 0 3px 8px rgba(24,64,120,.24);
+  --panel:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(240,250,255,.93) 100%);--panel-solid:#f1f9ff;
+  --card:rgba(250,254,255,.9);--card-brd:#fff;
+}
+.btn,.psBtn,.moodBtn,select,.segT>button,#uiSeg button{transition:transform .16s cubic-bezier(.3,1.7,.5,1),box-shadow .16s}
+.btn,select{background:var(--cream);border:1px solid #fff;box-shadow:var(--depth)}
+.btn.primary{background:var(--aqua);color:#0d3a5c}
+.btn.warn{background:var(--rose)}
+.btn.on,.btn.big.on{background:var(--lime);color:#23480c;border-color:#fff;box-shadow:var(--depthIn),0 0 16px rgba(150,225,90,.65)}
+.btn.primary.on,.btn.primary.big.on{background:var(--aqua);color:#0d3a5c;box-shadow:var(--depth),0 0 20px rgba(80,200,250,.75)}
+.btn:active{transform:scale(.95)}
+/* one dock, not eight boxes */
+@media (min-width:821px) and (min-height:501px),(min-width:821px) and (orientation:portrait){
+  body:not(.mode-learn):not(.lab-on) header .btngroup{background:var(--panel);border:1px solid #fff;border-radius:999px;padding:5px 12px;gap:10px;box-shadow:var(--shadow),inset 0 1px 0 #fff}
+  body:not(.mode-learn):not(.lab-on) header .btngroup :is(#volTop,#tempoDial){background:none;border-color:transparent;box-shadow:none}
+  header .btngroup .btn.big{border-radius:999px}header .btngroup #hdrChord{background:none;border-color:transparent;box-shadow:none}
+  body.vibes #chordBtn{display:none!important}   /* (it kept its place, empty, in both rooms: a hole at the end of the dock) */
+}
+#hdrChord{background:var(--panel);border:1px solid #fff;border-radius:999px}
+.btngroup #slimeBig.on::before{background:var(--lime);box-shadow:0 0 14px rgba(150,225,90,.6),inset 0 1px 0 #fff}
+#autoNotesBtn[aria-pressed="true"]::before{background:var(--lime)}
+#exitMode,#kbBtn,#spaceBtn,#menuBtn,#chordBtn{background:var(--cream)!important;border:1px solid #fff!important;box-shadow:var(--depth)!important;color:#23406a!important}
+input[type=range]{background:linear-gradient(90deg,#7ad7f6,#a8ea7c);background-clip:content-box}
+input[type=range]::-webkit-slider-thumb{border:1px solid #fff;background:radial-gradient(circle at 36% 28%,#fff 0 22%,#a9e6fb 46%,#43b7ea 100%);box-shadow:0 0 0 1px rgba(40,110,170,.4),0 2px 7px rgba(24,64,120,.4)}
+input[type=range]::-moz-range-thumb{border:1px solid #fff;background:radial-gradient(circle at 36% 28%,#fff 0 22%,#a9e6fb 46%,#43b7ea 100%);box-shadow:0 0 0 1px rgba(40,110,170,.4),0 2px 7px rgba(24,64,120,.4)}
+/* side tiles: glass drops */
+.psBtn{border:1px solid #fff;border-radius:30%;box-shadow:0 0 0 1px rgba(40,92,150,.20),0 5px 14px rgba(24,64,120,.26),inset 0 -8px 14px rgba(255,255,255,.6)}
+.psBtn::after,.moodBtn::after{content:"";position:absolute;inset:2px 5% auto;height:44%;border-radius:40% 40% 50% 50%/60% 60% 34% 34%;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.12));pointer-events:none;z-index:0}
+.psBtn:active{transform:scale(.93);box-shadow:var(--depthIn)}
+.psBtn.on{transform:none;border-color:#fff;box-shadow:0 0 0 1px #2f9fd8,0 4px 12px rgba(47,159,216,.6)}
+.psBtn.on .rim{padding:5px;filter:none}.psBtn.on .rim>i{background:conic-gradient(#fff,#4fc0ee 14%,#9adf57 30%,#fff 42%,#ff9fc0 58%,#4fc0ee 74%,#fff)}
+.moodBtn{position:relative;border:1px solid #fff;border-radius:24px;background:linear-gradient(180deg,#fff 0%,#fff 20%,var(--mc,#eef) 100%)}
+.moodBtn>*{position:relative;z-index:1}
+.moodBtn[aria-pressed="true"]{transform:scale(1.03);box-shadow:0 0 0 2px #fff,0 0 0 4px #2f9fd8,0 0 18px rgba(80,200,250,.75)}
+/* tracks: a trough with one glass bead in it */
+#uiSeg,.segT{border-radius:999px;background:linear-gradient(180deg,rgba(190,215,238,.75),rgba(240,249,255,.85));box-shadow:inset 0 2px 6px rgba(24,64,120,.24),0 1px 0 #fff}
+#uiSeg button,.segT>button{border-radius:999px}
+#uiSeg button[aria-pressed="true"]{background:var(--aqua);color:#0d3a5c;box-shadow:var(--depth)}
+.segT>button.on,.deLen button.on,.seg button.active,#studioBar.open .sbExp,#chordBtn.on{background:var(--aqua)!important;color:#0d3a5c;border-color:#fff;box-shadow:var(--depth)}
+.card,#studioBar.x,.mode-studio #studioBar{border:1px solid #fff;border-radius:24px;box-shadow:var(--shadow),inset 0 1px 0 #fff}
+.mode-studio #studioBar{border-radius:20px}
+#vibePad{border-radius:26px;box-shadow:0 0 0 1px rgba(40,92,150,.18),inset 0 3px 14px rgba(40,60,140,.24)}
+#coach{border-radius:20px;border:1px solid #fff;background:var(--panel-solid)}#coach .coachArrow{background:var(--panel-solid)}
+#scaleSheet{border:1px solid #fff;border-radius:30px;background:var(--panel-solid)}
+#scaleSheet button{border:1px solid #fff;border-radius:18px;background:var(--cream);box-shadow:var(--depth)}
+#scaleSheet .ssKeys button,#scaleSheet .ssX,#scaleSheet .ssTravel{border-radius:999px}
+#scaleSheet button:active{transform:scale(.95);box-shadow:var(--depthIn)}
+#scaleSheet button[aria-pressed=true]{background:var(--aqua);box-shadow:var(--depth)}#scaleSheet .ssTravel[aria-pressed=true]{background:var(--lime);box-shadow:var(--depth)}
+/* doors and tool tiles: the same colours, poured into glass */
+#splash .spDoor,.twPick{border:1px solid #fff;border-radius:36px!important;--sd:0 0 0 1px color-mix(in srgb,var(--de,var(--te)) 45%,transparent),0 12px 26px color-mix(in srgb,var(--de,var(--te)) 42%,transparent),inset 0 2px 0 #fff,inset 0 -14px 24px rgba(255,255,255,.55);box-shadow:var(--sd);
+  background:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.14) 46%,rgba(255,255,255,0) 48%,rgba(255,255,255,.30) 100%),var(--db,var(--tt))}
+#splash .spDoor:hover,.twPick:hover{box-shadow:var(--sd),0 0 26px var(--db,var(--tt))}
+#splash .spDoor:active,.twPick:active{transform:scale(.96);box-shadow:var(--sd)}
+#splash .sdScene,.twPick .sdScene{border-radius:28px}
+/* lessons and tools: the same glass, bigger */
+#learnOverlay .lgTop .lgBack,.lgListen{border:1px solid #fff;border-radius:999px;background:var(--cream);box-shadow:var(--depth)}
+#learnOverlay .btn.lgReady{background:var(--lime)!important;color:#23480c!important;border:1px solid #fff!important;border-radius:999px!important;box-shadow:var(--depth),0 0 18px rgba(150,225,90,.6)!important}
+#learnOverlay .btn.lgReady:active,#learnOverlay .lgTop .lgBack:active,.lgListen:active{transform:scale(.95);box-shadow:var(--depthIn)!important}
+.twX,.twBtn{border:1px solid #fff;border-radius:999px;box-shadow:var(--depth)}.twX{background:var(--cream)}
+.twPlate{border:1px solid #fff;border-radius:30px;background:var(--panel);box-shadow:var(--shadow)}
+.lmDisc{border-width:1px!important;border-color:#fff!important;border-style:solid!important;background:radial-gradient(ellipse 74% 44% at 50% 22%,rgba(255,255,255,.95),rgba(255,255,255,.15) 98%,transparent),radial-gradient(circle at 50% 100%,#fff,transparent 62%),var(--ut);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--ut) 55%,#35507c),0 8px 18px color-mix(in srgb,var(--ut) 60%,rgba(24,64,120,.4))}
+.lmSide .lmDisc{border-radius:50%}
+#splash .spDoor[data-door=learn]{--db:#ffd86b;--de:#d99a1e}#splash .spDoor[data-door=play]{--db:#7fe6c4;--de:#1fa680}#splash .spDoor[data-door=studio]{--db:#b7a2ff;--de:#6f55d6}#splash .spDoor[data-door=tools]{--db:#ff9cc6;--de:#d9558f}
+#splash .sdScene{background:rgba(255,255,255,.6)}
+#shareApp{background:linear-gradient(180deg,#2f9a6c 0%,#1f7f56 48%,#136b45 50%,#1f8a5c 100%)!important;border:1px solid #fff!important;border-radius:999px!important;box-shadow:var(--depth)!important}
+.spFoot{border-radius:28px;border:1px solid #fff}
+.rknob{--kc:#a9e6fb;--kc2:#43b7ea;box-shadow:0 0 0 1px rgba(40,110,170,.35),0 2px 7px rgba(24,64,120,.35)}
+.rknob .kdot{background:#0d3a5c}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){
+  body.mode-play #volTop,body.mode-play #tempoDial,body.mode-studio #volTop{background:var(--panel)!important;border:1px solid #fff!important;box-shadow:var(--depth)!important}
+  header .btn.big{border-radius:16px}}
+/* answers, ladders, pads: the lesson's own colour, poured into glass (the thick side goes, the size stays) */
+#learnOverlay .lgChoice button,#learnOverlay .lgPad,#learnOverlay .mkPad,#learnOverlay.stage .lgLadder .lgRung,.chPad,button.chSlot,.twBtn,.lgScale select{border:1px solid #fff!important;
+  box-shadow:0 0 0 1px rgba(24,64,120,.20),0 7px 18px rgba(24,64,120,.24),inset 0 2px 0 rgba(255,255,255,.9),inset 0 -12px 20px rgba(255,255,255,.38)!important}
+#learnOverlay .lgChoice button,#learnOverlay .lgPad,#learnOverlay .mkPad,.chPad{position:relative;border-radius:34px!important}
+#learnOverlay .lgChoice button::before,#learnOverlay .lgPad::before,#learnOverlay .mkPad::before,.chPad::before{content:"";position:absolute;inset:3px 8px auto;height:42%;border-radius:28px 28px 60% 60%/28px 28px 22px 22px;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.10));pointer-events:none}
+#learnOverlay .lgChoice button:active,#learnOverlay .lgPad:active,#learnOverlay .mkPad:active,.chPad:active,.twBtn:active{transform:scale(.96)}
+.twBtn{background-image:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.12) 47%,rgba(255,255,255,0) 50%,rgba(255,255,255,.3) 100%)}
+#learnOverlay .lgHost .lgSay{border:1px solid #fff;border-radius:999px;box-shadow:var(--depth)}@media (max-width:560px){#learnOverlay .lgHost .lgSay{border-radius:24px}}
+.songRow .btn{padding:9px 6px;white-space:nowrap}
+/* the die, one step stranger each press */
+[data-mood=surprise][data-deep]:not([data-deep="0"]){background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.1)),linear-gradient(115deg,#ffb3d4,#ffe08a,#b6f0a0,#8edcf8,#c8b0ff)!important}
+[data-mood=surprise][data-deep="2"] svg{rotate:-14deg}[data-mood=surprise][data-deep="3"] svg{rotate:32deg}[data-mood=surprise][data-deep="4"] svg{rotate:62deg;scale:1.1}[data-mood=surprise][data-deep="5"] svg{rotate:135deg;scale:1.2}
+.twHost #cofWheel svg{background:radial-gradient(circle at 38% 26%,#fff 0%,#eaf7ff 45%,#c4e4f7 100%);box-shadow:0 0 0 1px rgba(40,92,150,.2),0 14px 28px rgba(24,64,120,.26),inset 0 2px 0 #fff}
+body.lp.vibes.mode-studio #coach{display:none!important}   /* a landscape phone: the hint sat on the vibes switch */
+#spaceMenu{background:var(--panel);border:1px solid #fff;border-radius:26px;box-shadow:var(--shadow)}
+#spaceMenu button{background:var(--cream);border:1px solid #fff;border-radius:16px;box-shadow:var(--depth)}
+#spaceMenu button[aria-pressed="true"]{background:var(--aqua);color:#0d3a5c;border-color:#fff;box-shadow:var(--depth)}
+@media (max-width:820px),(orientation:landscape) and (max-height:500px){body:not(.lp) aside{background:rgba(226,242,252,.95);border-radius:30px 30px 0 0}}
+#stepGrid .sgCell:not(.on){background:linear-gradient(180deg,#fff,#e4f1fa)}#stepGrid .sgCell.g2:not(.on){background:linear-gradient(180deg,#e6f3fb,#c9e1f1)}
+#learnOverlay.stage .lgLadder .lgRung{box-shadow:0 0 0 1px rgba(24,64,120,.20),0 7px 18px rgba(24,64,120,.24),inset 0 2px 0 rgba(255,255,255,.9),inset 0 34px 22px -20px rgba(255,255,255,.6),inset 0 -12px 20px rgba(255,255,255,.34)!important}
+@media (prefers-reduced-motion:reduce){.btn,.psBtn,.moodBtn,select,.segT>button,#uiSeg button{transition:none}}
+
 </style>
 </head>
 <body>
@@ -11330,7 +11442,7 @@ const COACH={
     ['#mixer',()=>'turn each part up, down or off here'],
     ['#chordBtn',()=>'write your own chords here'],
     ['#undoBtn',()=>'changed your mind? undo takes it back']]}};
-function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.getElementById('coach'))return;
+function startCoach(room){room=room||'play';const C=COACH[room];if(!C||(room==='studio'&&!document.body.classList.contains('vibes'))||document.getElementById('coach'))return;
   try{if(localStorage.getItem(C.key))return;}catch(e){}
   const vis=el=>{if(!el)return false;const r=el.getBoundingClientRect(),cs=getComputedStyle(el);return r.width>2&&r.height>2&&cs.visibility!=='hidden'&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;};
   let i=-1,tgt=null,inPanel=false;const b=document.createElement('div');b.id='coach';b.setAttribute('role','status');document.body.appendChild(b);
@@ -11821,7 +11933,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||document.
         else if(r.bottom>=vh*0.7){ if(r.top<high)high=r.top;      // and the bottom strip,
           // per side, and only what is actually ABOVE/BELOW that column: the mixer floats to the right of
           // the Sound column, so it must not shorten it, and nothing on the left may shorten the right one
-          if(r.left<cL.right+6&&r.right>cL.left-8&&r.top<highL)highL=r.top;   // (+6, not +8: layLand stands the keyboard button exactly 8 px beside the column; at 8 each made room for the other and the column stayed shrunk)
+          if(r.left<cL.right+2&&r.right>cL.left-8&&r.top<highL)highL=r.top;   // (+2: the keyboard button stands 8 px beside the column and the mixer 4 px, on an iPad on its side; both used to shrink the moods to half their size)
           if(r.left<cR.right+2&&r.right>cR.left-2&&r.top<highR)highR=r.top; }
       }
       document.documentElement.style.setProperty('--psTop',(low>0?Math.round(low)+10:12)+'px');
@@ -11955,8 +12067,17 @@ const MOODS=[
     const c=picked&&m&&S.mode!=='learn'?m.tint:'transparent';if(tint.style.backgroundColor!==c)tint.style.backgroundColor=c;}
   function rhythm(k){const st=styleOfKit(k),ks=$("kitStyle");if(ks.value!==st){ks.value=st;ks.dispatchEvent(new Event('change'));}
     const dk=$("drumKit");dk.value=k;dk.dispatchEvent(new Event('change'));}
+  // THE DIE GOES DEEPER (ADR 0019): the first press mixes the moods; every press after it is stranger: a scale a piano has
+  // no keys for, then portals, then a shape that cannot exist, then all of it, wilder and wilder. Any other mood comes back.
+  let deep=0,wildShape=false,wildWas='6';
+  const shape=v=>{const e=$("shape");e.value=v;e.dispatchEvent(new Event('change'));};
+  function deeper(any){deep=Math.min(5,deep+1);const pick=a=>a[Math.floor(Math.random()*a.length)],far=[...ADV_SCALES].filter(k=>k!==S.scale);
+    if(deep>=4){if(!wildShape)wildWas=String(S.shape);wildShape=true;shape(pick(IMP_NAMES.filter(n=>n!==String(S.shape))));}
+    return {scale:deep>1?pick(far):any().scale,kit:any().kit,wave:any().wave,bpm:70+Math.round(Math.random()*(50+10*deep)),
+      x:deep>1?Math.min(1,.3+.12*deep+.2*Math.random()):Math.random(),y:.25+.6*Math.random(),space:deep===3?'portal':''};}
   function mood(name){const any=()=>MOODS[Math.floor(Math.random()*MOODS.length)];
-    const m=name==='surprise'?{scale:any().scale,kit:any().kit,wave:any().wave,bpm:70+Math.round(Math.random()*60),x:Math.random(),y:.25+.6*Math.random()}:MOODS.find(q=>q.n===name);if(!m)return;
+    const m=name==='surprise'?deeper(any):MOODS.find(q=>q.n===name);if(!m)return;
+    if(name!=='surprise'){deep=0;if(wildShape){wildShape=false;shape(wildWas);_shapePinned=false;}}
     initAudio();if(AC&&AC.state==='suspended')AC.resume();
     _keyProgrammatic=true;try{const sc=$("scale");sc.value=m.scale;sc.dispatchEvent(new Event('change'));}finally{_keyProgrammatic=false;}   /* the key can still travel */
     rhythm(m.kit);
@@ -11964,6 +12085,8 @@ const MOODS=[
     if(m.space||V.space){window.setSpace(m.space||'auto');V.space=!!m.space;}   /* only a space a mood set is taken back */
     V.m=name;V.x=m.x;V.y=m.y;setBpm(m.bpm);move(m.x,m.y);picked=true;
     if(!drumOn)$("drumBtn").click();if(!bandOn)$("bandBtn").click();if(!S.playing)setPlaying(true);
+    document.querySelectorAll('[data-mood=surprise]').forEach(b=>{b.dataset.deep=deep;const w=b.querySelector('span')||b.parentElement.querySelector('.psLbl');if(w)w.textContent=deep?'weirder':'surprise';
+      if(b.hasAttribute('aria-label'))b.setAttribute('aria-label',deep?'weirder':'surprise');});
     save();paint();}
   const DIE='<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.4" fill="#fff" stroke="#5a4f78" stroke-width="2"/><g fill="#5a4f78"><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></g></svg>';
   const pic=m=>m.pic?'<img src="minis/'+m.pic+'.png" alt="" draggable="false">':DIE,ALL=MOODS.concat([{n:'surprise',c:'#e4dcf5'}]);

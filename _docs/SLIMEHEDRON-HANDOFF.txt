@@ -2090,6 +2090,24 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     * SWEEP: 113 runs beside other work, 13 red. Fixed: dev-learn3 14 and dev-lessons (both asked the old way). Green alone: devices,
       goo3d, hostile, slimesound, harmony. dev-mix needs ~25 min and was cut at 14 by the runner: NOT finished in this pass.
       Red again alone, all on the known list: dev-gl flood, dev-look3d, dev-goosmooth ms, dev-potato ratios, (dev-goolook passed).
+  - 2026-12-24, second pass: AERO GLASS, AND THE DIE GOES DEEPER (ADR 0019; Flah: "y2k frutiger aero and minimalist futurist ...
+    still playful in the colors and crayon based stuff etc background"; "looks innocent and childish but is capable of crazy wild
+    shit nothing else can compare to"). Spec: _docs/specs/2026-12-24-aero-glass. sw v191.
+    * One block at the end of index.html's styles holds the whole look (tokens --cream --aqua --lime --rose, no backdrop blur); the
+      plugin page has its own copy; the FM-1's panels draw through sl_glass. The art and the tank are untouched.
+    * The die: each surprise in a row is stranger (a far scale, portals, an impossible shape; a shard on the FM-1). Another mood undoes it.
+    * Fixed on the way: on a sideways iPad play's moods shrank to 49 px (the mixer stands 4 px beside the column and counted as under
+      it), on most loads of 6650af6 too. Play's bar there is one row now. No first-run hints over advanced or a landscape phone.
+    * Plugin: make-zip 26 passed. FM-1: 14 checks pass on the new build (check-host.sh not rerun: its two muffle reds are older).
+    * SWEEP (112 suites, 3 at a time), 13 red. OPEN, NOT RESOLVED (usage ran out):
+      - dev-controls [studio] "DEAD: clearBtn, sbTap": red twice here, green on 6650af6. By hand both take the click and tap moves the
+        tempo; clear's effect was NOT proven. Find out what the suite no longer sees. playShare is red on 6650af6 too.
+      - dev-guide [studio hints] x3: it opens advanced, which has no first-run hints since ADR 0019. Point it at vibes (SLIME_UI=vibes).
+      - dev-autoadjust: red twice, a different shape each time (7.4-7.5 notes a bar, aim 6). No control run yet.
+      - dev-mix 1 bass -10.2 LU (limit -10). dev-look3d rim, dev-goolook colour, dev-governor, dev-goopro ms: not rerun, no control today.
+      - dev-harmony, dev-goosmooth, dev-potato: on the known list.
+      Green on rerun: dev-vibes 9 (3 of 3; a surprise step had 0 notes once in the sweep), dev-bassmix.
+    * The /code-review step was not run on this pass.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

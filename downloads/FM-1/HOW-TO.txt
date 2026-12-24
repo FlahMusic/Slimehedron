@@ -78,7 +78,9 @@ randomize              LFO       shapes        hands          drums           ch
   vibes (how it opens): KNOB 1 picks a MOOD (sunny, sleepy, party, spooky, space, rainy, game, surprise): the scale,
         the rhythm, the tempo and all three sounds at once, and the slime starts playing notes. KNOB 2 is its energy,
         calm to wild (slower or faster, fewer or more notes). KNOB 3 is its light, dark to bright (the melody and
-        chords get muffled or clear). KNOB 4 is the shape. Press HOME again for the advanced knobs, again for
+        chords get muffled or clear). KNOB 4 is the shape. Keep turning KNOB 1 past
+        surprise and every click gets weirder: scales a piano can't play, then portals, then lopsided shards. Turn it
+        back one click and everything is normal again. Press HOME again for the advanced knobs, again for
         learn, and again to come back; it remembers vibes or advanced. Stopped, the top line shows the four knobs' names
   learn (HOME x3): the music rests and the FM-1 asks. Press PLAY to listen, then answer on the keys. Miss and it plays
         again and blinks the right key: press it to go on. KNOB 1 is the lesson: find the note, copy me, climb the pattern,

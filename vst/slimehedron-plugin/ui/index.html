@@ -160,6 +160,28 @@ body.vibes #main,body.vibes #main.narrow{grid-template-columns:minmax(0,1fr) cla
 #vibes .chips button{min-height:44px;font-size:14px}
 @media (max-height:760px){#moods button{min-height:68px}#moods img,#moods svg{height:34px}#vibePad{aspect-ratio:1.9/1}}
 @media (prefers-reduced-motion:reduce){#vibePuck img{animation:none}}
+/* AERO GLASS (ADR 0019): the site's look, last in the sheet. Glass on crayon; no blur (the tank repaints under it) */
+:root{--cream:linear-gradient(180deg,#fff 0%,#f3faff 47%,#dcedfb 50%,#eefaff 100%);--aqua:linear-gradient(180deg,#d8f6ff 0%,#8edcf8 47%,#4fc0ee 50%,#8cecf4 100%);--lime:linear-gradient(180deg,#f0ffd9 0%,#c4f08c 47%,#9adf57 50%,#d3f79b 100%);
+  --edge:rgba(40,92,150,.22);--lip:#fff;--accent:#1f7fb8;--ring:rgba(70,120,180,.35);--card:rgba(248,253,255,.92);--card-brd:#fff;--radius:22px;
+  --depth:0 0 0 1px rgba(70,120,180,.20),0 3px 10px rgba(24,64,120,.20),inset 0 1px 0 #fff,inset 0 -6px 10px rgba(255,255,255,.55);
+  --depthIn:0 0 0 1px rgba(70,120,180,.32),0 1px 3px rgba(24,64,120,.20),inset 0 3px 8px rgba(24,64,120,.24)}
+.card{box-shadow:0 12px 30px rgba(24,64,120,.20),inset 0 1px 0 #fff}
+button{border-radius:999px;border-color:#fff;transition:transform .16s cubic-bezier(.3,1.7,.5,1)}
+button:active{transform:scale(.95)}button.on{background:var(--aqua);color:#0d3a5c;box-shadow:var(--depth);transform:none}
+#slimeBtn.on,.toggle.on,#vibes .chips button.on{background:var(--lime);color:#23480c}
+.seg button,.chips button,#tabs button{border-radius:999px}#kits button{border-radius:18px}
+#uiSeg{border-radius:999px;background:linear-gradient(180deg,rgba(190,215,238,.85),rgba(240,249,255,.9));box-shadow:inset 0 2px 6px rgba(24,64,120,.24),0 1px 0 #fff}
+#uiSeg button.on{background:var(--aqua);box-shadow:var(--depth)}
+#moods button{position:relative;border-radius:24px;background:linear-gradient(180deg,#fff 20%,var(--mc) 100%)}
+#moods button::after{content:"";position:absolute;inset:2px 5% auto;height:42%;border-radius:22px 22px 50% 50%;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.12));pointer-events:none}
+#moods button>*{position:relative;z-index:1}
+#moods button.on{color:var(--ink);background:linear-gradient(180deg,#fff 20%,var(--mc) 100%);box-shadow:0 0 0 2px #fff,0 0 0 4px #2f9fd8,0 0 18px rgba(80,200,250,.75)}
+#moods [data-deep]:not([data-deep="0"]){background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.1)),linear-gradient(115deg,#ffb3d4,#ffe08a,#b6f0a0,#8edcf8,#c8b0ff)}
+#moods [data-deep="2"] svg{rotate:-14deg}#moods [data-deep="3"] svg{rotate:32deg}#moods [data-deep="4"] svg{rotate:62deg}#moods [data-deep="5"] svg{rotate:135deg}
+#vibePad{border-radius:26px;border-width:1px}
+.cell{background:rgba(60,120,180,.13)}.cell.beat{background:rgba(60,120,180,.24)}.cell.on,.dot.on{background:linear-gradient(180deg,#8edcf8,#3fa9dc)}
+#pad i{background:#4fc0ee}.meter i b{background:linear-gradient(0deg,#9adf57,#4fc0ee)}
+.wk{background:linear-gradient(180deg,#fff,#e6f2fb)}.wk.dn,.bk.dn{background:var(--aqua)}.bk{background:linear-gradient(180deg,#5a7196 0%,#33476b 48%,#1f3050 50%,#2d4468 100%)}
 </style>
 </head>
 <body>
@@ -748,9 +770,18 @@ function vibesWidget(){
   const put=(x,y)=>{x=cl(x);y=cl(y);for(const [id,v] of [[47,x],[12,.04+.2*x],[28,CUT(y)],[30,.22+.4*y],[25,.56-.4*y]]){held[id]={v};setP(id,v);}};
   const let_go=()=>setTimeout(()=>{for(const id of [47,12,28,30,25])held[id]=null;},300);
   const hit=m=>['scale','kit','wave'].every((k,i)=>Math.round(ST.p[[2,42,20][i]])===opt([2,42,20][i],k==='scale'?SCALE_WORD[m[k]]:m[k]));
+  // THE DIE GOES DEEPER (ADR 0019, the site's): a mix of the moods, then a scale a piano has no keys for, then portals,
+  // then a shape that cannot exist, wilder each press. Any other mood comes back.
+  let deep=0,wild=false;const FAR=BYID[2].opts.slice(BYID[2].opts.indexOf('Maqam Rast \u00bc-tone'));
   const mood=m=>{const any=k=>MOODS[Math.floor(Math.random()*MOODS.length)][k];
-    if(!m.scale)m={scale:any('scale'),kit:any('kit'),wave:any('wave'),x:Math.random(),y:.25+.6*Math.random()};
-    setP(2,opt(2,SCALE_WORD[m.scale]));setP(42,opt(42,m.kit));setP(20,opt(20,m.wave));
+    if(m.scale){deep=0;if(wild){wild=false;setP(80,0);setP(8,0);}}
+    else{deep=Math.min(5,deep+1);const pick=a=>a[Math.floor(Math.random()*a.length)];
+      m={scale:any('scale'),kit:any('kit'),wave:any('wave'),x:deep>1?Math.min(1,.3+.12*deep+.2*Math.random()):Math.random(),y:.25+.6*Math.random()};
+      if(deep>1)m.far=pick(FAR.filter(w=>opt(2,w)!==Math.round(ST.p[2])));
+      if(deep===3){m.space='portal';wild=true;}
+      if(deep>3){wild=true;setP(80,pick([1,2,3,4].filter(i=>i!==Math.round(ST.p[80]))));}}
+    const die=g.querySelector('[data-mood=surprise]');die.dataset.deep=deep;die.querySelector('span').textContent=deep?'weirder':'surprise';
+    setP(2,opt(2,m.far||SCALE_WORD[m.scale]));setP(42,opt(42,m.kit));setP(20,opt(20,m.wave));
     if(m.space)setP(8,opt(8,m.space));else if(MOODS.some(q=>q.space&&hit0===q.n))setP(8,0);   /* only a space a mood set is taken back */
     setP(40,1);setP(41,1);put(m.x,m.y);let_go();};
   let hit0='';

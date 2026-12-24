@@ -3,7 +3,8 @@
 # build-device.sh). Flah 2026-12-21: "controls that rely more on vibes ... give option to switch between the default vibes
 # and advanced controls". Its 17 runs go side by side (emulated time: they do not slow each other's result). ~1 min.
 #   1. each of the 7 moods (knob 1, one click each): its scale, rhythm, tempo and three sounds are the band's, notes fall
-#   2. surprise: every part of it is one of the moods'
+#   2. surprise: every part of it is one of the moods'; the clicks after it go deeper (ADR 0019): a scale between the keys,
+#      then portals, then a shard; a click back is game again, in a hexagon with no portals
 #   3. energy (knob 2) from end to end: calm slower than wild by half again, more notes; back and forth, no creep
 #   4. light (knob 3) dark: the sound's centre falls; and the filter holds through a new melody sound
 #   5. HOME again: knob 1 is the shape, no mood is picked; HOME twice more (past learn, learn-check.sh): the moods are back
@@ -27,6 +28,8 @@ run() {   # NAME KEYS MS [--record]
 clicks() { python3 -c "import sys; n,t,e,d,g=map(int,sys.argv[1:]); print(','.join(f'{t+i*g}:e{e}:{d}' for i in range(n)))" "$@"; }
 P="4300:PLAY,4390:PLAY^"
 for i in 1 2 3 4 5 6 7 8; do run "m$i" "$P,$(clicks $i 4700 2 1 120)" 11000 & done
+for i in 9 10 11; do run "m$i" "$P,$(clicks $i 4700 2 1 120)" 11000 & done
+run home "$P,$(clicks 11 4700 2 1 120),$(clicks 1 7000 2 -1 120)" 11000 &
 MID="$P,$(clicks 6 4700 2 1 120)"
 for c in 8000 14000; do run calm$c "$MID,$(clicks 30 6000 3 -1 60)" $c & run wild$c "$MID,$(clicks 30 6000 3 1 60)" $c & done   # (the notes between the two)
 run creep "$MID,$(clicks 30 5500 3 1 45),$(clicks 30 7000 3 -1 45),$(clicks 30 8500 3 1 45),$(clicks 30 10000 3 -1 45),$(clicks 30 11500 3 1 45)" 13200 &
@@ -54,7 +57,7 @@ class Ram:
     def __init__(s, n): s.d = open(f"{O}/{n}.ram", "rb").read(); s.log = open(f"{O}/{n}.log").read()
     def u8(s, v, n=1): a = sym[v] - 0x1C00000; return list(s.d[a:a + n])
     def u32(s, v, n=1): a = sym[v] - 0x1C00000; return list(struct.unpack(f"<{n}I", s.d[a:a + 4 * n]))
-    def band(s): return dict(scale=s.u8("sl_scale")[0], kit=s.u8("sl_kit")[0], snd=s.u8("sl_snd_of", 3), bpm=s.u32("sl_mdbg", 4)[3], vx=s.u8("sl_vx")[0], vy=s.u8("sl_vy")[0], adv=s.u8("sl_adv")[0], mood=s.u8("sl_mood")[0], notes=s.u32("sl_tdbg", 11)[10], filt=s.u8("sl_fxs")[0], shape=s.u8("sl_shape")[0])
+    def band(s): return dict(scale=s.u8("sl_scale")[0], kit=s.u8("sl_kit")[0], snd=s.u8("sl_snd_of", 3), bpm=s.u32("sl_mdbg", 4)[3], vx=s.u8("sl_vx")[0], vy=s.u8("sl_vy")[0], adv=s.u8("sl_adv")[0], space=s.u8("sl_space")[0], mood=s.u8("sl_mood")[0], notes=s.u32("sl_tdbg", 11)[10], filt=s.u8("sl_fxs")[0], shape=s.u8("sl_shape")[0])
     def fps(s): w = int(re.search(r"dump 0x[0-9a-f]+: \S+ \S+ \S+ ([0-9a-f]+)", s.log).group(1), 16); return ((w >> 8) & 0xFFF) / 10
 src = open(os.environ.get("SRC", "/mnt/c/flah plugins/plinky/fm1/firmware") + "/slime_ui.c").read()
 M = [(m[0], m[1], m[2], int(m[3]), [int(x) for x in m[4].split(",")]) for m in re.findall(r'\{"(\w+)", "(\w+)", "(\w+)", (\d+), \{([\d, ]+)\}', src)]
@@ -69,6 +72,10 @@ for i, (n, s, k, b, snd) in enumerate(M):
 v = Ram("m8").band()
 ok(v["mood"] == 7 and SC[v["scale"]] in {m[1] for m in M} and KIT[v["kit"]] in {m[2] for m in M} and v["snd"] in [m[4] for m in M] and v["bpm"] in {m[3] for m in M} and v["notes"] > 5,
    f"2. surprise: {SC[v['scale']]}, {KIT[v['kit']]}, {v['bpm']} bpm, sounds {v['snd']}")
+q2, q3, q4, hm = (Ram(k).band() for k in ("m9", "m10", "m11", "home")); far = SC.index("maqamRast")
+ok(q2["scale"] >= far and q3["scale"] >= far and q3["space"] == 1 and q4["scale"] >= far and q4["space"] == 1 and q4["shape"] >= 9 and min(q["notes"] for q in (q2, q3, q4)) > 5,
+   f"2. deeper: {SC[q2['scale']]}; {SC[q3['scale']]} with portals; {SC[q4['scale']]}, portals, shape {q4['shape']}; notes {q2['notes']}, {q3['notes']}, {q4['notes']}")
+ok(hm["mood"] == 6 and SC[hm["scale"]] == M[6][1] and hm["shape"] == 3 and hm["space"] == 0, f"2. a click back: {SC[hm['scale']]}, shape {hm['shape']}, portals {hm['space']}")
 c, w, z = Ram("calm14000").band(), Ram("wild14000").band(), Ram("creep").band()
 for q, k in ((c, "calm8000"), (w, "wild8000")): q["notes"] -= Ram(k).band()["notes"]
 ok(c["vx"] == 0 and w["vx"] == 100 and 1.4 < w["bpm"] / c["bpm"] < 1.6 and w["notes"] > c["notes"] * 1.3, f"3. calm to wild: {c['bpm']} to {w['bpm']} bpm, {c['notes']} to {w['notes']} notes in 6 s")

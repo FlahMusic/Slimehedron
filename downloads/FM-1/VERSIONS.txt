@@ -1,7 +1,13 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-24  latest: learn. Press HOME a third time and it teaches you
+2026-12-24  latest: glass pages, and surprise gets weirder
+  sha256 6db49486ac1963951e7b2a61a1bb938be34f72f3ecf834ac2b6cbe611d9dd392
+  - every page under the tank is glass now, sky blue and easier to read
+  - HOME knob 1: keep turning past surprise. Each click is stranger: scales between the piano's keys, then portals, then a
+    lopsided shard. One click back and it's normal again
+
+2026-12-24 (earlier): learn. Press HOME a third time and it teaches you
   sha256 72d1b5e59150e71b892a00b130423469259b14430857101493f0aa890f81b619
   - PLAY plays a question, you answer on the keys; a miss plays it again and blinks the right key
   - four lessons: find the note, copy me, climb the pattern, between the keys (quarter tones)

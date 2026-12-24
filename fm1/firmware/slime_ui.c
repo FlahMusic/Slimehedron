@@ -917,6 +917,7 @@ static uint32_t sl_scale_by_name(const char *s)
 }
 static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a mix of them */
 {
+    static uint8_t deep, wild;              /* THE DIE GOES DEEPER (ADR 0019): each surprise in a row is stranger */
     const sl_mood_t *a, *b, *c, *d;
     uint32_t p, r = (fm1_ms ^ (fm1_ticks() * 2654435761u)) * 2654435761u, portals;
     int sur = i >= SL_NMOOD;
@@ -927,11 +928,19 @@ static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a
     sl_kit_req = (uint8_t)sh_band_kit_by_name(b->kit);
     for (p = 0; p < 3u; p++) { sl_snd_req[p] = c->snd[p]; sl_env_on[p] = 0; }
     portals = a->portals;
+    deep = (uint8_t)(sur ? (deep < 4u ? deep + 1u : 4u) : 0u);
+    if (deep > 1u) {                                       /* a scale a piano has no keys for (maqamRast and on) */
+        uint32_t far = sl_scale_by_name("maqamRast");
+        sl_scale_req = (uint8_t)(far + (r >> 6) % (SL_NSCALE - far));
+    }
+    if (deep > 2u) portals = 1u;
+    if (deep > 3u) { sl_shape_set(9u + (r >> 14) % 5u); sl_shape_req = 1; wild = 1; }   /* a shard: no two sides alike */
+    else if (!sur && wild) { sl_shape_set(3u); sl_shape_req = 1; wild = 0; }
     if (portals != sl_space) { sl_space = (uint8_t)portals; sl_space_req = 1; }
-    song.g[G_BPM] = d->bpm; sl_vx = d->x; sl_vibe_base = 0; sl_energy(d->x); song.g[G_BPM] = d->bpm; sl_vibe_last = d->bpm;
+    song.g[G_BPM] = d->bpm; sl_vx = deep > 1u ? 40u + 20u * deep : d->x; sl_vibe_base = 0; sl_energy(sl_vx); song.g[G_BPM] = d->bpm; sl_vibe_last = d->bpm;
     sl_light(d->y);
     sl_auto_on = 1;                                        /* (a mood is something to listen to; a hand on the keys takes over, as ever) */
-    sl_say("mood: ", sur ? "surprise" : a->name);
+    sl_say("mood: ", !sur ? a->name : deep > 3u ? "very weird" : deep > 1u ? "weirder" : "surprise");
 }
 static const char *sl_word5(const char *const *w, uint32_t v) { return w[v < 13u ? 0 : v < 38u ? 1 : v < 63u ? 2 : v < 88u ? 3 : 4]; }
 static void sl_lrn_line(char *o, uint32_t cap)             /* LEARN's top line: what to do, or the right answer's name */
@@ -1251,7 +1260,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
         if (sl_light_due && !SL_SAB_NOLIGHT) sl_light_poll();
         if (sl_page == PG_HOME && !sl_adv) {               /* TANK, vibes */
             static const char *const EN[5] = {"calm", "easy", "steady", "lively", "wild"}, *const LI[5] = {"dark", "dim", "warm", "bright", "brightest"};
-            if (k1) sl_mood_set(sl_mood == 0xFFu ? (k1 > 0 ? 0u : SL_NMOOD) : (uint32_t)sl_wrap(sl_mood, k1 > 0 ? 1 : -1, (int32_t)SL_NMOOD + 1));
+            if (k1) sl_mood_set(sl_mood == 0xFFu ? (k1 > 0 ? 0u : SL_NMOOD) : sl_mood == SL_NMOOD && k1 > 0 ? SL_NMOOD : (uint32_t)sl_wrap(sl_mood, k1 > 0 ? 1 : -1, (int32_t)SL_NMOOD + 1));
             if (k2) { sl_energy((int32_t)sl_vx + accel(EN_K2, k2, 51) * 4); sl_say("energy: ", sl_word5(EN, sl_vx)); }
             if (k3) { sl_light((int32_t)(sl_vy == 0xFFu ? 70u : sl_vy) + accel(EN_K3, k3, 51) * 4); sl_say("light: ", sl_word5(LI, sl_vy)); }
             if (k4) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k4, 0, (int32_t)SL_NSHAPE - 1)); sl_shape_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
@@ -1435,6 +1444,22 @@ static void sl_rect(uint16_t *b, int y0, int x, int y, int w, int h, uint16_t c)
     if (x + w > 240) w = 240 - x;
     for (r = ya; r < yb; r++) for (i = 0; i < w; i++) b[(r - y0) * 240 + x + i] = c;
 }
+static uint16_t sl_mixc(uint16_t a, uint16_t b, int k)     /* a toward b, k of 16 */
+{
+    int r = (a >> 11) & 31, g = (a >> 5) & 63, u = a & 31;
+    r += (((b >> 11) & 31) - r) * k / 16; g += (((b >> 5) & 63) - g) * k / 16; u += ((b & 31) - u) * k / 16;
+    return (uint16_t)((r << 11) | (g << 5) | u);
+}
+static void sl_glass(uint16_t *b, int y0, int x, int y, int w, int h, uint16_t c)   /* sl_rect in glass: a lit upper half that stops at a line, round ends */
+{
+    int r;
+    if (w < 1 || y + h <= y0 || y >= y0 + 16) return;
+    for (r = 0; r < h; r++) {
+        int in = h < 5 || w < 6 ? 0 : (r == 0 || r == h - 1) ? 2 : (r == 1 || r == h - 2) ? 1 : 0;
+        if (y + r < y0 || y + r >= y0 + 16) continue;
+        sl_rect(b, y0, x + in, y + r, w - 2 * in, 1, r * 2 < h ? sl_mixc(c, 0xFFFFu, 11 - 10 * r / h) : sl_mixc(c, 0xFFFFu, 5 * (2 * r - h) / h));
+    }
+}
 static void sl_text(int y0, int cx, int y, int maxw, const char *s, uint16_t c)   /* centred on cx, cut to maxw px */
 {
     char t[32];
@@ -1451,10 +1476,13 @@ static void sl_text(int y0, int cx, int y, int maxw, const char *s, uint16_t c) 
 static void sl_panel_band(uint16_t *b, int y0)
 {
     const sl_panel *m = &sl_pm;
-    const uint16_t BGP = RGB(234, 230, 250), DIM = RGB(150, 136, 196), STRONG = RGB(70, 54, 140), TRACK = RGB(214, 208, 238),
-                   PICK = RGB(222, 216, 246), SL_ACC = RGB(140, 110, 220);
+    const uint16_t BGP = RGB(236, 247, 254), DIM = RGB(84, 122, 160), STRONG = RGB(14, 52, 92), TRACK = RGB(196, 219, 236),
+                   PICK = RGB(190, 230, 250), SL_ACC = RGB(38, 156, 216);
     uint32_t i, c;
-    sl_rect(b, y0, 0, y0, 240, 16, BGP);
+    for (i = 0; i < 16u; i++) {                             /* the sheet of glass: white at its top edge, sky at its foot */
+        int y = y0 + (int)i, k = (y - SL_PANEL_Y) * 16 / 80;
+        sl_rect(b, y0, 0, y, 240, 1, y == SL_PANEL_Y ? RGB(150, 205, 235) : sl_mixc(0xFFFFu, RGB(206, 234, 250), clamp(k, 0, 16)));
+    }
     if (m->page == PG_DRUMS && m->view == SL_DV_PAT) {            /* the grid: 8 lanes x 16 steps, the playing step lit */
         for (i = 0; i < SH_PLANES; i++) {
             int y = SL_PANEL_Y + 2 + (int)i * 8;
@@ -1462,9 +1490,9 @@ static void sl_panel_band(uint16_t *b, int y0)
             if (i == m->lane) sl_rect(b, y0, 0, y - 1, 240, 8, PICK);
             for (c = 0; c < 16u; c++) {
                 int x = (int)c * 15, hit = (m->pat[i] >> c) & 1u;
-                uint16_t col = hit ? (m->pat_on ? (i == m->lane ? STRONG : on) : DIM) : (c % 4u == 0u ? RGB(200, 192, 230) : TRACK);
+                uint16_t col = hit ? (m->pat_on ? (i == m->lane ? STRONG : on) : DIM) : (c % 4u == 0u ? RGB(168, 200, 224) : TRACK);
                 if (c == m->step && hit) col = RGB(255, 255, 255);
-                sl_rect(b, y0, x + 1, y, 13, 6, col);
+                if (hit) sl_glass(b, y0, x + 1, y, 13, 6, col); else sl_rect(b, y0, x + 1, y, 13, 6, col);
             }
         }
         if (m->step < 16u) sl_rect(b, y0, (int)m->step * 15, SL_PANEL_Y, 15, 2, SL_ACC);
@@ -1478,11 +1506,11 @@ static void sl_panel_band(uint16_t *b, int y0)
         for (i = 0; i < SH_CM_MAX; i++) {
             int x = (int)(i % 4u) * 60, y = SL_PANEL_Y + 2 + (int)(i / 4u) * 18;
             if (i < m->cm_n) {
-                sl_rect(b, y0, x + 2, y, 56, 16, i == m->cm_sel ? SL_ACC : TRACK);
+                sl_glass(b, y0, x + 2, y, 56, 16, i == m->cm_sel ? RGB(110, 204, 244) : TRACK);
                 if (i == m->cm_cur) sl_rect(b, y0, x + 6, y + 15, 48, 2, STRONG);
-                sl_text(y0, x + 30, y, 56, m->cm[i], i == m->cm_sel ? RGB(255, 255, 255) : STRONG);
+                sl_text(y0, x + 30, y, 56, m->cm[i], STRONG);
             } else if (i == m->cm_n || (i == m->cm_sel)) {
-                sl_rect(b, y0, x + 2, y, 56, 16, i == m->cm_sel ? PICK : BGP);
+                if (i == m->cm_sel) sl_glass(b, y0, x + 2, y, 56, 16, PICK);
                 sl_text(y0, x + 30, y, 54, "+", DIM);
             }
         }
@@ -1491,25 +1519,24 @@ static void sl_panel_band(uint16_t *b, int y0)
     }
     /* the others: a line of what the view is about, then a column a knob: its name, its value, its bar (levels: a fader) */
     sl_text(y0, 120, SL_PANEL_Y + 1, 232, m->ex[0], DIM);
-    sl_rect(b, y0, 8, SL_PANEL_Y + 18, 224, 1, TRACK);
     for (c = 0; c < 4u; c++) {
         /* (DRUMS' kit: the two names get 80 px, 10 letters, "industrial"; tune and swing are short: 2026-12-02) */
         static const uint8_t KX[4] = {0, 80, 120, 200}, KW[4] = {80, 40, 80, 40};
         const sl_pcol *k = &m->c[c];
         int wide = m->page == PG_DRUMS, x = wide ? KX[c] : (int)c * 60, cw = wide ? KW[c] : 60, cx = x + cw / 2;
         uint16_t acc = m->page == PG_MIX || m->page == PG_MIDI ? sl_part_col(c) : SL_ACC;
-        if (k->mark == 1u) sl_rect(b, y0, x + 2, SL_PANEL_Y + 20, cw - 4, 60, PICK);
+        if (k->mark == 1u) sl_glass(b, y0, x + 2, SL_PANEL_Y + 20, cw - 4, 60, PICK);
         sl_text(y0, cx, SL_PANEL_Y + 21, cw - 2 + 2 * wide, k->name, DIM);
         if (m->page == PG_MIX && m->view == 0u) {          /* a fader: filled from the bottom */
             int h = 22, f = k->bar < 0 ? 0 : k->bar * h / 100;
             sl_rect(b, y0, x + 25, SL_PANEL_Y + 38, 10, h, TRACK);
-            sl_rect(b, y0, x + 25, SL_PANEL_Y + 38 + h - f, 10, f, k->mark == 2u ? DIM : acc);
+            sl_glass(b, y0, x + 25, SL_PANEL_Y + 38 + h - f, 10, f, k->mark == 2u ? DIM : acc);
             sl_text(y0, x + 30, SL_PANEL_Y + 62, 58, k->val, k->mark == 2u ? DIM : STRONG);
         } else {
             sl_text(y0, cx, SL_PANEL_Y + 40, cw - 2 + 2 * wide, k->val, k->mark == 2u ? DIM : STRONG);
             if (k->bar >= 0) {
-                sl_rect(b, y0, x + 6, SL_PANEL_Y + 62, cw - 12, 5, TRACK);
-                sl_rect(b, y0, x + 6, SL_PANEL_Y + 62, (cw - 12) * k->bar / 100, 5, acc);
+                sl_glass(b, y0, x + 6, SL_PANEL_Y + 62, cw - 12, 8, TRACK);
+                sl_glass(b, y0, x + 6, SL_PANEL_Y + 62, (cw - 12) * k->bar / 100, 8, acc);
             }
         }
     }
