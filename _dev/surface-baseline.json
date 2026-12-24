@@ -1,23 +1,23 @@
 {
   "splash": {
     "controls": 14,
-    "words": 56
+    "words": 58
   },
   "play": {
     "controls": 21,
-    "words": 31
+    "words": 30
   },
   "studio": {
     "controls": 22,
-    "words": 27
+    "words": 26
   },
   "learn-home": {
-    "controls": 8,
-    "words": 39
+    "controls": 9,
+    "words": 44
   },
   "lesson": {
     "controls": 5,
-    "words": 27
+    "words": 26
   },
   "midi-prefs": {
     "controls": 18,

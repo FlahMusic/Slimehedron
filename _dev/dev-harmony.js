@@ -100,7 +100,7 @@ const URL='http://127.0.0.1:8765/index.html';
     const held=S.root;
     paintChordChip();
     const shows=document.body.classList.contains('keyPinned');
-    document.getElementById('hdrChord').click();  // tap the chip to release
+    document.getElementById('hdrChord').click();document.querySelector('#scaleSheet .ssTravel').click();  // the chip opens the scale sheet; its bottom button lets the slime travel (ADR 0018)
     const released=!_keyPinned;
     // count the moves, not start-vs-end: the walk is +-a fifth at random, so two moves can cancel out
     const seen=new Set([S.root+'|'+S.scale]);
@@ -108,7 +108,7 @@ const URL='http://127.0.0.1:8765/index.html';
     return {start,held,shows,released,after:S.root,keys:seen.size};});
   ok(lock.held===lock.start,L+'locking the key actually holds it ('+lock.start+' -> '+lock.held+')');
   ok(lock.shows,L+'and the app SHOWS it is locked, instead of just going quiet');
-  ok(lock.released,L+'tapping the chord chip releases the lock');
+  ok(lock.released,L+'the travel button on the scale sheet releases the lock');
   ok(lock.keys>1,L+'after release the music travels again ('+lock.keys+' keys or scales visited from '+lock.held+')');
 
   // ---- 4. the CHORD FOLLOWER still steers from hand-played notes ----

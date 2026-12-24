@@ -12,7 +12,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5, viewport-fit=cover"/><!-- pinch-zoom MUST stay available (WCAG 1.4.4). the tank sets touch-action:none so zoom never fights ball spawning. -->
 <title>Slimehedron — music you can see</title>
-<meta name="description" content="Bouncing slime plays notes. 27 music lessons take kids from rhythm to modes. Runs in a browser, no sign-in, no accounts."/>
+<meta name="description" content="Bouncing slime plays notes. 28 music lessons take kids from rhythm to modes. Runs in a browser, no sign-in, no accounts."/>
 <link rel="manifest" href="manifest.json">
 <!-- THE BACKDROP IS A CSS BACKGROUND, so the browser's preload scanner cannot see it while it is
      still reading the page - it only finds it after the stylesheet is parsed, by which point it is
@@ -29,7 +29,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta property="og:type" content="website"/>
 <meta property="og:title" content="Slimehedron — music you can see"/>
-<meta property="og:description" content="Bouncing slime plays notes. 27 music lessons take kids from rhythm to modes. Runs in a browser, no sign-in, no accounts."/>
+<meta property="og:description" content="Bouncing slime plays notes. 28 music lessons take kids from rhythm to modes. Runs in a browser, no sign-in, no accounts."/>
 <meta property="og:url" content="https://flahmusic.github.io/Slimehedron/"/>
 <meta property="og:image" content="https://flahmusic.github.io/Slimehedron/icon-512.png"/>
 <meta name="twitter:card" content="summary"/>
@@ -1034,6 +1034,28 @@ body.lab-stage #exitMode,body.lab-stage #cofWheel,body.lab-stage #toast{display:
 .opPic.fast img{animation:opHop .3s ease-in-out infinite}.opPic.slow img{animation:opHop 1.5s ease-in-out infinite}
 @keyframes opHop{0%,100%{transform:scale(1.08,.9)}50%{transform:translateY(-26%) scale(.95,1.06)}}
 .opPic.loud img{height:118%}.opPic.soft img{height:40%}
+/* a beat as a row of slimes, the big one first (ADR 0018) */
+.opPic.beads{width:100%;max-width:280px}
+/* a tuning with more notes than a ladder has room for: tiles, every one a finger wide */
+#learnOverlay.stage .lgLadder.lgTiles{flex-direction:row;flex-wrap:wrap;align-content:safe center;justify-content:center;gap:8px}
+#learnOverlay.stage .lgLadder.lgTiles .lgRung{flex:1 1 58px;min-width:0;width:auto;max-width:150px;min-height:46px;height:clamp(46px,5.6dvh,96px);padding:0 4px;border-radius:16px;justify-content:center;text-align:center}
+#learnOverlay.stage .lgLadder.lgTiles .lgRung::before,#learnOverlay .lgTiles .rgDeg{display:none}
+/* a landscape phone is too short for a stack of bars: they stand side by side, low on the left as on a piano, the low one tallest */
+@media (orientation:landscape) and (max-height:500px){
+#learnOverlay.stage .lgLadder:not(.lgTiles){flex-direction:row;align-items:stretch;justify-content:center;gap:8px;overflow:visible}
+#learnOverlay.stage .lgLadder:not(.lgTiles) .lgRung{flex:1 1 0;width:auto;min-width:44px;max-width:150px;height:auto;max-height:none;align-self:stretch;margin:calc(var(--k,0)*4px) 0;padding:0 2px;flex-direction:column;justify-content:center;text-align:center;border-radius:18px}
+#learnOverlay.stage .lgLadder:not(.lgTiles) .lgRung::before{left:50%;right:auto;top:8px;bottom:8px;width:12px;height:auto;margin:0 0 0 -6px;background:radial-gradient(circle at 6px 6px,rgba(47,42,68,.42) 5px,transparent 6px) top/12px 12px no-repeat,radial-gradient(circle at 6px 6px,rgba(47,42,68,.42) 5px,transparent 6px) bottom/12px 12px no-repeat}
+#learnOverlay.stage .lgLadder .lgRung .rgName{flex:none}#learnOverlay.stage .lgLadder .lgRung .rgAbc{margin:0}#learnOverlay.stage .lgLadder .lgRung .rgDeg:empty{display:none}}
+.lgScale{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 14px 6px;font:800 18px 'Quicksand',system-ui,sans-serif;color:#2f2a44}
+.lgScale select{min-height:48px;max-width:min(340px,70vw);font:800 17px 'Quicksand',system-ui,sans-serif;border:3px solid #fff;border-radius:16px;background:#ffd9a8;color:#2f2a44;padding:0 12px}
+/* the wheel of beats: the big one is on top */
+.cyRoom{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.cyWheel{position:relative;width:min(100cqw,100cqh,440px);aspect-ratio:1;border-radius:50%}
+.cyWheel::before{content:"";position:absolute;inset:10%;border:8px dotted rgba(91,70,168,.28);border-radius:50%}
+.cyBead{position:absolute;width:15%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:#c9bdf0;border:4px solid #fff;box-sizing:border-box;box-shadow:0 4px 0 rgba(110,92,160,.35)}
+.cyBead.one{width:25%;background:#ffb45e}.cyBead.now{background:#ffe680;transform:scale(1.22)}.cyBead.one.now{background:#ff8f3f}
+/* the names on the notes: do, Sa or 1 */
+.lmNames{margin-left:auto;width:104px;min-height:44px;padding:0 6px;border-radius:14px;border:2px solid #fff;background:#ece5fa;color:#2f2a44;font:800 16px 'Quicksand',system-ui,sans-serif;cursor:pointer}
 .opPic.pips img{height:auto;width:var(--w,24%);left:var(--x);bottom:var(--y)}
 /* the middle of a two-button lesson: a slime who acts out what each one is, and closes his eyes while you listen */
 #learnOverlay .lgAct{position:relative;display:flex;align-items:flex-end;justify-content:center;height:clamp(110px,30vh,340px);width:100%}
@@ -1517,6 +1539,24 @@ body.vibes.mode-studio #chordBtn{visibility:hidden!important}   /* its place is 
 body.vibes.mode-studio main{padding-top:14px}   /* no strip to clear */
 body.vibes:not(.keyPinned) #hcKey{display:none}   /* the chord alone, as in play: "in G harmonic minor" took two lines */
 @media (max-width:820px) and (orientation:portrait) and (max-height:760px){body.vibes.mode-studio aside{max-height:86vh}body.vibes .moodBtn{min-height:64px;padding:5px 2px}body.vibes .moodBtn img,body.vibes .moodBtn svg{height:32px}body.vibes #vibePad{aspect-ratio:2.2/1}}
+/* THE SCALE SHEET (ADR 0018) */
+#scaleSheet{position:fixed;z-index:9000;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 16px));max-height:min(620px,calc(100dvh - 76px));display:flex;flex-direction:column;gap:8px;
+  padding:12px;border-radius:26px;border:3px solid #fff;background:#fdf8ff;box-shadow:0 14px 44px rgba(54,36,104,.38);color:#2f2a44;font-family:'Quicksand',system-ui,sans-serif}
+#scaleSheet[hidden]{display:none}
+#scaleSheet button{min-height:44px;border:2px solid #fff;border-radius:14px;background:#ece5fa;color:#2f2a44;font:800 15px 'Quicksand',system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 0 rgba(110,92,160,.28)}
+#scaleSheet button:active{transform:translateY(3px);box-shadow:none}
+#scaleSheet button[aria-pressed=true]{background:#ffd25e;box-shadow:0 3px 0 #c9962a}
+.ssTop{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}.ssTop b{font-size:16px}
+.ssKeys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+#scaleSheet .ssX{width:44px;font-size:24px;line-height:1}
+.ssBody{position:relative;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:0 2px 6px}
+.ssBody h4{margin:12px 2px 6px;font:800 15px 'Quicksand',system-ui,sans-serif}.ssBody h4:first-child{margin-top:2px}.ssBody h4 i{font-style:normal;font-weight:700;color:#b02a60;margin-left:6px}
+.ssGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:9px}
+#scaleSheet .ssGrid button{text-wrap:balance;min-height:62px;padding:6px 8px 4px;line-height:1.15}.ssGrid svg{display:block;width:100%;height:18px;margin-top:4px}
+#scaleSheet .ssTravel{flex:none}#scaleSheet .ssTravel[aria-pressed=true]{background:#a9ecd6;box-shadow:0 3px 0 #4fae92}
+@media (max-width:560px){.ssTop{grid-template-columns:1fr auto}.ssTop b{display:none}.ssKeys{grid-template-columns:repeat(6,minmax(0,1fr))}.ssGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#scaleSheet .ssGrid button{font-size:14px}}
+@media (max-width:385px){#scaleSheet{width:calc(100vw - 6px);padding:8px}.ssTop{gap:4px}.ssKeys{gap:3px}}
+@media (max-height:500px){#scaleSheet{gap:5px;padding:7px 10px;max-height:calc(100dvh - 64px)}}
 #moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .moodBtn{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0;min-height:84px;padding:8px 2px 7px;border:1px solid rgba(255,255,255,.8);border-radius:18px;
   background:linear-gradient(180deg,#fff,var(--mc,#eee));box-shadow:var(--depth);font:800 14px 'Quicksand',system-ui,sans-serif;color:var(--ink);cursor:pointer}
@@ -3045,8 +3085,11 @@ const SCALES={
   maqamRast:{n:"Maqam Rast ¼-tone",c:[0,200,350,500,700,900,1050],harm:'neutral'},
   maqamBayati:{n:"Maqam Bayati ¼-tone",c:[0,150,300,500,700,800,1000],harm:'drone'},
   slendro:{n:"Slendro (5-EDO ~Java)",c:[0,240,480,720,960],harm:'drone'},
-  pelog:{n:"Pelog (Java approx)",c:[0,120,270,540,670,785,1050],harm:'drone'},
-  neutral7:{n:"Neutral 7 (¼-tones)",c:[0,150,300,450,600,750,900],harm:'neutral'},
+  maqamSaba:{n:"Maqam Saba ¼-tone",c:[0,150,300,400,700,800,1000],harm:'drone'},
+  pelog:{n:"Pelog (Java approx)",c:[0,120,270,540,670,785,933],harm:'drone'},   // every gamelan is tuned its own way; 933 is the FM-1's (it was 1050, wider than any step pelog has)
+  neutral7:{n:"Neutral 7 (7-EDO)",c:[0,171.43,342.86,514.29,685.71,857.14,1028.57],harm:'neutral'},   // seven even steps (it was 150-cent steps that stopped at 900 and had no fifth)
+  justMaj:{n:"Just Major (pure)",c:[0,203.91,386.31,498.04,701.96,884.36,1088.27]},
+  overtone:{n:"Overtone (8 to 15)",c:[0,203.91,386.31,551.32,701.96,840.53,968.83,1088.27],harm:'drone'},
   // 19-EDO diatonic: steps 0,3,6,8,11,14,17. its fifth (695c) is 7c flat and its major third (379c) is
   // 7c sharp of a pure 5/4 - a BETTER third than 12-TET manages. the old subset had no fifth in it at all.
   edo19:{n:"19-EDO Major",c:[0,189,379,505,695,884,1074]},
@@ -3063,10 +3106,12 @@ const SCALES={
 const SCALE_GROUPS=[
   ["Start here",        ["major","minor","pentaMaj","pentaMin","blues"]],
   ["Modes & moods",     ["dorian","mixolydian","lydian","phrygian","locrian","harmMin","melMin","hijaz","wholeTone","chromatic"]],
-  // ADVANCED (critique ticket 03): drones and the scales between the notes. Studio only; play never offers them.
-  ["Advanced: drones & between the notes", ["hirajoshi","inSen","iwato","bhairav","maqamRast","maqamBayati","slendro","pelog","neutral7","edo19","edo19all","edo24","edo31"]]
+  ["Over a drone",      ["hirajoshi","inSen","iwato","bhairav"]],
+  // BETWEEN THE KEYS (ADR 0018): in every room, since 2026-12-24. The slime's own key journey still never goes there by itself.
+  ["Between the keys",  ["maqamRast","maqamBayati","maqamSaba","slendro","pelog","neutral7","justMaj","overtone"]],
+  ["Whole tunings",     ["edo19","edo19all","edo24","edo31"]]
 ];
-const ADV_SCALES=new Set(SCALE_GROUPS[SCALE_GROUPS.length-1][1]);
+const ADV_SCALES=new Set(SCALE_GROUPS.slice(2).flatMap(g=>g[1]));   // what only a hand picks
 const NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 
 const S={
@@ -4231,16 +4276,50 @@ function paintChordChip(){
     const pinned=(typeof _keyPinned!=='undefined')&&_keyPinned&&S.slimeMode;
     document.body.classList.toggle('keyPinned',!!pinned);
     const c=document.getElementById('hdrChord');
-    if(c)c.title=pinned?'key locked to '+keyShortNow()+' — tap to let the slime wander again'
-                       :'the chord playing right now — tap to lock the key';
+    if(c)c.title='the chord playing right now — tap for keys and scales';
   }catch(e){}}
-// tapping the chip toggles the key lock. One control, in the one place that already shows the key.
-document.addEventListener('click',(e)=>{
-  const c=e.target&&e.target.closest&&e.target.closest('#hdrChord');
-  if(!c)return;
-  try{_keyPinned=!_keyPinned;if(!_keyPinned)_slimeBars=0;paintChordChip();
-      toast(_keyPinned?'key locked':'key free — the slime will travel again');}catch(err){}
-});
+// ---------- THE SCALE SHEET (ADR 0018): the chip that shows the key opens every key and scale ----------
+// The one door to them in play and in studio on vibes (advanced has its strip as well), so the notes between the keys are in every
+// room. A tile draws its scale: a line for an octave, a dot for each note, the dots that miss the piano's keys in pink.
+(function(){
+  const sh=document.createElement('div');sh.id='scaleSheet';sh.hidden=true;sh.setAttribute('role','dialog');sh.setAttribute('aria-label','keys and scales');
+  document.body.appendChild(sh);
+  const off=c=>{const d=((c%100)+100)%100;return Math.min(d,100-d)>8;};
+  const dots=c=>'<svg viewBox="0 0 126 18" aria-hidden="true"><path d="M5 9H121" stroke="#cfc6e6" stroke-width="2"/>'+
+    Array.from({length:13},(_,i)=>'<path d="M'+(5+i*116/12).toFixed(1)+' 5v8" stroke="#cfc6e6" stroke-width="1.4"/>').join('')+
+    c.concat([1200]).map(x=>'<circle cx="'+(5+x*116/1200).toFixed(1)+'" cy="9" r="'+(c.length>13?2.2:4.4)+'" fill="'+(off(x)?'#e0457f':'#5b46a8')+'"/>').join('')+'</svg>';
+  let built=false,timers=[];
+  function build(){built=true;
+    sh.innerHTML='<div class="ssTop"><b>key</b><div class="ssKeys">'+NOTE_NAMES.map((n,i)=>'<button type="button" data-k="'+i+'">'+n.replace('#','\u266f')+'</button>').join('')+'</div>'+
+      '<button type="button" class="ssX" aria-label="close">\u00d7</button></div><div class="ssBody">'+
+      SCALE_GROUPS.map(([g,ks])=>'<h4>'+g+(g==='Between the keys'?' <i>pink = not on a piano</i>':'')+'</h4><div class="ssGrid">'+ks.map(k=>
+        '<button type="button" data-s="'+k+'">'+SCALES[k].n.replace('-tone','\u2011tone')+dots(SCALES[k].c)+'</button>').join('')+'</div>').join('')+
+      '</div><button type="button" class="ssTravel"></button>';}
+  function paint(){const pc=((Math.round(S.root)%12)+12)%12;
+    sh.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.k===pc)));
+    sh.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===S.scale)));
+    const t=sh.querySelector('.ssTravel');t.hidden=!S.slimeMode;t.setAttribute('aria-pressed',String(!_keyPinned));t.textContent=_keyPinned?'the slime stays in this key':'the slime travels to new keys';}
+  const chip=()=>document.getElementById('hdrChord');
+  function close(){if(sh.hidden)return;sh.hidden=true;timers.forEach(clearTimeout);timers=[];chip().setAttribute('aria-expanded','false');}
+  function open(){if(!built)build();sh.hidden=false;paint();chip().setAttribute('aria-expanded','true');
+    const r=chip().getBoundingClientRect();sh.style.top=Math.round(r.bottom+8)+'px';
+    const on=sh.querySelector('[data-s][aria-pressed=true]'),bd=sh.querySelector('.ssBody');if(on)bd.scrollTop=Math.max(0,on.offsetTop-bd.clientHeight/2);}
+  window._closeScales=close;
+  // stopped, the scale you tap climbs once so you hear it; playing, the band says it for you
+  function hear(){timers.forEach(clearTimeout);timers=[];if(S.playing)return;initAudio();if(AC&&AC.state==='suspended')AC.resume();
+    const c=SCALES[S.scale].c.concat([1200]),g=c.length>13?70:170;c.forEach((x,i)=>timers.push(setTimeout(()=>{try{playSynth(freqFromCents(x),84,.35);}catch(e){}},60+i*g)));}
+  sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.classList.contains('ssX')){close();chip().focus();return;}
+    if(b.classList.contains('ssTravel')){_keyPinned=!_keyPinned;if(!_keyPinned)_slimeBars=0;}
+    else{const el=$(b.dataset.s?'scale':'keyTop');el.value=b.dataset.s||b.dataset.k;el.dispatchEvent(new Event('change'));hear();}
+    paint();paintChordChip();});
+  document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
+    if(t.closest('#hdrChord')){sh.hidden?open():close();return;}});
+  document.addEventListener('pointerdown',e=>{if(!sh.hidden&&!e.target.closest('#scaleSheet,#hdrChord'))close();},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sh.hidden){close();chip().focus();}});
+  addEventListener('resize',close);
+  chip().setAttribute('aria-haspopup','dialog');chip().setAttribute('aria-expanded','false');
+})();
 function updateWheel(){const w=document.getElementById('cofWheel');if(!w||w.hidden)return;
   if(!Number.isFinite(S.root))S.root=60; // guard: a bad/empty saved root must never crash the wheel (was throwing on NaN → killed init)
   buildWheel();
@@ -7989,11 +8068,7 @@ $("root").addEventListener('change',e=>{const v=parseInt(e.target.value);S.root=
      separate "octave" row (lower / higher) under more settings. #root (hidden) still holds the exact note. */
   const rs=$("root"),rootPc=()=>((+rs.value%12)+12)%12;
   kt.innerHTML=NOTE_NAMES.map((n,i)=>'<option value="'+i+'">'+n.replace('#','\u266f')+'</option>').join('');
-  // play's menu leaves out the Advanced group (no drones for a kid); studio's has it all
-  const fillTop=()=>{const v=$("scale").value;st.innerHTML=$("scale").innerHTML;
-    if(document.body.classList.contains('mode-play'))st.querySelectorAll('optgroup').forEach(g=>{if(/^Advanced/.test(g.label))g.remove();});
-    st.value=ADV_SCALES.has(v)&&document.body.classList.contains('mode-play')?'major':v;};
-  fillTop();window._fillScaleTop=fillTop;
+  st.innerHTML=$("scale").innerHTML;
   const od=$("octDn"),ou=$("octUp");
   const sync=()=>{kt.value=String(rootPc());const r=+rs.value;if(od)od.disabled=r-12<48;if(ou)ou.disabled=r+12>72;};
   const setRoot=r=>{if(!(r>=48&&r<=72))return;rs.value=String(r);rs.dispatchEvent(new Event('change'));};
@@ -8083,7 +8158,7 @@ function applyMode(m){S.mode=m;
     if(sw&&grp&&sw.parentElement!==grp)grp.insertBefore(sw,sep||null);
     const an=$("autoNotesBtn");if(an&&sw&&an.previousElementSibling!==sw)sw.after(an);
     try{if(window._notesSlot)window._notesSlot.place();}catch(e){}   /* the notes toggle and its held spot follow the room at once, not on the next half-second tick (a race dev-topbar caught) */
-    try{if(m==='play'&&ADV_SCALES.has(S.scale)){const sc=$("scale");sc.value='major';sc.dispatchEvent(new Event('change'));}if(window._fillScaleTop)window._fillScaleTop();}catch(e){}   /* play: never a drone */
+    try{if(window._closeScales)window._closeScales();}catch(e){}
     loadAutoNotes();
     const cb2=$("chordBtn");
     if(cb2&&grp&&cb2.parentElement!==grp)grp.appendChild(cb2);}catch(e){}

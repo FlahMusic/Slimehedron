@@ -1,7 +1,14 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-22  latest: the slime shapes every note
+2026-12-24  latest: learn. Press HOME a third time and it teaches you
+  sha256 72d1b5e59150e71b892a00b130423469259b14430857101493f0aa890f81b619
+  - PLAY plays a question, you answer on the keys; a miss plays it again and blinks the right key
+  - four lessons: find the note, copy me, climb the pattern, between the keys (quarter tones)
+  - KNOB 2: do re mi, Sa Re Ga or 1 2 3. KNOB 3: any of the 52 scales, the microtonal ones too; your song's own scale
+    stays as it was
+
+2026-12-22: the slime shapes every note
   sha256 0613b04cf601208de6a8050fab38b8f6620573fb20a2bf397e4a6af9ea1f8a54
   - notes start softer and ring longer as the slime rises
   - when the wall breaks and it pours out, they tighten up again, smoothly

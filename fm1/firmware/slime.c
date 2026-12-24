@@ -1445,8 +1445,103 @@ static volatile uint8_t sl_ball_req;
  * 12 notes or fewer, the key's own pitch snapped into the scale (the nearest degree); in a whole tuning (19, 31 notes)
  * each key is the next step of the tuning, so every microtone is under a finger (the key above the root's is degree 1) */
 
+/* LEARN (HOME's third set of knobs, ADR 0018): the site's ear lessons with the keys as the answers. It plays, you answer, a
+ * miss plays it again and lights the right key, and pressing that one goes on (not counted). The lesson has its own scale
+ * (any of the 52, every tuning between the keys too): the band's stays as it was. Runs in the conductor (the interrupt); the
+ * screen only reads it (slime_ui.c sl_lrn_line, the key lights). */
+enum { LRN_FIND, LRN_COPY, LRN_CLIMB, LRN_BETWEEN, LRN_N };
+enum { LQ_WAIT, LQ_PLAY, LQ_ANSWER, LQ_SHOW };             /* wait for PLAY; it plays; your turn; the right key is lit */
+#ifndef SL_SAB_NOTEACH
+#define SL_SAB_NOTEACH 0                                   /* (sabotage builds, learn-check.sh: a miss goes on; every key is right) */
+#endif
+#ifndef SL_SAB_ANYKEY
+#define SL_SAB_ANYKEY 0
+#endif
+static volatile uint8_t sl_lrn;                            /* 1: the lesson has the keys and PLAY */
+static volatile uint8_t sl_lq, sl_lgo;                     /* where the question is; the main loop asks: 1 a new one, 2 listen */
+static uint8_t sl_lwhich, sl_lnames, sl_lnotes = 3, sl_lscale = 0xFF;   /* the four knobs (0xFF: the major pentatonic) */
+static uint8_t sl_lgot, sl_lat, sl_lan, sl_ldn, sl_ldi, sl_lmiss;       /* right so far; the answer: where, how long; the demo; a miss in it */
+static int16_t sl_ldemo[12], sl_lans[6];                   /* cents above the key */
+static uint32_t sl_ldue, sl_lright, sl_lseed;
+static const sh_scale *sl_lsc(void)
+{
+    if (sl_lscale >= SL_NSCALE) { uint32_t i; for (i = 0; i < SL_NSCALE; i++) if (!strcmp(SL_SCALES[i], "pentaMaj")) sl_lscale = (uint8_t)i; }
+    return sh_scale_by_id(SL_SCALES[sl_lscale % SL_NSCALE]);
+}
+static int sl_ldeg(int d) { const sh_scale *s = sl_lsc(); return (int)(s->cents[d % s->n] + 0.5f) + 1200 * (d / s->n); }
+static int sl_lpc(int midi) { int c = (int)sl_snap_cents(sl_lsc(), midi, sl_root); return ((c % 1200) + 1200) % 1200; }
+static int sl_lhas(int d)                                  /* a key says this note now? (a whole tuning runs off the top of 27 keys) */
+{
+    int k, q, c = sl_ldeg(d) % 1200;
+    for (k = 0; k < 27; k++) { q = sl_lpc(53 + k + 12 * sl_octave) - c; if (q >= -1 && q <= 1) return 1; }
+    return 0;
+}
+static uint32_t sl_lrand(uint32_t n) { sl_lseed = sl_lseed * 1664525u + 1013904223u + (fm1_ticks() & 1023u); return (sl_lseed >> 16) % n; }
+static int sl_lpick(int k) { int d = 0, t; for (t = 0; t < 24; t++) if (sl_lhas(d = (int)sl_lrand((uint32_t)k))) return d; return 0; }
+static void sl_lrn_new(void)
+{
+    static const uint8_t PAT[4][3] = {{0, 1, 9}, {0, 1, 0}, {0, 1, 2}, {0, 2, 9}};   /* the site's (learn2.js PATTERNS); 9: none */
+    static int last = -1;
+    int nn = sl_lsc()->n, k = clamp(sl_lnotes, 2, nn > 12 ? 12 : nn), i, j, d;
+    sl_lan = sl_ldn = sl_lat = sl_lmiss = 0;
+    if (sl_lwhich == LRN_FIND) {                           /* the home note, then the one to find */
+        for (j = 0; j < 8; j++) if ((d = sl_lpick(k)) != last) break;
+        last = d;
+        sl_ldemo[0] = 0; sl_ldemo[1] = sl_lans[0] = (int16_t)sl_ldeg(d); sl_ldn = 2; sl_lan = 1;
+    } else if (sl_lwhich == LRN_COPY) {                    /* 2, 3, then 4 notes */
+        sl_lan = sl_ldn = (uint8_t)(2 + sl_lgot / 2);
+        for (i = 0; i < sl_ldn; i++) sl_ldemo[i] = sl_lans[i] = (int16_t)sl_ldeg(sl_lpick(k));
+    } else if (sl_lwhich == LRN_CLIMB) {                   /* a shape twice, a step apart; the third is yours */
+        const uint8_t *p = PAT[sl_lrand(4)];
+        for (j = 0; j < 3; j++) for (i = 0; i < 3 && p[i] != 9u; i++) { int16_t c = (int16_t)sl_ldeg(p[i] + j); if (j < 2) sl_ldemo[sl_ldn++] = c; else sl_lans[sl_lan++] = c; }
+    } else {                                               /* do re MI re do: mi on a key, or halfway between two */
+        static const int16_t M[4] = {300, 350, 400, 350};
+        int16_t m = M[sl_lrand(4)];
+        sl_ldemo[0] = sl_ldemo[4] = 0; sl_ldemo[1] = sl_ldemo[3] = 200; sl_ldemo[2] = m; sl_ldn = 5; sl_lans[0] = m; sl_lan = 1;
+    }
+    sl_lq = LQ_WAIT;
+}
+static int sl_lrn_hits(int midi)                           /* does this key say the next note of the answer? (any octave) */
+{
+    int c, d;
+    if (sl_lwhich == LRN_BETWEEN) {                        /* a black key: between; a white one: on a key */
+        int black = (0x54A >> (((midi % 12) + 12) % 12)) & 1;
+        return black == (sl_lans[0] == 350);
+    }
+    c = sl_lpc(midi) - sl_lans[sl_lat];
+    d = ((c % 1200) + 1200) % 1200;
+    return d <= 1 || d >= 1199;
+}
+static void sl_lrn_key(int midi, int vel)
+{
+    if (sl_lwhich != LRN_BETWEEN) sl_play_now(SL_TRK_MEL, sl_root, sl_snap_cents(sl_lsc(), midi, sl_root), vel, 151u);   /* (never the loop, the chords or the tank) */
+    if (midi >= 53 && midi < 80) sl_lit_until[midi - 53] = fm1_ms + 140u;
+    if (sl_lq != LQ_ANSWER && sl_lq != LQ_SHOW) return;    /* listen first */
+    if (sl_lrn_hits(midi) || SL_SAB_ANYKEY) {
+        if (++sl_lat < sl_lan) return;
+        if (!sl_lmiss) { sl_lright++; if (++sl_lgot >= 5u) { sl_lgot = 0; if (sl_lnotes < 12u) sl_lnotes++; } }   /* five: one more note joins */
+        sl_lgo = 1;
+    } else if (sl_lq == LQ_ANSWER) {
+        sl_lmiss = 1; sl_lat = 0;
+        if (SL_SAB_NOTEACH) { sl_lgo = 1; return; }
+        sl_ldi = 0; sl_ldue = fm1_ms + 700u; sl_lq = LQ_PLAY;   /* again, then the right key lights */
+        if (sl_lwhich == LRN_CLIMB) { uint32_t i; for (i = 0; i < sl_lan && sl_ldn < 9u; i++) sl_ldemo[sl_ldn++] = sl_lans[i]; }   /* (with the third this time) */
+    }
+}
+static void sl_lrn_tick(void)
+{
+    if (!sl_lrn) return;
+    if (sl_lgo == 1) { sl_lgo = 0; sl_lrn_new(); }
+    if (sl_lgo == 2) { sl_lgo = 0; if (sl_lq != LQ_PLAY) { sl_lat = 0; sl_ldi = 0; sl_ldue = fm1_ms; sl_lq = LQ_PLAY; } }
+    if (sl_lq == LQ_PLAY && (int32_t)(fm1_ms - sl_ldue) >= 0) {
+        if (sl_ldi < sl_ldn) { sl_play_now(SL_TRK_MEL, sl_root, sl_ldemo[sl_ldi++], 96, 130u); sl_ldue = fm1_ms + (sl_lwhich == LRN_FIND ? 650u : 430u); }
+        else sl_lq = sl_lmiss ? LQ_SHOW : LQ_ANSWER;
+    }
+}
+
 static void sl_note_in(int midi, int vel)
 {
+    if (sl_lrn) { sl_lrn_key(midi, vel); return; }
     sl_hand(sl_snap_cents(sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]), midi, sl_root), vel);
     if (sl_run) sl_ball_req++;                             /* (stopped, the tank stands still: a key only plays its note; a ball
                                                             * there sat frozen until PLAY) */
@@ -1456,7 +1551,7 @@ static void sl_note_in(int midi, int vel)
 }
 static void sl_key(uint32_t k)
 {
-    if (sl_arp_on) {                                       /* ARP: the keys feed the arp (the conductor reads them held); the top
+    if (sl_arp_on && !sl_lrn) {                            /* ARP: the keys feed the arp (the conductor reads them held); the top
                                                             * F# is HOLD */
         if (k == 25u) sl_arp_hold_key();
         return;
@@ -1605,6 +1700,7 @@ static void slime_hook(uint32_t n)
             if ((keys >> k) & 1u) sl_key(k);
     }
     sl_jingle();
+    sl_lrn_tick();
     if (sl_run != sl_was_run && !sl_ext_clock()) {         /* MIDI OUT's transport: START with the music, STOP with it */
         if (sl_run) { sl_clk_at = sl_clock + SL_LAT_BLOCKS; sl_clk_go = 1; }   /* (it sounds SL_LAT after the plan) */
         else { if (sl_clk_go == 2) sl_mo_rt(0xFCu); sl_clk_go = 0; }

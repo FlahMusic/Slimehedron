@@ -6,7 +6,7 @@
 #   2. surprise: every part of it is one of the moods'
 #   3. energy (knob 2) from end to end: calm slower than wild by half again, more notes; back and forth, no creep
 #   4. light (knob 3) dark: the sound's centre falls; and the filter holds through a new melody sound
-#   5. HOME again: knob 1 is the shape, no mood is picked; HOME once more: the moods are back
+#   5. HOME again: knob 1 is the shape, no mood is picked; HOME twice more (past learn, learn-check.sh): the moods are back
 #   6. power off and on: advanced, the mood's band, the energy and the light come back
 #   7. the picture never drops under 30 a second in any of the moods
 # Sabotage: SLIME_EXTRA=-DSL_SAB_NOLIGHT=1 (4 fails), -DSL_SAB_NOADV=1 (5 and 6 fail), -DSL_SAB_CREEP=1 (3 fails).
@@ -34,7 +34,7 @@ S="$P,$(clicks 1 4700 2 1 120),5000:GLO,5060:GLO^,5200:e5:-127,5300:e5:-127,5400
 run bright "$S,$(clicks 30 6000 4 1 60)" 15000 --record &
 run dark "$S,$(clicks 30 6000 4 -1 60),8200:e0:1,8700:e0:-1" 15000 --record &
 ( run adv "4400:HOME,4460:HOME^,4700:e2:1,5000:e2:1" 6500
-  run back "4400:HOME,4460:HOME^,4700:HOME,4760:HOME^,5000:e2:1" 6500 ) &
+  run back "4400:HOME,4460:HOME^,4700:HOME,4760:HOME^,4900:HOME,4960:HOME^,5200:e2:1" 6500 ) &
 ( run off "$(clicks 4 4700 2 1 120),$(clicks 4 5500 3 1 80),$(clicks 3 6000 4 -1 80),6500:HOME,6560:HOME^" 12500
   cp "$O/off.flash" "$O/on.flash"; run on "" 8000 ) &
 wait
@@ -80,7 +80,7 @@ def centre(n):
 ok(hb > hd * 1.1 and ld > lb * .3 and d["filt"] > 127, f"4. bright to dark: the sound's centre {hb:.0f} to {hd:.0f} Hz, {20 * np.log10(ld / lb):.1f} dB; the filter {d['filt'] - 256 if d['filt'] > 127 else d['filt']} after two new sounds")
 a, b = Ram("adv").band(), Ram("back").band()
 ok(a["adv"] == 1 and a["mood"] == 255 and a["shape"] == 5, f"5. HOME again: knob 1 is the shape (hexagon + 2 = {a['shape']}), no mood")
-ok(b["adv"] == 0 and b["mood"] == 0 and b["shape"] == 3, f"5. HOME once more: knob 1 is the mood again ({b['mood']}), the shape left alone")
+ok(b["adv"] == 0 and b["mood"] == 0 and b["shape"] == 3, f"5. HOME twice more: knob 1 is the mood again ({b['mood']}), the shape left alone")
 x, y = Ram("off").band(), Ram("on").band()
 ok(y["adv"] == 1 and all(x[k] == y[k] for k in ("scale", "kit", "snd", "mood", "vx", "vy", "filt")) and SC[y["scale"]] == "harmMin", f"6. off and on: advanced, {SC[y['scale']]}, {KIT[y['kit']]}, energy {y['vx']}, light {y['vy']}, filter {y['filt'] - 256 if y['filt'] > 127 else y['filt']}")
 f = [Ram(f"m{i + 1}").fps() for i in range(7)]

@@ -1,8 +1,28 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-22",
+  "default": "slimehedron-2026-12-24",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-24",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 7",
+      "date": "2026-12-24",
+      "file": "firmwares/slimehedron-2026-12-24.fwsc",
+      "sha256": "72d1b5e59150e71b892a00b130423469259b14430857101493f0aa890f81b619",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The slime tank, and now it teaches: HOME a third time asks you notes by ear.",
+      "changes": [
+        "learn: four ear lessons, answered on the keys, in any of 52 scales"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-22",
       "family": "slimehedron",

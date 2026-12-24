@@ -17,13 +17,13 @@
 const {launch}=require('./browser');
 const FAIL=[];const ok=(c,m)=>{console.log((c?'  PASS  ':'  FAIL  ')+m);if(!c)FAIL.push(m);};
 const URL='http://127.0.0.1:8765/index.html?m=learn';
-const FREE=['make','rjam','jam','jammaj','jammin','compose'],SIDE=FREE.concat(['echo','review']);   // updown, findhome: part 2 of high and home now (ADR 0014)
+const FREE=['make','rjam','jam','anyjam','compose'],SIDE=FREE.concat(['echo','review']);   // updown, findhome: part 2 of high and home now (ADR 0014)
 const done=ids=>{const P={};for(const id of ids)P[id]={hits:9,tries:9,at:Date.now()};return JSON.stringify(P);};
 
 (async()=>{const b=await launch();
  for(const [tag,w,h,mob] of [['phone',390,844,true],['small',360,640,true],['desktop',1440,900,false]]){
   const ctx=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob,deviceScaleFactor:mob?2:1});
-  await ctx.addInitScript(p=>{try{if(!sessionStorage.getItem('dm')){localStorage.setItem('slimehedron-learn2',p);sessionStorage.setItem('dm','1');}}catch(e){}},done(['pulse','sayplay','howlong','make']));
+  await ctx.addInitScript(p=>{try{if(!sessionStorage.getItem('dm')){localStorage.setItem('slimehedron-learn2',p);sessionStorage.setItem('dm','1');}}catch(e){}},done(['pulse','sayplay','tempo','make']));
   const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.goto(URL);await p.waitForTimeout(2200);
   const L='['+tag+'] ';
@@ -57,7 +57,7 @@ const done=ids=>{const P={};for(const id of ids)P[id]={hits:9,tries:9,at:Date.no
   ok(SIDE.every(u=>r.side.includes(u))&&r.side.length===SIDE.length,L+'practice, the games and review are on side paths ('+r.side.join(',')+')');
   ok(!r.main.some(u=>SIDE.includes(u)),L+'the main path holds only taught lessons');
   ok(r.locked===0,L+'nothing is locked');
-  ok(r.next==='countbar',L+'the next lesson is the first unfinished TAUGHT lesson, skipping the side paths ('+r.next+')');
+  ok(r.next==='high',L+'the next lesson is the first unfinished TAUGHT lesson, skipping the side paths ('+r.next+')');
   ok(r.mascotOn&&r.mascotOn.dx<6&&Math.abs(r.mascotOn.feet)<r.mascotOn.h*0.35,L+'the slime stands on that stone, feet on the top ('+JSON.stringify(r.mascotOn)+')');
   ok(r.firstOn&&r.onDots===6*3&&r.offDots>0,L+'the dots it has walked are coloured in and the ones ahead are not ('+r.onDots+' on, '+r.offDots+' ahead)');
   ok(r.clash.length===0,L+'no stone or caption sits on another stone'+(r.clash.length?': '+r.clash.slice(0,4).join('; '):''));
@@ -65,13 +65,13 @@ const done=ids=>{const P={};for(const id of ids)P[id]={hits:9,tries:9,at:Date.no
   ok(r.order[0]==='pulse'&&r.order[1]==='make'&&r.order[2]==='review'&&r.order[3]==='sayplay',L+'the tab order walks the map: a lesson, its side paths, the next lesson ('+r.order.join(' > ')+')');
   // ---- 5. finish a lesson, come back: the slime hops there ----
   const hop=await p.evaluate(async()=>{
-    const P=JSON.parse(localStorage.getItem('slimehedron-learn2'));P.countbar={hits:9,tries:9,at:Date.now()};localStorage.setItem('slimehedron-learn2',JSON.stringify(P));LEARN2._reloadProgress();
+    const P=JSON.parse(localStorage.getItem('slimehedron-learn2'));P.high={hits:9,tries:9,at:Date.now()};localStorage.setItem('slimehedron-learn2',JSON.stringify(P));LEARN2._reloadProgress();
     // as if back from the lesson: the map is drawn again
     const m0=()=>{const e=document.getElementById('lmMascot');const r=e.getBoundingClientRect();const lm=document.getElementById('lmMap').getBoundingClientRect();return [r.left+r.width/2-lm.left,r.bottom-lm.top];};
     LEARN2.home();const a=m0();const seen=[];
     for(let i=0;i<14;i++){await new Promise(r=>setTimeout(r,90));seen.push(m0());}
     await new Promise(r=>setTimeout(r,1500));const z=m0();
-    const tgt=document.querySelector('.lmStone[data-u="rest"] .lmDisc').getBoundingClientRect(),lm=document.getElementById('lmMap').getBoundingClientRect();
+    const tgt=document.querySelector('.lmStone[data-u="notes"] .lmDisc').getBoundingClientRect(),lm=document.getElementById('lmMap').getBoundingClientRect();
     return {a,seen,z,tx:tgt.left+tgt.width/2-lm.left,ty:tgt.top-lm.top};});
   const moved=hop.seen.filter(q=>Math.hypot(q[0]-hop.a[0],q[1]-hop.a[1])>4&&Math.hypot(q[0]-hop.z[0],q[1]-hop.z[1])>4).length;
   ok(moved>=3,L+'back from a lesson, the slime is SEEN travelling between the stones ('+moved+' in-between frames)');
@@ -83,11 +83,11 @@ const done=ids=>{const P={};for(const id of ids)P[id]={hits:9,tries:9,at:Date.no
   await ctx.close();}
  // ---- reduced motion: no hop, it is just there ----
  {const ctx=await b.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
-  await ctx.addInitScript(p=>{try{if(!sessionStorage.getItem('dm')){localStorage.setItem('slimehedron-learn2',p);sessionStorage.setItem('dm','1');}}catch(e){}},done(['pulse','sayplay','howlong']));
+  await ctx.addInitScript(p=>{try{if(!sessionStorage.getItem('dm')){localStorage.setItem('slimehedron-learn2',p);sessionStorage.setItem('dm','1');}}catch(e){}},done(['pulse','sayplay','tempo']));
   const p=await ctx.newPage();await p.goto(URL);await p.waitForTimeout(2000);
-  const r=await p.evaluate(async()=>{const P=JSON.parse(localStorage.getItem('slimehedron-learn2'));P.countbar={hits:9,tries:9,at:Date.now()};localStorage.setItem('slimehedron-learn2',JSON.stringify(P));LEARN2._reloadProgress();
+  const r=await p.evaluate(async()=>{const P=JSON.parse(localStorage.getItem('slimehedron-learn2'));P.high={hits:9,tries:9,at:Date.now()};localStorage.setItem('slimehedron-learn2',JSON.stringify(P));LEARN2._reloadProgress();
     LEARN2.home();await new Promise(r=>setTimeout(r,60));
-    const m=document.getElementById('lmMascot').getBoundingClientRect(),d=document.querySelector('.lmStone[data-u="rest"] .lmDisc').getBoundingClientRect();
+    const m=document.getElementById('lmMascot').getBoundingClientRect(),d=document.querySelector('.lmStone[data-u="notes"] .lmDisc').getBoundingClientRect();
     return {dx:Math.abs((m.left+m.right)/2-(d.left+d.right)/2),anim:getComputedStyle(document.getElementById('lmMascot')).animationName};});
   ok(r.dx<6&&r.anim==='none','[reduced motion] the slime is simply on the next stone, and does not bob ('+r.dx.toFixed(1)+'px, '+r.anim+')');
   await ctx.close();}

@@ -2080,6 +2080,16 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       the keyboard / 3D buttons each made room for the other and stayed shrunk (_playCols); the girl steps clear of the worm.
     * SWEEP (117 runs): every red was fixed or rerun green, except the ones listed under 2026-12-22 in SUITES.md "Known flaky".
     NOT CHECKED BY A MACHINE: how it sounds to a person, a real iPad, a child, the plugin in a DAW, the firmware on an FM-1.
+  - 2026-12-24: ONE ROAD THROUGH MANY TRADITIONS; THE NOTES BETWEEN THE KEYS EVERYWHERE (ADR 0018; Flah: "best methods for
+    teaching kids basic music theory in both eastern and western traditions ... overhauls the learn mode", "microtonal options
+    for all modes ... FM1 ver as well"). Spec: _docs/specs/2026-12-24-one-road-learn. Research: _docs/research/teaching-east-and-west.md. sw v190.
+    * learn: seven blocks, 28 lessons, the names switch (do / Sa / 1). New units: names, pattern, cycle, uneven, syll, between, rast,
+      gongs, anyjam. The scale sheet opens from the chord chip in play and studio: 31 scales (maqam Saba, just major, overtones new).
+    * FM-1: HOME's third set is learn (ask, answer on the keys, in any of 52 scales). fm1-emu only, never on a device.
+    * plugin: pelog and neutral 7 retuned (they were wrong). It did NOT get the 3 new scales: the scale is an automated parameter.
+    * SWEEP: 113 runs beside other work, 13 red. Fixed: dev-learn3 14 and dev-lessons (both asked the old way). Green alone: devices,
+      goo3d, hostile, slimesound, harmony. dev-mix needs ~25 min and was cut at 14 by the runner: NOT finished in this pass.
+      Red again alone, all on the known list: dev-gl flood, dev-look3d, dev-goosmooth ms, dev-potato ratios, (dev-goolook passed).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

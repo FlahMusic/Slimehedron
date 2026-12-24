@@ -54,6 +54,7 @@ It works like a groovebox: ONE BUTTON, ONE PAGE, every setting in exactly one pl
 PAGE / VIEW            BUTTON    KNOB 1        KNOB 2         KNOB 3          KNOB 4
 tank: vibes            HOME      mood          energy         light           shape
 tank: advanced         HOME x2   shape         spin           portals         auto notes
+tank: learn            HOME x3   lesson        names          scale           how many notes
 song                   SCL       tempo         key            SCALE           key journey
 song: harmony          SCL x2    a chord every new shape every -               -
 mixer: levels          GLO       melody        bass           chords          drums
@@ -77,8 +78,13 @@ randomize              LFO       shapes        hands          drums           ch
   vibes (how it opens): KNOB 1 picks a MOOD (sunny, sleepy, party, spooky, space, rainy, game, surprise): the scale,
         the rhythm, the tempo and all three sounds at once, and the slime starts playing notes. KNOB 2 is its energy,
         calm to wild (slower or faster, fewer or more notes). KNOB 3 is its light, dark to bright (the melody and
-        chords get muffled or clear). KNOB 4 is the shape. Press HOME again for the advanced knobs, and again to come
-        back; it remembers which one you like. Stopped, the top line shows the four knobs' names
+        chords get muffled or clear). KNOB 4 is the shape. Press HOME again for the advanced knobs, again for
+        learn, and again to come back; it remembers vibes or advanced. Stopped, the top line shows the four knobs' names
+  learn (HOME x3): the music rests and the FM-1 asks. Press PLAY to listen, then answer on the keys. Miss and it plays
+        again and blinks the right key: press it to go on. KNOB 1 is the lesson: find the note, copy me, climb the pattern,
+        between the keys (a black key: that note was between two piano keys; a white key: it was on one). KNOB 2 is what
+        the notes are called: do re mi, Sa Re Ga (India) or 1 2 3. KNOB 3 is the scale, all 52, the ones between the
+        piano's keys too; your song keeps its own. KNOB 4 is how many notes to choose from; five right adds one
   shape: triangle, square, pentagon, hexagon, heptagon, octagon, nonagon, decagon, dodecagon, and shards (4..8
         sides, every side its own length). A spinning shape tumbles like a thrown thing. Each wall has HP: it fades as
         notes hit it and breaks open for 2 bars (fewer walls, tougher walls). The front and back faces are coloured

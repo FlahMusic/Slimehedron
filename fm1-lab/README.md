@@ -130,6 +130,7 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-24** Added `slimehedron-2026-12-24` (round 7, now the default): learn on HOME, four ear lessons in any scale (`learn-check.sh`).
 - **2026-12-22** Added `slimehedron-2026-12-22` (round 6, now the default): notes start softer and ring longer as the slime rises,
   and tighten up when it pours out (`liquid-check.sh` 5).
 - **2026-12-21** Added `slimehedron-2026-12-21` (round 5, now the default): vibes on HOME (moods, energy, light), HOME again

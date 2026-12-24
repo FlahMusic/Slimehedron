@@ -27,7 +27,7 @@ static const sh_scale SCALES[] = {
   S("maqamRast", 0, 200, 350, 500, 700, 900, 1050),
   S("maqamBayati", 0, 150, 300, 500, 700, 800, 1000),
   S("slendro", 0, 240, 480, 720, 960),
-  /* FM-1, 2026-11-20 (the site still has the old two): pelog's 7th at 933, not 1050. Pelog runs small-small-LARGE-
+  /* FM-1, 2026-11-20 (the site and the plugin since 2026-12-24): pelog's 7th at 933, not 1050. Pelog runs small-small-LARGE-
    * small-small-small-LARGE, roughly 9-EDO's steps 1 1 2 1 1 1 2 (0 133 267 533 667 800 933: Wikipedia "Pelog", after
    * Surjodiningrat's survey of 27 gamelans); at 1050 its last step was a small 150 and the large one sat before it. The
    * first six keep the site's gamelan-like values. "neutral7" climbed 150-cent steps to 900 and jumped 300 to the octave:

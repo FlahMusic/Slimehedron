@@ -490,13 +490,18 @@ static const sl_mood_t SL_MOOD[SL_NMOOD] = {   /* tempo; melody, bass, chords (s
 #ifndef SL_SAB_CREEP
 #define SL_SAB_CREEP 0
 #endif
-static uint8_t sl_adv;                      /* HOME: 0 vibes, 1 advanced */
+static uint8_t sl_adv;                      /* HOME: 0 vibes, 1 advanced, 2 learn (slime.c LEARN) */
 static uint8_t sl_mood = 0xFF;              /* the last mood picked (SL_NMOOD: surprise; 0xFF: none yet) */
 static uint8_t sl_vx = 50, sl_vy = 0xFF;    /* energy, light (0xFF: never touched, the sounds' own filter) */
 static uint32_t sl_vibe_base; static int32_t sl_vibe_last;   /* the mood's middle tempo, x100; the tempo the energy last set */
 static uint8_t sl_light_due;                /* the parts (bits) whose filter waits for their new sound to load */
 static int32_t sl_light_filt(void) { return sl_vy >= 70u ? 0 : -(int32_t)(70u - sl_vy) * 36 / 70; }   /* open from 70 up */
-static const char *const SL_HOME_KNOBS[2] = {"mood  energy  light  shape", "shape  spin  portals  notes"};
+static const char *const SL_HOME_KNOBS[3] = {"mood  energy  light  shape", "shape  spin  portals  notes", "lesson  names  scale  notes"};
+/* LEARN's words. A note has three sets of names (the site's learn2.js NAMES): do re mi, India's Sa Re Ga, and numbers */
+static const char *const SL_LNAME[3][12] = {{"do", "ra", "re", "me", "mi", "fa", "fi", "so", "le", "la", "te", "ti"}, {"Sa", "re", "Re", "ga", "Ga", "Ma", "Ma#", "Pa", "dha", "Dha", "ni", "Ni"},
+                                            {"1", "b2", "2", "b3", "3", "4", "#4", "5", "b6", "6", "b7", "7"}};
+static const char *const SL_LESSON[LRN_N] = {"find the note", "copy me", "climb the pattern", "between the keys"};
+static const char *const SL_LASK[LRN_N] = {"press the note you heard", "now you play it", "now play the next one", "white: a key, black: between"};
 #define SL_DV_PAT 1u                        /* DRUMS: the pattern's view (SEQ opens on the kit: Flah 2026-12-01, "the first thing that
                                              * should come up is the one with the rhythm ... the kit") */
 static const uint8_t SL_NVIEW[PG_N] = {1, 2, 4, 5, 3, 2, 2, 2, 1, 1, 1};
@@ -808,7 +813,7 @@ UI_SMALL static void sl_song_take(sl_song *g)
     if (sl_loop_state == SL_LOOP_PLAY) {
         /* (the loop is no longer kept: REC's loop is gone, 2026-11-25) */
     }
-    g->v7spare[0] = sl_adv; g->v7spare[1] = (uint8_t)(sl_mood + 1u); g->v7spare[2] = sl_vx; g->v7spare[3] = (uint8_t)(sl_vy + 1u);   /* (an older record's 0s: vibes, none, -, none) */
+    g->v7spare[0] = sl_adv == 1u; g->v7spare[1] = (uint8_t)(sl_mood + 1u); g->v7spare[2] = sl_vx; g->v7spare[3] = (uint8_t)(sl_vy + 1u);   /* (an older record's 0s: vibes, none, -, none) */
     g->sum = sl_song_hash(g);
 }
 UI_SMALL static int sl_song_ok(const sl_song *g) { return g->magic == SL_SONG_MAGIC && g->size == sizeof *g && g->sum == sl_song_hash(g); }
@@ -929,6 +934,23 @@ static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a
     sl_say("mood: ", sur ? "surprise" : a->name);
 }
 static const char *sl_word5(const char *const *w, uint32_t v) { return w[v < 13u ? 0 : v < 38u ? 1 : v < 63u ? 2 : v < 88u ? 3 : 4]; }
+static void sl_lrn_line(char *o, uint32_t cap)             /* LEARN's top line: what to do, or the right answer's name */
+{
+    char *z = o + cap - 1u, n[8];
+    o[0] = 0;
+    if (sl_lq == LQ_WAIT) {
+        if ((fm1_ms / 2000u) & 1u) { o = sl_cat(o, SL_LESSON[sl_lwhich], z); if (sl_lgot) { o = sl_cat(o, "  ", z); o = sl_cat(o, sl_num(n, sl_lgot), z); sl_cat(o, " of 5", z); } }
+        else sl_cat(o, "press PLAY to listen", z);
+    } else if (sl_lq == LQ_PLAY) sl_cat(o, "listen", z);
+    else if (sl_lq == LQ_ANSWER) sl_cat(o, SL_LASK[sl_lwhich], z);
+    else if (sl_lwhich == LRN_BETWEEN) sl_cat(o, sl_lans[0] == 350 ? "it was between: a black key" : "it was on a key: a white key", z);
+    else {
+        int32_t c = sl_lans[sl_lat], s = (c + 50) / 100, d = c - s * 100;
+        o = sl_cat(o, "it was ", z);
+        if (sl_lsc()->n > 12) sl_cat(o, "the lit key", z);
+        else { o = sl_cat(o, SL_LNAME[sl_lnames][s % 12], z); if (d < -28) sl_cat(o, ", a bit low", z); else if (d > 28) sl_cat(o, ", a bit high", z); }
+    }
+}
 static uint32_t sl_changed_ms, sl_auto_hash;   /* the last hand on the panel; what the session in flash holds */
 static uint8_t sl_restored;                    /* the session has been read back (after the splash): only then is one written */
 UI_SMALL static int sl_song_read(uint32_t obj)
@@ -1154,7 +1176,14 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
     if (pressed) sl_changed_ms = fm1_ms;
     if ((pressed || keys) && sl_splash_t0 && !sl_splash_done && !sl_skip) { sl_skip = 1; sl_skip_at = fm1_ms; }   /* a hand: on to the fade */
     /* ---- the buttons: the same on every page ---- */
-    {   /* PLAY: at once; a double tap: from the top (the band's bar 1, the loop's bar 1) */
+    {   /* LEARN has the keys and PLAY while its set is up, at the tank; the band rests */
+        uint8_t on = (uint8_t)(sl_adv == 2u && sl_page == PG_HOME && sl_splash_done);
+        if (on && !sl_lrn) { sl_lgot = 0; sl_lgo = 1; }
+        sl_lrn = on;
+        if (on) sl_run = 0;
+    }
+    if (sl_lrn && SL_PRESSED(B_PLAY)) sl_lgo = 2;
+    else {   /* PLAY: at once; a double tap: from the top (the band's bar 1, the loop's bar 1) */
         static uint32_t last;
         if (SL_PRESSED(B_PLAY)) {
             if (fm1_ms - last < SL_TAP_MS) { sl_run = 1; sl_step = 0; sl_loop_at = (uint8_t)(sl_loop_bars ? sl_loop_bars - 1u : 0u); sl_say("from the top", 0); }
@@ -1167,7 +1196,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             last = fm1_ms;
         }
     }
-    if (SL_PRESSED(B_HOME) && sl_page == PG_HOME) { sl_adv = (uint8_t)(!sl_adv && !SL_SAB_NOADV); sl_say(SL_HOME_KNOBS[sl_adv], 0); sl_label_until = fm1_ms + 3500u; }   /* the other set
+    if (SL_PRESSED(B_HOME) && sl_page == PG_HOME) { sl_adv = (uint8_t)(SL_SAB_NOADV ? 0u : (sl_adv + 1u) % 3u); sl_say(SL_HOME_KNOBS[sl_adv], 0); sl_label_until = fm1_ms + (sl_adv == 2u ? 2000u : 3500u); }   /* the other set
                                                             * of knobs, by their names */
     else if (SL_PRESSED(B_HOME)) { sl_page = PG_HOME; sl_pview = 0; sl_say("tank", 0); }   /* (its "new shape"
                                                            * at the tank went 2026-11-21: it did what KNOB 1, walls, does) */
@@ -1226,6 +1255,12 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k2) { sl_energy((int32_t)sl_vx + accel(EN_K2, k2, 51) * 4); sl_say("energy: ", sl_word5(EN, sl_vx)); }
             if (k3) { sl_light((int32_t)(sl_vy == 0xFFu ? 70u : sl_vy) + accel(EN_K3, k3, 51) * 4); sl_say("light: ", sl_word5(LI, sl_vy)); }
             if (k4) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k4, 0, (int32_t)SL_NSHAPE - 1)); sl_shape_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
+        } else if (sl_page == PG_HOME && sl_adv == 2u) {   /* TANK, learn */
+            if (k1) { sl_lwhich = (uint8_t)sl_wrap(sl_lwhich, k1 > 0 ? 1 : -1, LRN_N); sl_lgot = 0; sl_say("lesson: ", SL_LESSON[sl_lwhich]); }
+            if (k2) { static const char *const NM[3] = {"do re mi", "Sa Re Ga", "1 2 3"}; sl_lnames = (uint8_t)sl_wrap(sl_lnames, k2 > 0 ? 1 : -1, 3); sl_say("names: ", NM[sl_lnames]); }
+            if (k3) { sl_lsc(); sl_lscale = (uint8_t)sl_wrap(sl_lscale, k3, (int32_t)SL_NSCALE); sl_say(SL_SCALE_NAME[sl_lscale], 0); }
+            if (k4) { int32_t n = sl_lsc()->n; sl_lnotes = (uint8_t)clamp(clamp(sl_lnotes, 2, n) + k4, 2, n > 12 ? 12 : n); sl_say_num("notes: ", sl_lnotes, 0); }
+            if (k1 || k3 || k4) sl_lgo = 1;
         } else if (sl_page == PG_HOME) {                   /* TANK, advanced */
             if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
                       * walls glide into it, the notes go on; it was a new tank) */
@@ -1830,6 +1865,19 @@ static void slime_ui(void)
             else on = l == (int)sl_lane;
             fm1_led_key(14u + k, on);
         }
+    else if (sl_lrn) {                                     /* LEARN: the notes in play lit; after a miss only the right key, blinking */
+        const sh_scale *sc = sl_lsc();
+        for (k = 0; k < 27u; k++) {
+            int midi = 53 + (int)k + 12 * sl_octave, on = 1, d, c;
+            if (sl_lq == LQ_SHOW) on = sl_lrn_hits(midi) && ((fm1_ms >> 8) & 1u);
+            else if (sl_lwhich != LRN_BETWEEN) {
+                c = sl_lpc(midi);
+                for (on = 0, d = 0; d < (sl_lwhich == LRN_CLIMB ? sc->n : clamp(sl_lnotes, 2, sc->n)); d++) { int q = sl_ldeg(d) - c; if (q >= -1 && q <= 1) on = 1; }
+            }
+            if ((int32_t)(sl_lit_until[k] - fm1_ms) > 0) on = !on;
+            fm1_led_key(14u + k, on);
+        }
+    }
     else if (sl_page == PG_HOME) {                         /* HOME: the keys in the scale lit (learn it as you play: Flah 2026-12-01); a key
                                                            * ringing blinks off; an all-notes tuning lights every key */
         const sh_scale *sc = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
@@ -1853,7 +1901,7 @@ static void slime_ui(void)
             else fm1_led_key(14u + k, (int32_t)(sl_lit_until[k] - fm1_ms) > 0);
         }
     /* the buttons: each page's lit while you are on it; ARP the arp, LFO the slime; PLAY blinks until it is first pressed */
-    for (k = 0; k < 14u; k++) fm1_led_key(k, (k == panel.btn[B_PLAY] && (sl_run || (!ever_played && !splash && ((fm1_ms >> 9) & 1u)))) ||
+    for (k = 0; k < 14u; k++) fm1_led_key(k, (k == panel.btn[B_PLAY] && (sl_run || (sl_lrn && sl_lq == LQ_WAIT && ((fm1_ms >> 9) & 1u)) || (!ever_played && !splash && ((fm1_ms >> 9) & 1u)))) ||
                                              (k == panel.btn[B_ARP] && sl_arp_on) || (k == panel.btn[B_LFO] && sl_rand_on) ||
                                              (k == panel.btn[B_HOME] && sl_page == PG_HOME) || (k == panel.btn[B_SCL] && sl_page == PG_SONG) ||
                                              (k == panel.btn[B_GLO] && sl_page == PG_MIX) || (k == panel.btn[B_FX] && sl_page == PG_FX) ||
@@ -2011,6 +2059,7 @@ static void slime_ui(void)
             uint32_t q;
             if (on && (int32_t)(sl_label_until - fm1_ms) <= 0) {
                 if (panel) { for (q = 0; q < sizeof sl_label - 1u && sl_pm.head[q]; q++) sl_label[q] = sl_pm.head[q]; sl_label[q] = 0; }
+                else if (sl_lrn) sl_lrn_line(sl_label, sizeof sl_label);
                 else if (!sl_run) { const char *pp = (fm1_ms / 2500u) & 1u ? SL_HOME_KNOBS[sl_adv] : "press play";   /* (in turn with the four knobs' names) */ for (q = 0; pp[q]; q++) sl_label[q] = pp[q]; sl_label[q] = 0; }
                 else sl_status_line(sl_label, sizeof sl_label);
             }

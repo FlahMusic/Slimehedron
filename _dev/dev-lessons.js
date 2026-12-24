@@ -191,7 +191,7 @@ for(const id of ids){
    const rd=document.querySelector('#learnOverlay [data-lg="ready"]');if(rd){pd(rd);return 'ready';}
    const e=window._labExpect,c=e!=null&&document.querySelector('#learnOverlay [data-ch="'+e+'"]');if(c){pd(c);return 'ch';}
    const d=window._labHintDeg,r=d!=null&&document.querySelector('#learnOverlay .lgRung[data-deg="'+d+'"]');if(r){pd(r);return 'rung';}return null;});
- for(const id of ['tempo','dynamic','chords','minorshapes','modes']){   // chords runs intervals as its part 2
+ for(const id of ['tempo','chords','modes']){   // tempo runs dynamics and chords intervals as part 2; the newer ones: dev-road
    await home();await open(id);
    for(let i=0;i<160&&!(await doneUp());i++){const a=await answer();await p.waitForTimeout(a?700:250);}
    ok(await doneUp(),id.toUpperCase()+' ends with a "you did it" card');}
@@ -217,7 +217,8 @@ for(const id of ids){
  // REST DURATION: play the notes, stay silent on the rests. dev-rest.js proves the silence MATTERS;
  // this just proves the lesson terminates like every other one.
  for(const RID of ['rest','split']){
-  await home();await open(RID);let tapped='';   // one tap a note: the units judge extra taps now (they used to be free)
+  await home();   // (rest is part 2 of How Long since ADR 0018, never on the map: opened as a link opens it)
+  if(RID==='rest'){await p.evaluate(()=>{window.__deepLesson='rest';LEARN2.enter();});await p.waitForTimeout(900);await askQuestions(p);}else await open(RID);let tapped='';   // one tap a note: the units judge extra taps now (they used to be free)
   for(let i=0;i<700&&!(await doneUp());i++){
     const r=await p.evaluate(()=>{
       if(typeof AC==='undefined'||!AC||window._labReadAt==null)return null;

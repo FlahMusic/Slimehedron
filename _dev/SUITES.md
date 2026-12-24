@@ -39,6 +39,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the web's auto-notes melody (`setDeg` / `noDrone` / `nextMelodyDeg`) | dev-vstmelody (1 s, no browser; rewrites `vst/slimehedron-core/src/tank/melody_golden.txt`, then `cargo test melody` in `vst/` must pass or the plugin's melody has drifted from the web's). |
 | vibes / advanced: moods, the vibe pad, the switch (ADR 0016) | dev-vibes (~40 s; the default view, 8 screens, the three mood lists). Every other suite starts on ADVANCED (`browser.js`); `SLIME_UI=vibes` before a suite opens it as a first visit does. FM-1: `fm1/firmware/vibes-check.sh`; plugin: dev-vstlook 7 |
 | the front door | dev-frontdoor (~20 s; alone: it opens ten pages and times out beside others; 7 screens, each door's move, the slimes' sound, keys, reduced motion; SAB=samedoor / mute / tall), dev-entry, dev-polish |
+| the lessons from many traditions, the names switch, the scale sheet in play and studio, any scale (ADR 0018) | dev-road (~60 s; five screens, vibes and advanced; SAB=anyright / offbeat / nomicro / noname / playstrip / smalltiles / stack). FM-1: `learn-check.sh` (~1 min), then text-check and vibes-check |
 | how a lesson teaches | dev-teach (~60 s; a miss shows and waits, 19 lessons on 3 screens; SAB=noteach / scored / nopic). It presses "listen" itself |
 | the slime's level and the sound, notes and the picture | dev-slimeflow (PART=1..5, SAB=nospill / frozen / nosteer / rawtime) |
 | the plugin's window (`vst/slimehedron-plugin/ui/index.html`): its look, labels, tabs | dev-vstlook (~1 min with cargo; no server: it serves the page as the plugin does, at 1440x900 and 960x620). `VSTLOOK_PAGE=<file>` checks another copy of the page (how it was sabotaged). |
@@ -91,6 +92,10 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
 - `dev-slimesound` [sine] "low-passed, not thinned": over 4 kHz read -3.6 / -4.8 / -11 / -18 dB some runs, -30..-37 the rest
   (needs -10); 2026-12-01, interleaved with c0f6dc0 as a control: that failed too (-7.4 once in 4). Not chased yet.
 - `dev-bassmix` 4. [play jazz]: live mix level, bass sometimes lands just over the 5 dB window.
+- 2026-12-24: `dev-harmony` "the tank never goes properly silent" / "never flickers": 1 run in 5 here, 2 in 3 on 6650af6 beside it;
+  "every key move is a fifths neighbour" red once with no key move to judge (all eight journeys changed the scale). `dev-mix` takes ~25 min:
+  a runner with a 14 min limit kills it and that is not a red. `fm1/firmware/check-host.sh` [slime muffle] melody -2.3 dB and chords
+  0.0 dB under 400 Hz: the same two reds on 6650af6.
 - `dev-perfmode`, `dev-harmony`, dev-a11y "chord changed", dev-lessons HOME card: timing.
 - `dev-portal` [3d icosa] "comes out of the OTHER hole" (3 of 8 runs on 139ca19, same 11.6 / 40.9 px each time:
   a second, deterministic outcome) and "[glass]/[crayon] each one clearly stands out" (4 of 6 control runs). Not chased yet.

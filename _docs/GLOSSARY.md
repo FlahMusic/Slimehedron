@@ -10,15 +10,22 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **Learn**: the lessons map and the lessons. A lesson owns the tank while it runs (`LAB`). No lesson speaks.
 - **Listen first**: a round judged by ear plays nothing until the kid presses "listen" (it pulses); answers wait for it.
 - **Part 2**: a lesson folded into another (ADR 0014): it runs straight after its parent's rounds and the lesson ends
-  once. Never on the map alone (updown, findhome, intervals, song). **Rounds**: 3 or 5 a lesson, never 10.
+  once. Never on the map alone (updown, findhome, intervals, song, names, uneven, rest, dynamic, rast, minorshapes). **Rounds**: 3 or 5 a lesson, never 10.
 - **Copy the Beat**: the drum-grid echo (id `sayplay`, ADR 0013). **Drum colours**: kick purple, snare red, hi-hat
   yellow, in learn and in studio's step grid.
+- **Names**: what a note is called in learn: do, Sa or 1 (the switch on the map, `noteName`). An arrow: a bit lower or higher than that.
+- **Between the keys**: pitches a piano has no key for (the microtonal scales, and the block of lessons about them).
+- **The big one**: the first beat of a cycle, in learn's words (the downbeat; sam). **Drone**: the home note and its fifth held under a tune.
+- **Scale sheet** (ADR 0018, `#scaleSheet`): every key and scale, opened from the header's chord chip, in play and studio.
+- **Learn** (FM-1): HOME's third set of knobs (lesson, names, scale, notes): it plays, the keys answer.
 - **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine): full-screen toys that borrow
   studio's live controls, with the borrowed panel under "more".
 - **Vibes / advanced** (ADR 0016): the two sets of controls. Vibes is the default (moods and the vibe pad); advanced is every
   control. Site: `body.vibes`, `#uiSeg`. Plugin: the same switch in its window. FM-1: HOME pressed on HOME.
 - **Mood**: one tap that sets the whole band (scale, rhythm, wave, tempo, pad spot; `MOODS`, the FM-1's `SL_MOOD`). Seven, and
   **surprise**. Lit only while the band really is that. Not a kit and not a scale.
+- **Weirder** (ADR 0019): the die pressed again: each surprise in a row goes deeper (a far scale, portals, an impossible shape; a shard on the
+  FM-1). **Aero glass**: the look of every control; the page under it stays crayon.
 - **Vibe pad**: the slime you drag: calm to wild (tempo, how busy), dark to bright (the filter). The FM-1's **energy** and
   **light** knobs. Not the band pad in advanced (`PAD`), which it moves.
 - **Splash / doors / front door** (ADR 0017): the first screen. The **show** (the name, the hero slime in headphones, the bass, drum and
@@ -62,7 +69,7 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 
 ## The music
 - **Key / root**: `S.root` (MIDI note; the key menu shows the pitch class, the octave row sets the register).
-- **Scale**: `S.scale`, one of 28, stored in **cents** (eight are microtonal). The FM-1 has those and 24 more (52). A **whole tuning** (19-, 24-, 31-EDO, all
+- **Scale**: `S.scale`, one of 31, stored in **cents** (twelve are between the keys). The FM-1 has those and 21 more (52). The plugin has 28. A **whole tuning** (19-, 24-, 31-EDO, all
   notes) has every note of an evenly split octave, not a 7-note pick from it.
 - **Chord brain**: picks the band's chord each bar (`curRootDeg`). **Chord follower**: `noteFeed()` lets played notes steer it.
 - **Key journey**: the slime moves the key every ~90 s (not when pinned, `_keyPinned`).

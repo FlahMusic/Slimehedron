@@ -166,7 +166,7 @@ const LANG={
     nt_p1:'a new note on top', nt_p2:'a new note at the bottom', nt_p3:'one more, and that is all five',
     nt_name:'DO RE MI SO LA \u2014 five notes. That is the MAJOR PENTATONIC SCALE.',
     home_do:'Tap the note that finishes it.',
-    home_name:'The note a melody rests on is the TONIC. Here it is DO.',
+    home_name:'The note a melody rests on is the TONIC. Here it is DO. In India it is SA.',
     steps_hear:'Two notes, one after the other.', steps_do:'Was it a step or a skip?', st_step:'step', st_skip:'skip',
     steps_name:'To the next note is a STEP. Jumping over one is a SKIP.',
     sad_do:'Tap the note you hear.',
@@ -188,17 +188,16 @@ const LANG={
     md_name:'DORIAN is minor with a raised sixth and a low seventh. MIXOLYDIAN is major with a low seventh.',
     u_jam:'Your Turn: Five Notes',
     u_jamSub:'it plays a bit, then you play anything \u2014 improvising',
-    u_jammaj:'Your Turn: Seven Notes',
-    u_jammajSub:'the whole major scale is yours \u2014 improvising',
-    u_jammin:'Your Turn: Dark Notes',
-    u_jamminSub:'the same game in a minor key \u2014 improvising',
+    u_anyjam:'Your Turn: Any Scale',
+    u_anyjamSub:'pick a scale from anywhere \u2014 improvising',
+    aj_pick:'scale', aj_name:'A SCALE is the set of notes you choose. Different places choose different ones.',
     jam_mine:'Listen. Then it is your turn.',   // "Listen." alone does not tell a child what is about to happen
     jam_yours:'Your turn. Play anything.',
     jam_free:'There is no wrong note here.',
-    jam_key:'Every note here belongs to the key.',   // seven notes: "no wrong note" would be a lie
+    jam_key:'Every note here belongs to the scale.',   // seven notes: "no wrong note" would be a lie
     jam_tally:'{n} notes',
     jam_done:'all done',
-    jam_name:'You made that up: that is IMPROVISING. Nothing you play here is wrong.',
+    jam_name:'You made that up: that is IMPROVISING. The low note that never stops is a DRONE. Players in India make up tunes over one.',
     u_rjam:'Your Turn: Drums',
     u_rjamSub:'make up your own beat \u2014 improvising',
     rj_mine:'Listen. Then it is your turn.',
@@ -240,8 +239,42 @@ const LANG={
     fh_do:'Tap the note that finishes it.',
     fh_name:'The TONIC is DO. Every melody leans towards it.',
     // ---- the four lesson blocks, in order ----
-    blockA:'Rhythm and Notation', blockB:'Pitch', blockC:'Scales and Harmony', blockD:'Minor and Modes',
-    blockE:'Reading Music',
+    blockA:'The Beat', blockB:'First Notes', blockF:'Round and Round', blockC:'Scales and Harmony', blockG:'Between the Keys',
+    blockE:'Reading Music', blockD:'Minor and Modes',
+    // the names a child reads on the notes, everywhere in learn (NAMES below)
+    nmSwitch:'note names',
+    // ---- ONE LESSON, MANY TRADITIONS (ADR 0018, _docs/research/teaching-east-and-west.md) ----
+    u_names:'One Note, Many Names', u_namesSub:'do, Sa and 1 are the same note',
+    nm_do0:'India sings Sa Re Ga Pa Dha. Tap the note you hear.',
+    nm_do1:'China writes them as numbers. Tap the note you hear.',
+    nm_do2:'Old names from China. Tap the note you hear.',
+    nm_name:'Same five notes, many names. In India this scale is BHUPALI. In China it is the GONG scale.',
+    u_pattern:'Climb the Pattern', u_patternSub:'one shape, a step higher each time \u2014 a sequence',
+    pt_hear:'Listen. The pattern climbs one step.', pt_do:'Now you play the next one.',
+    pt_name:'A shape that moves up a step each time is a SEQUENCE. Singers in India practise them: ALANKAR.',
+    u_syll:'Say the Drum', u_syllSub:'words for a rhythm \u2014 ta ka di mi',
+    sy_do:'How was the beat cut up? Say it out loud.',
+    sy_2:'ta ka', sy_3:'ta ki ta', sy_4:'ta ka di mi',
+    sy_name:'You can say a rhythm before you play it. Drummers in South India do: KONNAKOL.',
+    u_cycle:'The Big One', u_cycleSub:'the beat that comes back round \u2014 the downbeat',
+    cy_do:'Tap the slime when the big one comes back.',
+    cy_wait:'Wait for the big one.',
+    cy_name:'Beats go round in a CYCLE. The big one is the DOWNBEAT. In India it is SAM. In Java a gong marks the round.',
+    u_uneven:'Beats That Limp', u_unevenSub:'some beats are longer \u2014 uneven meter',
+    un_do:'Were the steps all the same, or was one longer?',
+    un_even:'the same', un_limp:'one longer',
+    un_name:'2 and 2 and 3 is an UNEVEN METER. Dances in Bulgaria and Turkey go like that.',
+    u_between:'The Note Between', u_betweenSub:'a note the piano does not have \u2014 quarter tones',
+    bt_do:'Was the middle note on a piano key, or between two?',
+    bt_key:'on a key', bt_mid:'between',
+    bt_name:'There are notes BETWEEN the piano\u2019s keys. Halfway is a QUARTER TONE.',
+    u_rast:'Rast', u_rastSub:'do re mi, with mi a little low \u2014 a maqam',
+    ra_do:'The mi is a little low. Tap the note you hear.',
+    ra_name:'That scale is RAST. Arabic music calls a scale and its ways a MAQAM.',
+    u_gongs:'Gong Steps', u_gongsSub:'even steps or uneven \u2014 slendro and pelog',
+    gg_do:'Were the steps about the same size, or big and small?',
+    gg_sl:'slendro', gg_pe:'pelog',
+    gg_name:'In Java, SLENDRO has five steps nearly the same size. PELOG has big ones and small ones. Every set of gongs is tuned its own way.',
     // pulse
     // instruction copy: ONE short sentence, and the thing to DO goes at the end of it (Sesame
     // Workshop's tablet guidance for pre-readers). Narrated as well as shown -- narration beats
@@ -324,6 +357,24 @@ const SOLFEGE=['do','re','mi','fa','sol','la','ti'];
 // "so", not "sol": every lesson line in this file says SO, and a rung labelled "sol" next to a sentence
 // saying SO is two names for one note on one screen. Kodály's own English sequence uses so.
 const SOLF_BY_CENTS={0:'do',100:'ra',200:'re',300:'me',400:'mi',500:'fa',600:'fi',700:'so',800:'le',900:'la',1000:'te',1100:'ti'};
+// THE NAMES (ADR 0018). One set of notes, three ways to say them: do re mi (Europe and most of the world), Sa Re Ga (India), and
+// numbers (jianpu in China, not angka in Indonesia, scale degrees everywhere). A child picks on the map; every ladder follows.
+// A lowered note: small letters in sargam (re ga dha ni), a flat with numbers. A pitch between two keys gets an arrow on the
+// nearest plain name: rast's third is "mi\u2193". No syllable for it exists in any of the three.
+const NAMES={
+  do:SOLF_BY_CENTS,
+  sa:{0:'Sa',100:'re',200:'Re',300:'ga',400:'Ga',500:'Ma',600:'Ma\u266f',700:'Pa',800:'dha',900:'Dha',1000:'ni',1100:'Ni'},
+  num:{0:'1',100:'\u266d2',200:'2',300:'\u266d3',400:'3',500:'4',600:'\u266f4',700:'5',800:'\u266d6',900:'6',1000:'\u266d7',1100:'7'}
+};
+const NAME_SAY={do:'do re mi',sa:'Sa Re Ga',num:'1 2 3'};   // the switch says the three notes it plays
+let nameMode='do';try{const n=localStorage.getItem('slimehedron-names');if(Object.hasOwn(NAMES,n))nameMode=n;}catch(e){}
+function setNames(n){if(!Object.hasOwn(NAMES,n))return;nameMode=n;try{localStorage.setItem('slimehedron-names',n);}catch(e){}}
+function noteName(cents){
+  const N=NAMES[nameMode],c=((Math.round(cents)%1200)+1200)%1200,near=(ks)=>{let b=0,bd=1e9;for(const k of ks){const d=((c-k+1800)%1200)-600;if(Math.abs(d)<Math.abs(bd)){bd=d;b=+k;}}return [b,bd];};
+  const [k,d]=near(Object.keys(N).map(Number));
+  if(Math.abs(d)<=28)return N[k];
+  const [p,q]=near([0,200,400,500,700,900,1100]);return N[p]+(q<0?'\u2193':'\u2191');
+}
 let labelMode='solfege';
 // Note names are NOT twelve pitch classes -- the fourth degree of F major is Bb, never A#, and a
 // piano teacher would wince at the latter. A scale uses each letter once, in order, so the letter
@@ -571,39 +622,51 @@ const DEG={do:0,re:1,mi:2,so:3,la:4};                      // major pentatonic: 
 const DEG7={do:0,re:1,mi:2,fa:3,so:4,la:5,ti:6};           // full diatonic: fa slots in at index 3
 const SEVEN=[0,1,2,3,4,5,6];
 const UNITS=[
-  // ---- block A: first notes ----
+  // ONE ROAD, NOT TWO (ADR 0018): what Western methods and the Indian, Arabic, Chinese and Javanese ways of teaching share comes first
+  // (a beat that comes round, a home note, five notes, copy then vary, names you sing); then what differs (uneven beats, tuning).
+  // ---- the beat ----
   {id:'pulse',      title:'u_pulse',      sub:'u_pulseSub',      tier:'lesson', run:pulseUnit,      tint:'#9fe6cf'},
   {id:'make',       title:'u_make',       sub:'u_makeSub',       tier:'lesson', run:makeUnit,       tint:'#ffd9f0'},
   {id:'sayplay',    title:'u_sayplay',    sub:'u_sayplaySub',    tier:'lesson', run:sayPlayUnit,    tint:'#ffd3a8'},
-  {id:'howlong',    title:'u_howlong',    sub:'u_howlongSub',    tier:'lesson', run:noteValueUnit,  tint:'#ffe0a8'},
-  {id:'countbar',   title:'u_countbar',   sub:'u_countbarSub',   tier:'lesson', part2:'song', run:countBarUnit,   tint:'#f5c8a8'},
-  {id:'rest',       title:'u_rest',       sub:'u_restSub',       tier:'lesson', run:restUnit,       tint:'#e8dcc8'},
-  {id:'song',       title:'u_song',       sub:'u_songSub',       tier:'part', run:songUnit,       tint:'#f5b8c8'},
-  {id:'split',      title:'u_split',      sub:'u_splitSub',      tier:'lesson', run:splitBeatUnit,  tint:'#c8e8b8'},
-  {id:'tempo',      title:'u_tempo',      sub:'u_tempoSub',      tier:'lesson', run:tempoUnit,      tint:'#ffd9b8'},
-  {id:'dynamic',    title:'u_dynamic',    sub:'u_dynamicSub',    tier:'lesson', run:dynamicUnit,    tint:'#f5d8e8'},
+  {id:'tempo',      title:'u_tempo',      sub:'u_tempoSub',      tier:'lesson', part2:'dynamic', run:tempoUnit,      tint:'#ffd9b8'},
+  {id:'dynamic',    title:'u_dynamic',    sub:'u_dynamicSub',    tier:'part', run:dynamicUnit,    tint:'#f5d8e8'},
   {id:'rjam',       title:'u_rjam',       sub:'u_rjamSub',       tier:'lesson', run:rhythmJamUnit,  tint:'#ffcfa8'},
+  // ---- first notes ----
   {id:'high',       title:'u_high',       sub:'u_highSub',       tier:'lesson', block:'b', part2:'updown', run:highUnit,       tint:'#a6c8ff', use:[DEG.do,DEG.la]},
-  {id:'notes',      title:'u_notes',      sub:'u_notesSub',      tier:'lesson', block:'b', run:findNoteUnit,   tint:'#d9e88f', use:[0,1,2,3,4]},
+  {id:'notes',      title:'u_notes',      sub:'u_notesSub',      tier:'lesson', block:'b', part2:'names', run:findNoteUnit,   tint:'#d9e88f', use:[0,1,2,3,4]},
+  {id:'names', title:'u_names', sub:'u_namesSub', tier:'part', run:namesUnit, tint:'#d9e88f'},
   {id:'home',       title:'u_home',       sub:'u_homeSub',       tier:'lesson', block:'b', part2:'findhome', run:homeUnit,       tint:'#ffb6d6', use:[DEG.do,DEG.mi,DEG.so]},
   {id:'steps',      title:'u_steps',      sub:'u_stepsSub',      tier:'lesson', block:'b', run:stepsUnit,      tint:'#c4a9f5', use:[0,1,2,3,4]},
-  {id:'jam',        title:'u_jam',        sub:'u_jamSub',        tier:'lesson', block:'b', run:()=>jamUnit({id:'jam',title:'u_jam'}), tint:'#ffd9a8', use:[0,1,2,3,4]},
-  // ---- block B: more notes ----
+  {id:'pattern', title:'u_pattern', sub:'u_patternSub', tier:'lesson', block:'b', run:patternUnit, tint:'#bfe0f5'},
+  {id:'jam',        title:'u_jam',        sub:'u_jamSub',        tier:'lesson', block:'b', run:()=>jamUnit({id:'jam',title:'u_jam',drone:true}), tint:'#ffd9a8', use:[0,1,2,3,4]},
+  // ---- round and round ----
+  {id:'cycle', title:'u_cycle', sub:'u_cycleSub', tier:'lesson', block:'f', part2:'uneven', run:cycleUnit, tint:'#ffd3a8'},
+  {id:'uneven', title:'u_uneven', sub:'u_unevenSub', tier:'part', run:unevenUnit, tint:'#ffd3a8'},
+  {id:'howlong',    title:'u_howlong',    sub:'u_howlongSub',    tier:'lesson', block:'f', part2:'rest', run:noteValueUnit,  tint:'#ffe0a8'},
+  {id:'rest',       title:'u_rest',       sub:'u_restSub',       tier:'part', run:restUnit,       tint:'#e8dcc8'},
+  {id:'countbar',   title:'u_countbar',   sub:'u_countbarSub',   tier:'lesson', block:'f', part2:'song', run:countBarUnit,   tint:'#f5c8a8'},
+  {id:'song',       title:'u_song',       sub:'u_songSub',       tier:'part', run:songUnit,       tint:'#f5b8c8'},
+  {id:'split',      title:'u_split',      sub:'u_splitSub',      tier:'lesson', block:'f', run:splitBeatUnit,  tint:'#c8e8b8'},
+  {id:'syll', title:'u_syll', sub:'u_syllSub', tier:'lesson', block:'f', run:syllUnit, tint:'#f5c8a8'},
+  // ---- scales and harmony ----
   {id:'newhome',    title:'u_newhome',    sub:'u_newhomeSub',    tier:'lesson', block:'c', run:sadFiveUnit,    tint:'#8fe0d0', use:[0,1,2,3,4]},
   {id:'majorscale', title:'u_majorscale', sub:'u_majorscaleSub', tier:'lesson', block:'c', run:majorScaleUnit, tint:'#ffe0a8', use:[0,1,2,3,4,5,6]},
   {id:'brightdark', title:'u_brightdark', sub:'u_brightdarkSub', tier:'lesson', block:'c', run:brightDarkUnit, tint:'#f5b8c8', use:[0,1,2,3,4,5,6]},
-  {id:'intervals',  title:'u_intervals',  sub:'u_intervalsSub',  tier:'part', block:'c', run:intervalUnit,   tint:'#bfe0f5', use:[0,1,2,3,4,5,6]},
+  {id:'intervals',  title:'u_intervals',  sub:'u_intervalsSub',  tier:'part', run:intervalUnit,   tint:'#bfe0f5', use:[0,1,2,3,4,5,6]},
   {id:'chords',     title:'u_chords',     sub:'u_chordsSub',     tier:'lesson', block:'c', part2:'intervals', run:chordUnit,      tint:'#d4c4f5', use:[0,1,2,3,4,5,6]},
-  {id:'jammaj',     title:'u_jammaj',     sub:'u_jammajSub',     tier:'lesson', block:'c', run:()=>jamUnit({id:'jammaj',title:'u_jammaj',scale:'major',use:[0,1,2,3,4,5,6],free:'jam_key'}), tint:'#ffe0b8', use:[0,1,2,3,4,5,6]},
-  // ---- block E: the page ----
+  // ---- between the keys: the same ideas, other tunings ----
+  {id:'between', title:'u_between', sub:'u_betweenSub', tier:'lesson', block:'g', part2:'rast', run:betweenUnit, tint:'#c4a9f5'},
+  {id:'rast', title:'u_rast', sub:'u_rastSub', tier:'part', run:rastUnit, tint:'#c4a9f5'},
+  {id:'gongs', title:'u_gongs', sub:'u_gongsSub', tier:'lesson', block:'g', run:gongsUnit, tint:'#ffe0a8'},
+  {id:'anyjam', title:'u_anyjam', sub:'u_anyjamSub', tier:'lesson', block:'g', run:()=>jamUnit({id:'anyjam',title:'u_anyjam',any:true,scale:'maqamRast',free:'jam_key',name:'aj_name'}), tint:'#ffd9a8'},
+  // ---- the page ----
   {id:'staff',      title:'u_staff',      sub:'u_staffSub',      tier:'lesson', block:'e', run:staffUnit,      tint:'#ffe8c0'},
   {id:'melody',     title:'u_melody',     sub:'u_melodySub',     tier:'lesson', block:'e', run:melodyUnit,     tint:'#ffd8e0'},
   {id:'compose',    title:'u_compose',    sub:'u_composeSub',    tier:'lesson', block:'e', run:composeUnit,    tint:'#cfe8d8'},
   // ---- the last block: minor and modes (Flah 2026-11-05: keep them, put them last) ----
-  {id:'minorscale', title:'u_minorscale', sub:'u_minorscaleSub', tier:'lesson', block:'d', run:minorScaleUnit, tint:'#b5a9f5', use:[0,1,2,3,4,5,6]},
-  {id:'minorshapes',title:'u_minorshapes',sub:'u_minorshapesSub',tier:'lesson', block:'d', run:minorShapesUnit,tint:'#a9c4f5', use:[0,1,2,3,4,5,6]},
+  {id:'minorscale', title:'u_minorscale', sub:'u_minorscaleSub', tier:'lesson', block:'d', part2:'minorshapes', run:minorScaleUnit, tint:'#b5a9f5', use:[0,1,2,3,4,5,6]},
+  {id:'minorshapes',title:'u_minorshapes',sub:'u_minorshapesSub',tier:'part', run:minorShapesUnit,tint:'#a9c4f5', use:[0,1,2,3,4,5,6]},
   {id:'modes',      title:'u_modes',      sub:'u_modesSub',      tier:'lesson', block:'d', run:modesUnit,      tint:'#9fe0c4', use:[0,1,2,3,4,5,6]},
-  {id:'jammin',     title:'u_jammin',     sub:'u_jamminSub',     tier:'lesson', block:'d', run:()=>jamUnit({id:'jammin',title:'u_jammin',scale:'minor',use:[0,1,2,3,4,5,6],free:'jam_key'}), tint:'#c8b8f5', use:[0,1,2,3,4,5,6]},
   // ---- games and practice ----
   {id:'echo',     title:'g_echo',     sub:'g_echoSub',     tier:'game', run:echoGame,     tint:'#a6c8ff'},
   {id:'updown',   title:'g_updown',   sub:'g_updownSub',   tier:'part', run:upDownGame,   tint:'#c4a9f5'},
@@ -900,7 +963,7 @@ function tempoUnit(){
 // single most-edited thing in any piano roll. Same notes both times -- only the playing changes.
 function dynamicUnit(){
   choiceUnit({id:'dynamic',roam:true,title:'u_dynamic',hear:'dy_hear',doIt:'dy_do',name:'dy_name',
-    scale:'pentaMaj',need:5,
+    scale:'pentaMaj',need:_part2Of?3:5,
     opts:[{v:'loud',label:'dy_loud',tint:'#ffb6d6'},{v:'soft',label:'dy_soft',tint:'#9fe6cf'}],
     pick:()=>Math.random()<0.5?'loud':'soft',
     play:(v)=>{const vel=(v==='loud')?112+Math.random()*12:38+Math.random()*12,tune=TUNES4[(Math.random()*TUNES4.length)|0];   // a different tune each round
@@ -1152,10 +1215,12 @@ function ladderUnit(cfg){
     // Those lessons play a cadence that leans home instead, which is its own anchor.
     if(!cfg.roam||cfg.anchor===false)return fn();
     sing(0,78,.5); later(fn,820); }
+  const namesNow=()=>typeof cfg.names==='function'?cfg.names(phase):cfg.names;
+  const doIt=()=>typeof cfg.doIt==='function'?cfg.doIt(phase):cfg.doIt;
   function name(d){
-    if(cfg.names&&cfg.names[d]!=null)return cfg.names[d];
+    const N=namesNow();if(N&&N[d]!=null)return N[d];
     let c=0;try{c=degCents(d);}catch(e){c=d*200;}
-    return solfegeFor(c)||String(d+1);
+    return noteName(c);
   }
   function paint(){
     const use=setOf();
@@ -1164,14 +1229,14 @@ function ladderUnit(cfg){
       '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
         '<span class="rgName">'+name(d)+'</span>'+
         (cfg.letters?'<span class="rgAbc">'+letterFor(d)+'</span>':'')+
-        '<span class="rgDeg">'+(cfg.names?'':i===0?'low':(i===use.length-1?'high':''))+'</span></button>').join('');
+        '<span class="rgDeg">'+(namesNow()?'':i===0?'low':(i===use.length-1?'high':''))+'</span></button>').join('');
     stage(
       '<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
         '<h3>'+t(cfg.title)+'</h3><span class="lgCount">'+(exploring?'':right+' / '+need)+'</span>'+
         '</div>'+
       (exploring?'':'<div class="lgDots">'+Array.from({length:need},(_,i)=>'<i class="'+(i<right?'got':'')+'"></i>').join('')+'</div>')+
       '<div class="lgLadder" id="lgLadder">'+ladder+'</div>'+
-      '<p class="lgSay">'+t(exploring?'ex_do':cfg.doIt)+'</p>'+
+      '<p class="lgSay">'+t(exploring?'ex_do':doIt())+'</p>'+
       '<div class="lgFeed" id="lgFeed"></div>'+
       (exploring
         ? '<div class="lgHint"><button class="btn primary lgReady" data-lg="ready">'+t('ex_ready')+'</button></div>'
@@ -1659,7 +1724,7 @@ function minorScaleUnit(){scaleLadder('minorscale','u_minorscale',['minor'],'mn_
 // one you are in is the skill; hunting for a rung is not. Same run of notes, three endings.
 function minorShapesUnit(){
   choiceUnit({id:'minorshapes',roam:true,title:'u_minorshapes',hear:'sh_hear',doIt:'sh_do',name:'sh_name',
-    scale:'minor',need:5,
+    scale:'minor',need:_part2Of?3:5,
     opts:[{v:'nat',label:'sh_nat',tint:'#b5a9f5'},{v:'harm',label:'sh_harm',tint:'#ffd3a8'},{v:'mel',label:'sh_mel',tint:'#9fe6cf'}],
     art:(v)=>({nat:[7,8,10,12],harm:[7,8,11,12],mel:[7,9,11,12]})[v]||[7],
     pick:()=>['nat','harm','mel'][(Math.random()*3)|0],
@@ -1879,14 +1944,23 @@ function jamUnit(cfg){
   // vocabulary -- which is exactly how Orff moves a class on: new bars go ON the instrument, the
   // game does not change.
   const ID=cfg.id||'jam', TITLE=cfg.title||'u_jam';
-  const USE=cfg.use||[0,1,2,3,4];              // pentatonic default: there is no wrong note in it
+  let USE=cfg.use||[0,1,2,3,4], scale=cfg.scale||'pentaMaj';              // pentatonic default: there is no wrong note in it
   const FREE=cfg.free||'jam_free';
   let mine=true, rounds=0, played=0, busy=false, raf=0, barAt=0;
   const BPM=96, BEAT=60/BPM, BAR=BEAT*4, CALL=BAR*2;
   try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
-  LAB.take({scale:cfg.scale||'pentaMaj',octs:1,drums:false,band:false,touch:false});
-  LAB.labels(null);LAB.clear();
-  function name(d){let c=0;try{c=degCents(d);}catch(e){c=d*200;}return solfegeFor(c)||String(d+1);}
+  function tune(){LAB.take({scale,octs:1,drums:false,band:false,touch:false});LAB.labels(null);LAB.clear();
+    if(cfg.any)USE=Array.from({length:SCALES[scale].c.length+1},(_,i)=>i);}
+  tune();
+  // ANY SCALE (ADR 0018): the app's whole scale list, the ones between the keys first. A whole tuning (19, 24, 31 notes) has more
+  // notes than a ladder has room for: past a dozen the bars become tiles, every one still a finger wide, and are counted, not named.
+  const picker=()=>cfg.any?'<label class="lgScale"><span>'+t('aj_pick')+'</span><select id="lgScale">'+SCALE_GROUPS.slice(3).concat(SCALE_GROUPS.slice(0,3)).map(([g,ks])=>
+    '<optgroup label="'+g+'">'+ks.map(k=>'<option value="'+k+'"'+(k===scale?' selected':'')+'>'+SCALES[k].n+'</option>').join('')+'</optgroup>').join('')+'</select></label>':'';
+  const onPick=e=>{if(e.target.id!=='lgScale'||!Object.hasOwn(SCALES,e.target.value))return;scale=e.target.value;stopAll();tune();mine=true;paint();later(call,700);};
+  if(cfg.any)ov.addEventListener('change',onPick);
+  // THE DRONE: the home note and the fifth, plucked in turn like a tanpura, under everything the child plays
+  function drone(){if(busy)return;const t0=AC.currentTime+0.08;[-500,0,0,-1200].forEach((c,i)=>note(c,46,2.2,t0+i*BEAT));later(drone,BAR*1000);}
+  function name(d){if(USE.length>13)return String(d+1);let c=0;try{c=degCents(d);}catch(e){c=d*200;}return noteName(c);}
   function paint(){
     const ladder=USE.map((d,i,a)=>
       '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
@@ -1895,7 +1969,7 @@ function jamUnit(cfg){
     stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button>'+
         '<h3>'+t(TITLE)+'</h3><span class="lgCount">'+(played?t('jam_tally',{n:played}):'')+'</span>'+
         '</div>'+
-      '<div class="lgLadder'+(mine?' lgWait':'')+'" id="lgLadder">'+ladder+'</div>'+
+      picker()+'<div class="lgLadder'+(mine?' lgWait':'')+(USE.length>8?' lgTiles':'')+'" id="lgLadder">'+ladder+'</div>'+
       '<p class="lgSay">'+t(mine?'jam_mine':'jam_yours')+'</p>'+
       '<div class="lgFeed" id="lgFeed">'+(mine?'':t(FREE))+'</div>'+
       '<div class="lgHint">'+
@@ -1923,7 +1997,7 @@ function jamUnit(cfg){
   const onDown=(e)=>{
     const dn=e.target.closest&&e.target.closest('[data-jam="done"]');
     if(dn){e.preventDefault();busy=true;cancelAnimationFrame(raf);
-      later(()=>{stageOff();finish(ID,t('jam_name'));},120);return;}
+      later(()=>{stageOff();finish(ID,t(cfg.name||'jam_name'));},120);return;}
     const r=e.target.closest&&e.target.closest('.lgRung');if(!r||busy)return;
     e.preventDefault();
     const d=+r.dataset.deg;
@@ -1939,9 +2013,9 @@ function jamUnit(cfg){
   ov.addEventListener('pointerdown',onDown,true);
   window._labJam=()=>({mine:mine,played:played,rounds:rounds});
   _render=paint;paint();
-  later(call,600);
+  later(call,600);if(cfg.drone)drone();
   _cleanup=()=>{_noteAnswer=null;busy=true;cancelAnimationFrame(raf);
-    try{ov.removeEventListener('pointerdown',onDown,true);}catch(e){}
+    try{ov.removeEventListener('pointerdown',onDown,true);ov.removeEventListener('change',onPick);}catch(e){}
     window._lab_lgAgain=null;stageOff();LAB.clear();};
 }
 
@@ -2243,6 +2317,8 @@ function ruler(semis){
 }
 const pips=(a,w)=>'<span class="opPic pips" style="--w:'+(w||24)+'%">'+a.map((q,i)=>'<img src="minis/'+q[2]+'.png" alt="" style="--x:'+q[0]+'%;--y:'+q[1]+'%">').join('')+'</span>',
   one=(n,c)=>'<span class="opPic '+(c||'')+'"><img src="minis/'+n+'.png" alt=""></span>';
+// a beat as a row of slimes: a big one where a group starts
+function beads(a){let u=-.35;const at=a.map(b=>u+=b?1.35:1),n=u+.5;return '<span class="opPic pips beads">'+a.map((b,i)=>'<img src="minis/'+(b?'orange':'teal2')+'.png" alt="" style="--x:'+(at[i]-.5)/n*100+'%;--y:0%;--w:'+Math.min(30,(b?118:76)/n)+'%">').join('')+'</span>';}
 // an answer is a picture first and a word second (most of the kids this is for cannot read yet)
 const OPT_PIC={fast:one('orange','fast'),slow:one('blue3','slow'),loud:one('pink3','loud'),soft:one('teal2','soft'),
   up:pips([[18,0,'teal2'],[50,28,'pear1'],[82,56,'orange']]),down:pips([[18,56,'orange'],[50,28,'pear1'],[82,0,'teal2']]),
@@ -2250,7 +2326,10 @@ const OPT_PIC={fast:one('orange','fast'),slow:one('blue3','slow'),loud:one('pink
   bright:one('orange'),dark:one('violet3'),near:pips([[42,4,'teal2'],[58,18,'pink3']],30),far:pips([[42,0,'teal2'],[58,62,'pink3']],30),
   1:pips([[50,10,'teal2']],34),2:pips([[50,0,'teal2'],[50,36,'orange']],34),3:pips([[50,-4,'teal2'],[50,28,'orange'],[50,60,'pink3']],32),
   nat:pips([[14,0,'violet'],[38,14,'violet'],[62,34,'violet'],[86,62,'violet']],22),harm:pips([[14,0,'orange'],[38,14,'orange'],[62,52,'orange'],[86,62,'orange']],22),mel:pips([[14,0,'teal2'],[38,30,'teal2'],[62,52,'teal2'],[86,62,'teal2']],22),
-  dor:one('teal4'),mix:one('orange')};
+  dor:one('teal4'),mix:one('orange'),
+  c2:beads([1,0]),c3:beads([1,0,0]),c4:beads([1,0,0,0]),even:beads([1,0,1,0,1,0]),limp:beads([1,0,1,0,1,0,0]),
+  onkey:one('pear1'),mid:pips([[30,0,'teal2'],[50,30,'pink3'],[70,62,'orange']],26),
+  slendro:pips([[8,0,'teal2'],[25,14,'teal2'],[42,28,'teal2'],[59,42,'teal2'],[76,56,'teal2'],[92,70,'teal2']],17),pelog:pips([[8,0,'orange'],[25,7,'orange'],[42,16,'orange'],[59,39,'orange'],[76,46,'orange'],[92,70,'orange']],17)};
 function choiceUnit(cfg){
   stageOff();
   const need=cfg.need||5;
@@ -2355,6 +2434,141 @@ function findHomeGame(){
     play:leanHome});
 }
 
+// ================================================================================================
+//  WHAT THE TRADITIONS SHARE, AS LESSONS (ADR 0018; sources in _docs/research/teaching-east-and-west.md)
+// ================================================================================================
+// ---------- ONE NOTE, MANY NAMES: the five notes just learned, sung in three other ways ----------
+const FIVE_NAMES=[['Sa','Re','Ga','Pa','Dha'],['1','2','3','5','6'],['gong','shang','jue','zhi','yu']];
+function namesUnit(){
+  ladderUnit({id:'names',title:'u_names',doIt:ph=>'nm_do'+Math.min(ph,2),name:'nm_name',names:ph=>FIVE_NAMES[Math.min(ph,2)],
+    use:[0,1,2,3,4],need:3,phases:1,maxPhase:2,showTarget:false,explore:false,
+    pick:(u)=>u[(Math.random()*u.length)|0],play:(d)=>sing(d,94,.55)});
+}
+// ---------- RAST: five notes, the third halfway between me and mi ----------
+function rastUnit(){
+  ladderUnit({id:'rast',title:'u_rast',doIt:'ra_do',name:'ra_name',scale:'maqamRast',use:[0,1,2,3,4],need:3,showTarget:false,roam:true,
+    pick:(u)=>u[(Math.random()*u.length)|0],play:(d)=>sing(d,94,.55)});
+}
+// ---------- THE NOTE BETWEEN: do re mi re do, with mi on its key or a quarter tone under it ----------
+function betweenUnit(){
+  choiceUnit({id:'between',title:'u_between',doIt:'bt_do',name:'bt_name',scale:'major',need:5,
+    opts:[{v:'onkey',label:'bt_key',tint:'#9fe6cf'},{v:'mid',label:'bt_mid',tint:'#c4a9f5'}],
+    pick:()=>Math.random()<0.5?'onkey':'mid',
+    play:(v)=>{const m=v==='mid'?350:400;[0,200,m,200,0].forEach((c,i)=>later(()=>note(c,92,i===2?.8:.36),i<3?i*380:i*380+380));}});
+}
+// ---------- GONG STEPS: slendro's near-even five against pelog's small and large ----------
+const SLENDRO=[0,240,480,720,960,1200],PELOG=[0,120,270,670,785,1200];   // the app's slendro; its pelog's 1 2 3 5 6 (pathet nem)
+function gongsUnit(){
+  choiceUnit({id:'gongs',title:'u_gongs',doIt:'gg_do',name:'gg_name',scale:'major',need:5,
+    opts:[{v:'slendro',label:'gg_sl',tint:'#9fe6cf'},{v:'pelog',label:'gg_pe',tint:'#ffd3a8'}],
+    pick:()=>Math.random()<0.5?'slendro':'pelog',
+    play:(v)=>(v==='pelog'?PELOG:SLENDRO).forEach((c,i)=>later(()=>note(c,92,.7),i*380))});
+}
+// ---------- SAY THE DRUM: a beat cut into two, three or four ----------
+function syllUnit(){
+  choiceUnit({id:'syll',title:'u_syll',doIt:'sy_do',name:'sy_name',scale:'pentaMaj',need:5,
+    opts:[{v:'c2',label:'sy_2',tint:'#9fe6cf'},{v:'c3',label:'sy_3',tint:'#ffd3a8'},{v:'c4',label:'sy_4',tint:'#c4a9f5'}],
+    pick:()=>['c2','c3','c4'][(Math.random()*3)|0],
+    // the beat keeps one speed (0.8 s): only how many sounds are in it changes
+    play:(v)=>{const n=+v[1],P=.8,t0=AC.currentTime+.08;for(let b=0;b<3;b++)for(let i=0;i<n;i++)hit(i?'r':'K',t0+(b+i/n)*P,i?.75:1.15);}});
+}
+// ---------- BEATS THAT LIMP: 2+2+2 against 2+2+3 ----------
+function unevenUnit(){
+  choiceUnit({id:'uneven',title:'u_uneven',doIt:'un_do',name:'un_name',scale:'pentaMaj',need:_part2Of?3:5,
+    opts:[{v:'even',label:'un_even',tint:'#9fe6cf'},{v:'limp',label:'un_limp',tint:'#ffd3a8'}],
+    pick:()=>Math.random()<0.5?'even':'limp',
+    play:(v)=>{const G=v==='limp'?[2,2,3]:[2,2,2],s=.23;let k=0;const t0=AC.currentTime+.08;
+      for(let r=0;r<3;r++)for(const g of G)for(let i=0;i<g;i++)hit(i?'r':'K',t0+(k++)*s,i?.6:1.15);}});
+}
+// ---------- THE BIG ONE: a wheel of beats; tap when the big one comes round ----------
+// Every tradition here counts in rounds with a strong place in them: the downbeat, sam, the gong. Four beats, then three, then
+// eight, so the child listens for the big one and does not count to a number they learned. The clock is the audio clock.
+const CY_N=[4,4,3,3,8],CY_P=.5;
+function cycleUnit(){
+  stageOff();
+  const need=5;let right=0,done=false,raf=0,rounds=[],lastHit=-1,shown=null,nowBead=-1;
+  try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
+  LAB.take({exact:false,shape:'4',scale:'pentaMaj',octs:1,drums:false,band:false,grav:0,bpm:120,touch:false});
+  LAB.labels(null);LAB.clear();
+  const wheel=n=>Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i/n*2*Math.PI;
+    return '<i class="cyBead'+(i?'':' one')+'" style="left:'+(50+40*Math.cos(a)).toFixed(1)+'%;top:'+(50+40*Math.sin(a)).toFixed(1)+'%"></i>';}).join('');
+  function paint(){
+    stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button><h3>'+t('u_cycle')+'</h3><span class="lgCount">'+right+' / '+need+'</span></div>'+
+      '<div class="lgDots">'+Array.from({length:need},(_,i)=>'<i class="'+(i<right?'got':'')+'"></i>').join('')+'</div>'+
+      '<div class="cyRoom"><div class="cyWheel" id="cyWheel">'+wheel(shown||CY_N[0])+'</div></div>'+
+      '<p class="lgSay">'+t('cy_do')+'</p><div class="lgFeed" id="lgFeed"></div>'+
+      '<div class="lgPad" id="lgPad" role="button" tabindex="0" aria-label="tap"><img src="minis/orange.png" alt="" draggable="false"></div>');
+  }
+  const add=at=>{const n=CY_N[Math.min(right,CY_N.length-1)];rounds.push({at,n});
+    note(-1200,72,1.6,at);for(let i=0;i<n;i++)hit(i?'r':'K',at+i*CY_P,i?.6:1.25);};
+  function tick(){
+    if(done)return;const now=AC.currentTime,last=rounds[rounds.length-1];
+    if(last.at+last.n*CY_P<now+.25)add(last.at+last.n*CY_P);
+    window._labCycle=rounds.map(r=>r.at);   // readable clock: the tests tap from it
+    const cur=rounds.filter(r=>r.at<=now).pop();
+    if(cur){if(cur.n!==shown){shown=cur.n;nowBead=-1;const w=document.getElementById('cyWheel');if(w)w.innerHTML=wheel(shown);}
+      const b=Math.min(cur.n-1,Math.floor((now-cur.at)/CY_P));
+      if(b!==nowBead){nowBead=b;document.querySelectorAll('.cyBead').forEach((e,i)=>e.classList.toggle('now',i===b));}}
+    raf=requestAnimationFrame(tick);
+  }
+  function judge(){
+    if(done||!AC)return;const now=AC.currentTime,pad=document.getElementById('lgPad'),fd=document.getElementById('lgFeed');
+    if(pad){pad.classList.remove('hit');void pad.offsetWidth;pad.classList.add('hit');}
+    if(now<rounds[0].at+rounds[0].n*CY_P-CY_P*.36)return;      // the first round is for listening
+    const near=rounds.reduce((a,r)=>Math.abs(r.at-now)<Math.abs(a.at-now)?r:a),ok=Math.abs(near.at-now)<=CY_P*.36;
+    if(ok&&near.at===lastHit)return;                        // one answer a round
+    score('cycle',ok);
+    if(!ok){if(fd)fd.textContent=t('cy_wait');return;}
+    lastHit=near.at;right++;hostSays(true);if(fd)fd.textContent=t('pulse_good');
+    const c=document.querySelector('.lgCount');if(c)c.textContent=right+' / '+need;
+    document.querySelectorAll('.lgDots i').forEach((x,i)=>x.classList.toggle('got',i<right));
+    if(right>=need){done=true;cancelAnimationFrame(raf);later(()=>{stageOff();finish('cycle',t('cy_name'));},800);}
+  }
+  const onDown=(e)=>{const p=e.target.closest&&e.target.closest('#lgPad');if(!p)return;e.preventDefault();judge();};
+  ov.addEventListener('pointerdown',onDown,true);window._lab_tap=judge;
+  _render=paint;paint();add(AC.currentTime+.7);raf=requestAnimationFrame(tick);
+  _cleanup=()=>{done=true;cancelAnimationFrame(raf);try{ov.removeEventListener('pointerdown',onDown,true);}catch(e){}
+    window._lab_tap=null;window._labCycle=null;stageOff();LAB.clear();};
+}
+// ---------- CLIMB THE PATTERN: hear a shape twice, a step apart; play the third ----------
+// Alankar and sarali varisai in India, sequences in Western ear training: the first exercise in both. The child works out where
+// it goes next, so it is not Copy Me: nobody plays the answer first. A miss plays all three, then it is their turn again.
+const PATTERNS=[[0,1],[0,1,0],[0,1,2],[0,2]];
+function patternUnit(){
+  stageOff();
+  const need=3,USE=[0,1,2,3,4,5];let pat=null,up=true,step=0,right=0,busy=false,mine=true;const hist=[];
+  try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
+  LAB.take({scale:'pentaMaj',octs:1,drums:false,band:false,touch:false});LAB.labels(null);LAB.clear();
+  const at=k=>pat.map(d=>up?k+d:5-k-d);
+  function paint(){
+    stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button><h3>'+t('u_pattern')+'</h3><span class="lgCount">'+right+' / '+need+'</span></div>'+
+      '<div class="lgDots">'+Array.from({length:need},(_,i)=>'<i class="'+(i<right?'got':'')+'"></i>').join('')+'</div>'+
+      '<div class="lgLadder" id="lgLadder">'+USE.map((d,i,a)=>'<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'"><span class="rgName">'+noteName(degCents(d))+
+        '</span><span class="rgDeg">'+(i===0?'low':i===a.length-1?'high':'')+'</span></button>').join('')+'</div>'+
+      '<p class="lgSay">'+t((mine||!_heard)?'pt_hear':'pt_do')+'</p><div class="lgFeed" id="lgFeed"></div>'+
+      '<div class="lgHint"><button class="lgListen" data-a2="lg_again">'+EAR+' '+t('listen')+'</button></div>');
+  }
+  const publish=()=>{window._labHintDeg=(!mine&&!busy&&_heard)?at(2)[step]:null;};
+  function play(all){mine=true;step=0;paint();publish();let k=0;const G=400;
+    for(let i=0;i<(all?3:2);i++){at(i).forEach(d=>{later(()=>{sing(d,92,.42);const r=ov.querySelector('.lgRung[data-deg="'+d+'"]');if(r){r.classList.add('target');later(()=>r.classList.remove('target'),320);}},k*G);k++;});k+=.8;}
+    later(()=>{mine=false;paint();publish();},k*G);}
+  window._lab_lgAgain=()=>{if(!busy&&!mine)play();};
+  function ask(){const q=freshPick(()=>[(Math.random()*PATTERNS.length)|0,Math.random()<.65],hist);pat=PATTERNS[q[0]];up=q[1];mine=false;step=0;paint();needListen();publish();}
+  const onDown=(e)=>{const r=e.target.closest&&e.target.closest('.lgRung');if(!r||busy||mine)return;e.preventDefault();
+    if(!_heard){nudgeListen();return;}
+    const d=+r.dataset.deg,ok=d===at(2)[step];sing(d,94,.45);r.classList.add('press');setTimeout(()=>r.classList.remove('press'),90);
+    r.classList.remove('right','wrong');void r.offsetWidth;r.classList.add(ok?'right':'wrong');later(()=>r.classList.remove('right','wrong'),380);
+    const fd=document.getElementById('lgFeed');score('pattern',ok);
+    if(!ok){hostSays(false);if(fd)fd.textContent=t('onceMore');busy=true;publish();later(()=>{busy=false;play(true);},900);return;}
+    step++;if(step<pat.length){publish();return;}
+    right++;hostSays(true);if(fd)fd.textContent=t('yes');const c=document.querySelector('.lgCount');if(c)c.textContent=right+' / '+need;
+    document.querySelectorAll('.lgDots i').forEach((x,i)=>x.classList.toggle('got',i<right));busy=true;publish();
+    if(right>=need){later(()=>{stageOff();finish('pattern',t('pt_name'));},800);return;}
+    later(()=>{busy=false;ask();},950);};
+  ov.addEventListener('pointerdown',onDown,true);_render=paint;ask();
+  _cleanup=()=>{busy=true;try{ov.removeEventListener('pointerdown',onDown,true);}catch(e){}window._lab_lgAgain=null;window._labHintDeg=null;stageOff();LAB.clear();};
+}
+
 // ---------- ECHO: the ladder, played back in order ----------
 // The one game where the answer is a SEQUENCE, so it cannot ride on ladderUnit. Same screen, same
 // rungs, same rules: fixed targets, nothing on screen that is not the job, and the phrase is shown
@@ -2367,7 +2581,7 @@ function echoGame(){
   try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
   LAB.take({scale:'pentaMaj',octs:1,drums:false,band:false,touch:false});
   LAB.labels(null);LAB.clear();
-  function name(d){let c=0;try{c=degCents(d);}catch(e){c=d*200;}return solfegeFor(c)||String(d+1);}
+  function name(d){let c=0;try{c=degCents(d);}catch(e){c=d*200;}return noteName(c);}
   function paint(){
     const ladder=USE.map((d,i,a)=>
       '<button class="lgRung" data-deg="'+d+'" style="--rc:'+degTint(d)+';'+bar(i,a.length)+'">'+
@@ -2434,7 +2648,7 @@ function echoGame(){
 //  ART: a picture for a stone or the mascot is used when its file is listed in MAP_ART (Flah draws them;
 //  see _docs/ART-BRIEF.md). Until then the stone shows its number and the mascot is slimelogo.png.
 // ================================================================================================
-const FREE_PLAY=new Set(['make','rjam','jam','jammaj','jammin','compose']);
+const FREE_PLAY=new Set(['make','rjam','jam','anyjam','compose']);
 const GAME_AT={echo:'notes',review:'pulse'};   // updown and findhome are part 2 of high and home now (merged, Flah 2026-11-05)   // which lesson each game / review hangs off
 const MAP_ART=new Set([]);   // ids with a drawn picture in art/ (e.g. 'l_pulse', 'map_stone', 'map_walk')
 const artSrc=id=>MAP_ART.has(id)?'art/'+id+'.png':null;
@@ -2495,7 +2709,7 @@ function home(){
   for(const id in L.bpos){const B=L.bpos[id],P=L.pos[B.parent];
     for(let k=1;k<4;k++){const f=k/4;dots+='<i class="lmDot lmSm'+(got(id)?' on':'')+'" style="left:'+(P.x+(B.x-P.x)*f).toFixed(2)+'%;top:'+(P.y+(B.y-P.y)*f).toFixed(0)+'px;--dc:'+tintOf(id)+'"></i>';}}
   // every lesson's stone, each followed by its own side paths (so the tab order walks the map)
-  const BLOCKS={a:'blockA',b:'blockB',c:'blockC',d:'blockD',e:'blockE'};let lastBlock='';
+  const BLOCKS={a:'blockA',b:'blockB',c:'blockC',d:'blockD',e:'blockE',f:'blockF',g:'blockG'};let lastBlock='';
   main.forEach((u,i)=>{const P=L.pos[u.id];
     const bk=u.block||'a';if(bk!==lastBlock){lastBlock=bk;
       const big=(window.innerWidth||400)>820;
@@ -2510,7 +2724,8 @@ function home(){
   const mascot='<img class="lmMascot" id="lmMascot" src="'+hop+'" alt="" draggable="false" style="left:'+NP.x.toFixed(2)+'%;top:'+(NP.y-MO).toFixed(0)+'px">';
   let h='<div class="uHead">'+
     '<img class="uHeadArt" src="slimelogo.png" alt="" draggable="false">'+
-    '<span><b>'+t('tierLessons')+'</b><i>'+t('progressOf',{done:done,total:total})+'</i></span></div>'+
+    '<span><b>'+t('tierLessons')+'</b><i>'+t('progressOf',{done:done,total:total})+'</i></span>'+
+    '<button type="button" class="lmNames" data-a2="names" title="'+t('nmSwitch')+'" aria-label="'+t('nmSwitch')+': '+NAME_SAY[nameMode]+'">'+NAME_SAY[nameMode]+'</button></div>'+
     '<div class="lmMap" id="lmMap" style="height:'+Math.round(L.H)+'px">'+dots+signs+stones+mascot+'</div>';
   h+='<p class="uFoot">'+t('noRush')+'</p>';
   sheet(h);if(ov)ov.classList.add('lmOn');document.body.classList.add('lm-map');
@@ -2543,6 +2758,8 @@ if(ov)ov.addEventListener('click',(e)=>{
   const b=e.target.closest('[data-a2]');if(!b)return;
   const a=b.dataset.a2;
   if(a==='home'){home();return;}
+  if(a==='names'){const K=Object.keys(NAME_SAY);setNames(K[(K.indexOf(nameMode)+1)%K.length]);b.textContent=NAME_SAY[nameMode];b.setAttribute('aria-label',t('nmSwitch')+': '+NAME_SAY[nameMode]);
+    try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(err){}[0,200,400].forEach((c,i)=>later(()=>note(c,86,.4),i*170));return;}   // the names change, the sound does not
   if(a==='nextu'||a==='again'){const u=UNITS.find(x=>x.id===b.dataset.u);if(!u)return;_part2Of=null;
     stopAll();if(_cleanup){_cleanup();_cleanup=null;}
     _host=hostOf(u);u.run();return;}
@@ -2560,7 +2777,7 @@ function enter(){
   home();
   // a deep link (?l=addti) or the splash's carry-on chip names a lesson to open straight away
   const want=window.__deepLesson; window.__deepLesson=null;
-  if(want){const u=UNITS.find(x=>x.id===want);
+  if(want){const u=UNITS.find(x=>x.id===({jammaj:'anyjam',jammin:'anyjam'}[want]||want));   // (two stones that became one: a teacher's old link still lands, ADR 0018)
     if(u)setTimeout(()=>{try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){} _host=hostOf(u);u.run();},80);}
 }
 function exit(){ stopAll(); if(_cleanup){_cleanup();_cleanup=null;}
@@ -2574,7 +2791,7 @@ function noteIn(cents){
   if(!_noteAnswer)return false;
   try{return !!_noteAnswer(cents);}catch(e){return false;}
 }
-return {enter,exit,home,setLang,t,LANG,UNITS,noteIn,_labels:wallLabels,
+return {enter,exit,home,setLang,t,LANG,UNITS,noteIn,setNames,_noteName:noteName,_labels:wallLabels,
         _MASTERY:MASTERY,_MIN_TRIES:MIN_TRIES,_due:due,_got:got,_acc:acc,_geBeat:geBeat,_geKey:geKey,
         _reloadProgress:()=>{try{prog=JSON.parse(localStorage.getItem('slimehedron-learn2')||'{}');}catch(e){prog={};}}};   // test hook: progress written from outside // read-only hooks for dev-curriculum.js
 })();

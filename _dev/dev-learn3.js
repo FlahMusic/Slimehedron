@@ -265,7 +265,7 @@ const JUDGED=['howlong','sayplay','echo','notes'];   // (staff is read by sight 
  // in every judged unit, after "listen", a wrong answer says "Close, listen and try again!" and counts nothing
  {const bad=[];const judged=waits.filter(id=>!['countbar','rest','split','sayplay'].includes(id));   // read units and Copy the Beat: their own checks (11, 09)
   for(const id of judged){await open(id);
-   await p.evaluate(()=>{const l=document.querySelector('#learnOverlay .lgListen');if(l)l.click();});await p.waitForTimeout(id==='howlong'?3200:1500);   /* howlong: answers wait for the note, after the lead-in */
+   await p.evaluate(()=>{const l=document.querySelector('#learnOverlay .lgListen');if(l)l.click();});await p.waitForTimeout(id==='pattern'?6000:id==='howlong'?3200:1500);   /* howlong: answers wait for the note, after the lead-in */
    const r=await p.evaluate(()=>{const c0=(document.querySelector('#learnOverlay .lgCount')||{}).textContent||'';
      const pd=el=>el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));
      const e=window._labExpect,d=window._labHintDeg;let el=null;

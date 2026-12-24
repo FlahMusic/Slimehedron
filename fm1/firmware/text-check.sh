@@ -1,6 +1,6 @@
 #!/bin/sh
 # Slimehedron for the FM-1: NO CUT TEXT (Flah 2026-12-01: "all the ones more than 1-2 words get cut off and look so
-# unprofessional"). In fm1-emu STRICT (after build-device.sh), one run a page, side by side (12, ~10 min): the page's every
+# unprofessional"). In fm1-emu STRICT (after build-device.sh), one run a page, side by side (13, ~12 min): the page's every
 # view (the CHORDS page twice round: its slots exist the second time), every one of its four knobs turned all the way
 # down and all the way up, a click every 45 ms; the HOME run also turns the three sound knobs through every sound; the
 # MIXER run presses its mute and solo keys; one run plays and steps the scale (and a sharp key) through all 52 on SONG,
@@ -38,14 +38,26 @@ def run(name, btn, views, sounds=False, mixkeys=False):
             if mixkeys and v == 0:
                 for k in WK[:8] + WK[:8]: ev.append(f"{t}:n{k}"); ev.append(f"{t + 80}:n{k}^"); t += 400
     open(f"{O}/{name}.keys", "w").write(",".join(ev)); open(f"{O}/{name}.ms", "w").write(str(t + 1500))
-run("home", "HOME", 2, sounds=True)
+run("home", "HOME", 3, sounds=True)                    # (advanced, learn, vibes)
 run("song", "SCL", 2); run("mix", "GLO", 4, mixkeys=True); run("fx", "FX", 5); run("sound", "ENV", 3)
 run("chords", "EDIT", 2); run("drums", "SEQ", 2); run("midi", "SAVE", 2); run("arp", "ARP", 1); run("rand", "LFO", 1); run("proj", "REC", 1)
 # the top line playing: key c#, then every scale, back at the tank for 1.8 s each
 ev, t = ["4300:PLAY", "4390:PLAY^", "4600:SCL", "4660:SCL^", "4900:e3:1", "5000:HOME", "5060:HOME^"], 7000
 for i in range(53):
     ev += [f"{t}:SCL", f"{t + 60}:SCL^", f"{t + 300}:e4:1", f"{t + 500}:HOME", f"{t + 560}:HOME^"]; t += 2400
-open(f"{O}/status.keys", "w").write(",".join(ev)); open(f"{O}/status.ms", "w").write(str(t + 500))
+open(f"{O}/status.keys", "w").write(",".join(ev))
+# learn: each lesson, each set of names; listen, press every key till a miss is shown and past it
+ev2, t2 = ["4400:HOME", "4460:HOME^", "4700:HOME", "4760:HOME^"], 5200
+for s in (0, 26):                                      # (the pentatonic; a scale between the keys)
+    if s: ev2 += [f"{t2 + 45 * i}:e4:1" for i in range(s)]; t2 += 45 * s + 300
+    for L in range(4):
+        for r in range(4):
+            ev2 += [f"{t2}:PLAY", f"{t2 + 60}:PLAY^"]; t2 += 3400
+            for k in (2, 3, 9, 14): ev2 += [f"{t2}:n{k}", f"{t2 + 80}:n{k}^"]; t2 += 250
+            t2 += 4200; ev2 += [f"{t2 + 90 * k}:n{k}" for k in range(0, 24)] + [f"{t2 + 90 * k + 50}:n{k}^" for k in range(0, 24)]; t2 += 2400
+            ev2.append(f"{t2}:e3:1"); t2 += 200
+        ev2.append(f"{t2}:e2:1"); t2 += 1700
+open(f"{O}/learn.keys", "w").write(",".join(ev2)); open(f"{O}/learn.ms", "w").write(str(t2 + 500)); open(f"{O}/status.ms", "w").write(str(t + 500))
 EOF
 cd "$EMU"
 for f in "$O"/*.keys; do
@@ -72,7 +84,7 @@ for ram in sorted(glob.glob(O + "/*.ram")):
     ok = cut == 0 and "EMU FAILED" not in log
     fails += not ok
     print(("  PASS  " if ok else "  FAIL  ") + f"[{n}] {cut} lines cut" + (": " + " | ".join(repr(l) for l in lines) if lines else "") + ("  (the emulator failed)" if "EMU FAILED" in log else ""))
-missing = 12 - len(glob.glob(O + "/*.ram"))
+missing = 13 - len(glob.glob(O + "/*.ram"))
 if missing: print(f"  FAIL  {missing} runs left no RAM"); fails += 1
 print("text: nothing on the screen is cut" if not fails else f"{fails} FAILED"); sys.exit(1 if fails else 0)
 EOF
