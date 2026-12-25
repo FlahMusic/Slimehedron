@@ -1,7 +1,13 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-24  latest: glass pages, and surprise gets weirder
+2026-12-24  latest: surprise gives your shape back
+  sha256 b7d0342d286a2a3167e40507960c2d8668e478ccdc54977f10eef11e6463c80a
+  - turning back from a weird surprise brings back the shape you had (it was always a hexagon)
+  - a shape you pick with KNOB 4 over the weird one stays
+  - turning the energy up after a weird surprise no longer slows the music a little
+
+2026-12-24 (second): glass pages, and surprise gets weirder
   sha256 6db49486ac1963951e7b2a61a1bb938be34f72f3ecf834ac2b6cbe611d9dd392
   - every page under the tank is glass now, sky blue and easier to read
   - HOME knob 1: keep turning past surprise. Each click is stranger: scales between the piano's keys, then portals, then a

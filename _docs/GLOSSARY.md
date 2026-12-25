@@ -24,8 +24,10 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   control. Site: `body.vibes`, `#uiSeg`. Plugin: the same switch in its window. FM-1: HOME pressed on HOME.
 - **Mood**: one tap that sets the whole band (scale, rhythm, wave, tempo, pad spot; `MOODS`, the FM-1's `SL_MOOD`). Seven, and
   **surprise**. Lit only while the band really is that. Not a kit and not a scale.
-- **Weirder** (ADR 0019): the die pressed again: each surprise in a row goes deeper (a far scale, portals, an impossible shape; a shard on the
+- **Weirder** (ADR 0019): the die pressed again: each surprise in a row goes deeper (a far scale in a tank with portals, then an impossible shape; a shard on the
   FM-1). **Aero glass**: the look of every control; the page under it stays crayon.
+- **Offer** (ADR 0020, `#offer`): the one pill that shows for a few seconds and leaves: **go back** (the band before a roll of the die) and
+  **keep that** (the last 30 seconds as a take, offered on pause; site). Not record.
 - **Vibe pad**: the slime you drag: calm to wild (tempo, how busy), dark to bright (the filter). The FM-1's **energy** and
   **light** knobs. Not the band pad in advanced (`PAD`), which it moves.
 - **Splash / doors / front door** (ADR 0017): the first screen. The **show** (the name, the hero slime in headphones, the bass, drum and

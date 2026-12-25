@@ -1,8 +1,28 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-24b",
+  "default": "slimehedron-2026-12-24c",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-24c",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 9",
+      "date": "2026-12-24",
+      "file": "firmwares/slimehedron-2026-12-24c.fwsc",
+      "sha256": "b7d0342d286a2a3167e40507960c2d8668e478ccdc54977f10eef11e6463c80a",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "Turning back from a weird surprise gives you your shape back.",
+      "changes": [
+        "surprise: your own shape comes back, a hand-picked one stays; energy up never slows the music"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-24b",
       "family": "slimehedron",

@@ -915,9 +915,10 @@ static uint32_t sl_scale_by_name(const char *s)
     for (i = 0; i < SL_NSCALE; i++) { for (k = 0; s[k] && s[k] == SL_SCALES[i][k]; k++) {} if (s[k] == SL_SCALES[i][k]) return i; }
     return 0;
 }
+static uint8_t sl_wild, sl_wild_was = 3u;   /* the die's shard is the shape; the shape before it. A shape a hand picks ends it */
 static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a mix of them */
 {
-    static uint8_t deep, wild;              /* THE DIE GOES DEEPER (ADR 0019): each surprise in a row is stranger */
+    static uint8_t deep;                    /* THE DIE GOES DEEPER (ADR 0019): each surprise in a row is stranger */
     const sl_mood_t *a, *b, *c, *d;
     uint32_t p, r = (fm1_ms ^ (fm1_ticks() * 2654435761u)) * 2654435761u, portals;
     int sur = i >= SL_NMOOD;
@@ -934,10 +935,10 @@ static void sl_mood_set(uint32_t i)         /* a mood, or surprise (SL_NMOOD): a
         sl_scale_req = (uint8_t)(far + (r >> 6) % (SL_NSCALE - far));
     }
     if (deep > 2u) portals = 1u;
-    if (deep > 3u) { sl_shape_set(9u + (r >> 14) % 5u); sl_shape_req = 1; wild = 1; }   /* a shard: no two sides alike */
-    else if (!sur && wild) { sl_shape_set(3u); sl_shape_req = 1; wild = 0; }
+    if (deep > 3u) { if (!sl_wild) sl_wild_was = sl_shape; sl_shape_set(9u + (r >> 14) % 5u); sl_shape_req = 1; sl_wild = 1; }   /* a shard: no two sides alike */
+    else if (!sur && sl_wild) { sl_shape_set(sl_wild_was); sl_shape_req = 1; sl_wild = 0; }
     if (portals != sl_space) { sl_space = (uint8_t)portals; sl_space_req = 1; }
-    song.g[G_BPM] = d->bpm; sl_vx = deep > 1u ? 40u + 20u * deep : d->x; sl_vibe_base = 0; sl_energy(sl_vx); song.g[G_BPM] = d->bpm; sl_vibe_last = d->bpm;
+    song.g[G_BPM] = d->bpm; sl_vx = deep > 2u ? 100u : deep > 1u ? 80u : d->x; sl_vibe_base = 0; sl_energy(sl_vx); song.g[G_BPM] = d->bpm; sl_vibe_last = d->bpm;
     sl_light(d->y);
     sl_auto_on = 1;                                        /* (a mood is something to listen to; a hand on the keys takes over, as ever) */
     sl_say("mood: ", !sur ? a->name : deep > 3u ? "very weird" : deep > 1u ? "weirder" : "surprise");
@@ -1263,7 +1264,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k1) sl_mood_set(sl_mood == 0xFFu ? (k1 > 0 ? 0u : SL_NMOOD) : sl_mood == SL_NMOOD && k1 > 0 ? SL_NMOOD : (uint32_t)sl_wrap(sl_mood, k1 > 0 ? 1 : -1, (int32_t)SL_NMOOD + 1));
             if (k2) { sl_energy((int32_t)sl_vx + accel(EN_K2, k2, 51) * 4); sl_say("energy: ", sl_word5(EN, sl_vx)); }
             if (k3) { sl_light((int32_t)(sl_vy == 0xFFu ? 70u : sl_vy) + accel(EN_K3, k3, 51) * 4); sl_say("light: ", sl_word5(LI, sl_vy)); }
-            if (k4) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k4, 0, (int32_t)SL_NSHAPE - 1)); sl_shape_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
+            if (k4) { sl_wild = 0; sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k4, 0, (int32_t)SL_NSHAPE - 1)); sl_shape_req = 1; sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
         } else if (sl_page == PG_HOME && sl_adv == 2u) {   /* TANK, learn */
             if (k1) { sl_lwhich = (uint8_t)sl_wrap(sl_lwhich, k1 > 0 ? 1 : -1, LRN_N); sl_lgot = 0; sl_say("lesson: ", SL_LESSON[sl_lwhich]); }
             if (k2) { static const char *const NM[3] = {"do re mi", "Sa Re Ga", "1 2 3"}; sl_lnames = (uint8_t)sl_wrap(sl_lnames, k2 > 0 ? 1 : -1, 3); sl_say("names: ", NM[sl_lnames]); }
@@ -1271,7 +1272,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k4) { int32_t n = sl_lsc()->n; sl_lnotes = (uint8_t)clamp(clamp(sl_lnotes, 2, n) + k4, 2, n > 12 ? 12 : n); sl_say_num("notes: ", sl_lnotes, 0); }
             if (k1 || k3 || k4) sl_lgo = 1;
         } else if (sl_page == PG_HOME) {                   /* TANK, advanced */
-            if (k1) { sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
+            if (k1) { sl_wild = 0; sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
                       * walls glide into it, the notes go on; it was a new tank) */
                       sl_hand_shape = 1; sl_say("shape: ", SL_SHAPE[sl_shape].name); }
             if (k2) { sl_spin = (int8_t)clamp(sl_spin + accel(EN_K2, k2, 51) * 4, -100, 100); if (sl_spin) sl_say_num("spin ", sl_spin, 0); else sl_say("spin off", 0); }

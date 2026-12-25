@@ -177,6 +177,7 @@ button:active{transform:scale(.95)}button.on{background:var(--aqua);color:#0d3a5
 #moods button>*{position:relative;z-index:1}
 #moods button.on{color:var(--ink);background:linear-gradient(180deg,#fff 20%,var(--mc) 100%);box-shadow:0 0 0 2px #fff,0 0 0 4px #2f9fd8,0 0 18px rgba(80,200,250,.75)}
 #moods [data-deep]:not([data-deep="0"]){background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.1)),linear-gradient(115deg,#ffb3d4,#ffe08a,#b6f0a0,#8edcf8,#c8b0ff)}
+#offer{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid #fff;white-space:nowrap;cursor:pointer;font:800 15px/1 inherit;font-family:inherit;color:#1d3d10;background:linear-gradient(180deg,#f3ffd9 0%,#cdf08a 46%,#a9df58 50%,#c9f28c 100%);box-shadow:0 1px 0 #fff inset,0 8px 22px rgba(24,64,120,.28)}#offer[hidden]{display:none}
 #moods [data-deep="2"] svg{rotate:-14deg}#moods [data-deep="3"] svg{rotate:32deg}#moods [data-deep="4"] svg{rotate:62deg}#moods [data-deep="5"] svg{rotate:135deg}
 #vibePad{border-radius:26px;border-width:1px}
 .cell{background:rgba(60,120,180,.13)}.cell.beat{background:rgba(60,120,180,.24)}.cell.on,.dot.on{background:linear-gradient(180deg,#8edcf8,#3fa9dc)}
@@ -772,15 +773,23 @@ function vibesWidget(){
   const hit=m=>['scale','kit','wave'].every((k,i)=>Math.round(ST.p[[2,42,20][i]])===opt([2,42,20][i],k==='scale'?SCALE_WORD[m[k]]:m[k]));
   // THE DIE GOES DEEPER (ADR 0019, the site's): a mix of the moods, then a scale a piano has no keys for, then portals,
   // then a shape that cannot exist, wilder each press. Any other mood comes back.
-  let deep=0,wild=false;const FAR=BYID[2].opts.slice(BYID[2].opts.indexOf('Maqam Rast \u00bc-tone'));
-  const mood=m=>{const any=k=>MOODS[Math.floor(Math.random()*MOODS.length)][k];
-    if(m.scale){deep=0;if(wild){wild=false;setP(80,0);setP(8,0);}}
+  let deep=0,wild=null;   /* null: the window has just opened: the parameters say whether the die left something wild */
+  const isWild=()=>{if(wild===null)wild=Math.round(ST.p[80])>0||(Math.round(ST.p[8])===opt(8,'portal')&&Math.round(ST.p[2])>=opt(2,'Maqam Rast \u00bc-tone'));return wild;};
+  const FAR=BYID[2].opts.slice(BYID[2].opts.indexOf('Maqam Rast \u00bc-tone'));
+  // A roll is never lost (ADR 0020, the site's): the band before it is one click away, and the roll again after that.
+  const BAND=[2,42,20,8,80,40,41,47,12,28,30,25],band=()=>({p:BAND.map(i=>ST.p[i]),deep,wild:isWild()});
+  const die=()=>{const d=g.querySelector('[data-mood=surprise]');d.dataset.deep=deep;d.querySelector('span').textContent=deep?'weirder':'surprise';};
+  const pill=document.createElement('button');pill.id='offer';pill.type='button';pill.hidden=true;pill.textContent='\u21b6 go back';document.body.appendChild(pill);let pillT=0;
+  const offer=b=>{clearTimeout(pillT);pill.hidden=!b;if(!b)return;pillT=setTimeout(()=>{pill.hidden=true;},12000);
+    pill.onclick=()=>{const here=band();BAND.forEach((id,i)=>{if(ST.p[id]!==b.p[i])setP(id,b.p[i]);});deep=b.deep;wild=b.wild;die();offer(here);};};
+  const mood=m=>{const was=m.scale?null:band();const any=k=>MOODS[Math.floor(Math.random()*MOODS.length)][k];
+    if(m.scale){deep=0;if(isWild()){wild=false;setP(80,0);setP(8,0);}}
     else{deep=Math.min(5,deep+1);const pick=a=>a[Math.floor(Math.random()*a.length)];
       m={scale:any('scale'),kit:any('kit'),wave:any('wave'),x:deep>1?Math.min(1,.3+.12*deep+.2*Math.random()):Math.random(),y:.25+.6*Math.random()};
       if(deep>1)m.far=pick(FAR.filter(w=>opt(2,w)!==Math.round(ST.p[2])));
-      if(deep===3){m.space='portal';wild=true;}
-      if(deep>3){wild=true;setP(80,pick([1,2,3,4].filter(i=>i!==Math.round(ST.p[80]))));}}
-    const die=g.querySelector('[data-mood=surprise]');die.dataset.deep=deep;die.querySelector('span').textContent=deep?'weirder':'surprise';
+      if(deep===2){m.space='portal';wild=true;}
+      if(deep>2){wild=true;setP(8,0);setP(80,pick([1,2,3,4].filter(i=>i!==Math.round(ST.p[80]))));}}
+    die();offer(was);
     setP(2,opt(2,m.far||SCALE_WORD[m.scale]));setP(42,opt(42,m.kit));setP(20,opt(20,m.wave));
     if(m.space)setP(8,opt(8,m.space));else if(MOODS.some(q=>q.space&&hit0===q.n))setP(8,0);   /* only a space a mood set is taken back */
     setP(40,1);setP(41,1);put(m.x,m.y);let_go();};

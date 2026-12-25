@@ -47,9 +47,10 @@ const ONTOP=(sel)=>{const p=document.querySelector(sel);if(!p)return {missing:tr
 
 (async()=>{const b=await launch();
  for(const [tag,w,h,mob] of SIZES){
-  const open=async(q,coach)=>{const ctx=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob,deviceScaleFactor:mob?2:1});const p=await ctx.newPage();
+  const open=async(q,coach,vibes)=>{const ctx=await b.newContext({viewport:{width:w,height:h},isMobile:mob,hasTouch:mob,deviceScaleFactor:mob?2:1});const p=await ctx.newPage();
     const errs=[];p.on('pageerror',e=>{if(!/ServiceWorker/.test(e.message))errs.push(e.message);});
     if(!coach)await p.addInitScript(()=>{try{localStorage.setItem('slimehedron-coach','1');localStorage.setItem('slimehedron-coach-studio','1');}catch(e){}});
+    if(vibes)await p.addInitScript(()=>{try{localStorage.setItem('slimehedron-ui','vibes');}catch(e){}});   /* the hints live in vibes, the default a newcomer gets (ADR 0019) */
     await p.goto(URL+q);await p.waitForTimeout(1600);return {ctx,p,errs};};
   const report=(L,r)=>{
     ok(r.unnamed.length===0,L+'every visible control has a name ('+r.n+' controls)'+(r.unnamed.length?': '+r.unnamed.slice(0,5).join(', '):''));
@@ -84,7 +85,7 @@ const ONTOP=(sel)=>{const p=document.querySelector(sel);if(!p)return {missing:tr
    ok(errs.length===0,L+'no page errors'+(errs.length?': '+errs[0]:''));await ctx.close();}
   // ---- the first-run hints (play, then studio): fresh storage, a newcomer's first touches ----
   for(const [mode,q,first] of [['play','?m=play','tank'],['studio','?m=studio','none']]){
-    const {ctx,p,errs}=await open(q,true);const L='['+tag+' '+mode+' hints] ';
+    const {ctx,p,errs}=await open(q,true,true);const L='['+tag+' '+mode+' hints] ';
     if(first==='tank'){if(mob)await p.touchscreen.tap(w/2,h/2);else await p.mouse.click(w/2,h/2);}
     const seen=[];
     for(let k=0;k<5;k++){await p.waitForTimeout(k?900:3200);

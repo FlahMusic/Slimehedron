@@ -2108,6 +2108,29 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       - dev-harmony, dev-goosmooth, dev-potato: on the known list.
       Green on rerun: dev-vibes 9 (3 of 3; a surprise step had 0 notes once in the sweep), dev-bassmix.
     * The /code-review step was not run on this pass.
+      (All of the OPEN items above were settled by the next pass: see its TESTS.)
+
+  - 2026-12-24, third pass: A CRITIC AND THE PAID APPS (ADR 0020; Flah: "formulate criticisms with subagent and address with comparative
+    analysis of similar software people pay for"). Research: _docs/research/paid-music-apps.md. sw v192. FM-1: one fix build (24c).
+    * GO BACK: a roll of the die offers the band before it, and the roll again after that (site and plugin). KEEP THAT: pausing after 6 s or
+      more offers up to the last 30 s as a normal take with its MIDI (site; a ring worklet, KEEP). Both are the one pill, offer().
+    * PLAY THROUGH THE FRONT DOOR showed 1 mood and 2 beats: the side columns measured the fading splash. The sweep skips it now.
+    * Studio on an upright phone opens with its moods under the tank. The pad: faster, up to 3x the spin, portals at the far edge.
+    * The die: portals on press 2, impossible shapes on press 3 (site, plugin). The FM-1's still takes one more.
+    * Play's button says "play" until something has sounded, and pressing it starts sunny (tankWaits). dev-fluid pressed it for pause: updated.
+    * Learn: a miss never grows a lesson; a masher cannot keep a beat (every tap is remembered, judged or not); early / late is said.
+    * Coach: two hints a room. Clear, TAP and share answer every press (the old dev-controls "DEAD" was an empty tank: no feedback).
+    * THE REVIEW (/code-review, medium, over this and the two passes before it) found 14 bugs no suite saw; all fixed, each with a check in
+      the new dev-kept (sabotaged), dev-vstlook 7 (plugin) or vibes-check 2 (FM-1): the keep ring ran through stops from elsewhere; portals
+      from the pad outlived a mood and a reload; play's button threw a kept band away for sunny, and a slow press stopped it again; the die
+      undid a hand-picked shape, lost its pin, and forgot itself over a reload (site, plugin window); no go back on a first roll; the any-scale
+      menu shut itself each turn; The Big One piled up drums after a hidden tab; no Space on a lesson's slime; the phone sheet's x sat low;
+      FM-1: a deep surprise always gave back a hexagon, and energy up from it slowed the tempo.
+    * NOT DONE: drag MIDI from the plugin to the DAW (native code); the metronome and headphones art (needs drawings, ask Flah);
+      go back / keep that on the FM-1.
+    * TESTS: new dev-keep, dev-critic (sabotaged). Sweep of 114 before the review's fixes, the suites near them after. dev-guide moved to vibes. Red and older than this: dev-autoadjust,
+      dev-look3d, dev-goolook (red on 6650af6 too). dev-mix sits on two limits (samba 6b -6.0 dB, march kick -2.9 LU): no control run.
+      dev-vstparity and dev-vstmelody green, new web-stats committed. Plugin 26 of 26.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

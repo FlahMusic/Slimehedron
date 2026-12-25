@@ -10,7 +10,7 @@
 //    6. it fits: every word whole, every target 44 px, nothing off the screen or over another control, on 7 screens
 //    7. play: moods in the left column (no "sine"), five of them
 //    8. the site, the plugin and the FM-1 have the same moods (their three lists, read from the code)
-//    9. (ADR 0019) the die goes deeper: 1st press a mix of the moods, 2nd a scale only a hand picks, 3rd portals, 4th and 5th
+//    9. (ADR 0019) the die goes deeper: 1st press a mix of the moods, 2nd a scale only a hand picks in a tank with portals, 3rd to 5th
 //       an impossible shape; notes sound at every step; another mood brings the scale, the space and the shape back
 //  Needs the server on :8765. Run: node _dev/dev-vibes.js   (~40 s; its parts run side by side)
 //  VIBES_ONLY=sound,studio,sw,play,dice,"fit phone" runs only those parts.
@@ -87,15 +87,15 @@ const parts={
   const home=await st(),s=[];let last='';
   for(let i=0;i<5;i++){await tap(p,'surprise');await p.waitForTimeout(400);const a=await st();await p.waitForTimeout(4200);const z=await st();s.push(Object.assign(a,{n:z.hits-a.hits,bad:a.bad||z.bad,moved:a.sh!==last}));last=a.sh;}
   ok(!s[0].far&&!s[0].imp&&s[0].word==='weirder','9. the die, 1st press: a mix of the moods ('+s[0].sc+'), and the word is now '+s[0].word);
-  ok(s[1].far&&!s[1].imp,'9. 2nd: a scale only a hand picks ('+s[1].sc+')');ok(s[2].far&&s[2].sp==='portal'&&!s[2].imp,'9. 3rd: portals ('+s[2].sc+')');
-  ok(s[3].imp&&s[4].imp&&s[4].moved&&s[3].far&&s[4].far,'9. 4th and 5th: shapes that cannot exist ('+s[3].sh+', '+s[4].sh+')');
+  ok(s[1].far&&!s[1].imp&&s[1].sp==='portal','9. 2nd: a scale only a hand picks, and portals ('+s[1].sc+')');
+  ok(s[2].imp&&s[3].imp&&s[4].imp&&s[4].moved&&s[2].far&&s[3].far&&s[4].far,'9. 3rd to 5th: shapes that cannot exist ('+s[2].sh+', '+s[3].sh+', '+s[4].sh+')');
   ok(s.every(q=>q.n>0&&!q.bad),'9. notes sound at every step ('+s.map(q=>q.n).join(', ')+')');
   await tap(p,'sunny');await p.waitForTimeout(700);const e=await st();
   ok(e.sc==='major'&&!e.imp&&e.sp===home.sp&&!e.pin&&e.word==='surprise','9. sunny: '+e.sc+', shape '+e.sh+', space '+e.sp+', the word is '+e.word+' again');
   ok(!p.errs.length,'dice: no page errors'+(p.errs[0]?': '+p.errs[0]:''));}
 };
 for(const [tag,w,h,mob] of [['1440',1440,900],['1280',1280,720],['1024',1024,768],['ipad',820,1180,1],['phone',390,844,1],['small',360,640,1],['landscape',844,390,1],['landscape small',667,375,1]])
- parts['fit '+tag]=async b=>{const p=await open(b,'studio',w,h,mob);if(await shown(p,'#menuBtn')){await p.click('#menuBtn');await p.waitForTimeout(600);}
+ parts['fit '+tag]=async b=>{const p=await open(b,'studio',w,h,mob);if(await shown(p,'#menuBtn')&&!await p.evaluate(()=>document.querySelector('aside').classList.contains('open'))){await p.click('#menuBtn');await p.waitForTimeout(600);}   /* (upright, the moods are out already) */
   await tap(p,'surprise');await p.waitForTimeout(300);
   const r=await p.evaluate(()=>{const bad=[],R=e=>e.getBoundingClientRect(),els=[...document.querySelectorAll('#uiSeg button,.moodBtn,#vibePad')];
    for(const e of els){const n=e.id||e.textContent.trim();if(!e.checkVisibility()){bad.push(n+' hidden');continue;}const q=R(e);

@@ -38,6 +38,9 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the tank's physics or auto-notes, when the plugin must match it | dev-vstparity (~6 min; rewrites `_docs/specs/2026-10-28-tank-headless/web-stats.json`, so commit the new numbers with the change). `SPEEDCHECK=1`: fast clock vs real clock. `SABOTAGE=quantoff` passes only if "share on grid" leaves the stored band (the instrument can tell). |
 | the web's auto-notes melody (`setDeg` / `noDrone` / `nextMelodyDeg`) | dev-vstmelody (1 s, no browser; rewrites `vst/slimehedron-core/src/tank/melody_golden.txt`, then `cargo test melody` in `vst/` must pass or the plugin's melody has drifted from the web's). |
 | vibes / advanced: moods, the vibe pad, the switch (ADR 0016) | dev-vibes (~40 s; the default view, 8 screens, the three mood lists). Every other suite starts on ADVANCED (`browser.js`); `SLIME_UI=vibes` before a suite opens it as a first visit does. FM-1: `fm1/firmware/vibes-check.sh`; plugin: dev-vstlook 7 |
+| go back after a roll, keep the last 30 seconds (ADR 0020) | dev-keep (~50 s; four screens, play and studio); plugin: dev-vstlook 7 |
+| the 2026-12-24 review's bugs: the keep ring, the pad's portals, play's button on a kept band, the die and hand-picked shapes, lessons in a hidden tab and by keyboard | dev-kept (~70 s) |
+| what a hands-on critic found: every mood shows through the front door, phone studio has its moods out, the wild edge, the play button, the beat and note lessons | dev-critic (~60 s; opens vibes) |
 | the look of the controls (aero glass, ADR 0019), the die that goes deeper | dev-vibes (9: `VIBES_ONLY=dice`), dev-topbar, dev-a11y, dev-polish, dev-crowding, dev-surface; plugin: dev-vstlook 7; FM-1: vibes-check.sh 2, text-check.sh |
 | the front door | dev-frontdoor (~20 s; alone: it opens ten pages and times out beside others; 7 screens, each door's move, the slimes' sound, keys, reduced motion; SAB=samedoor / mute / tall), dev-entry, dev-polish |
 | the lessons from many traditions, the names switch, the scale sheet in play and studio, any scale (ADR 0018) | dev-road (~60 s; five screens, vibes and advanced; SAB=anyright / offbeat / nomicro / noname / playstrip / smalltiles / stack). FM-1: `learn-check.sh` (~1 min), then text-check and vibes-check |
@@ -51,6 +54,8 @@ In the cloud workspace: `/root/run.sh <log> -- <suites...>` writes `/tmp/<log>.l
 Then rerun only what failed. A failure that passes on rerun goes on the flaky list below, with a note.
 
 ## Known flaky (fix the cause; until then, rerun and run a control on the previous commit)
+- 2026-12-24 (controls on 6650af6): `dev-autoadjust`, `dev-look3d` rim and `dev-goolook` are red there too, and `dev-crowding` worm room (4 px, landscape). `dev-governor`, `dev-goopro`, `dev-goo3d`,
+  `dev-goocolour` and `dev-devices` went red in a 3-at-a-time sweep and green alone. `dev-mix`: samba 6b -6.0 dB and march kick -2.9 LU, at their limits.
 - Failing on 6b39647 too (controls 2026-11-07, not from the slime work): `dev-gl` "its clear faces flood with their notes' colours
   when struck" (38.0 -> 37.1 on the control) and `dev-look3d` "a note's rim is clearly darker than its middle" / "its edge
   stands out" / "the rim is its own colour". Not chased yet.

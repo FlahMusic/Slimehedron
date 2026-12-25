@@ -281,7 +281,7 @@ const LANG={
     // on-screen text by a wide margin in the multimedia literature (modality effect, g=0.82).
     pulse_do:'When the ball lands, tap the slime.',
     pulse_name:'That steady drop is the BEAT. A music app clicks it with its METRONOME.',
-    pulse_good:'yes', pulse_great:'right on it',
+    pulse_good:'yes', pulse_fast:'one tap for each bounce', pulse_late:'a bit late', pulse_early:'a bit early', pulse_great:'right on it',
     // NOTE: a second, older copy of these keys used to sit below this point, left over from the
     // 19-lesson tank curriculum. Being LATER in the object literal, it silently won: three live
     // lessons were telling children to 'end on the glowing wall' and 'walk up the walls' months
@@ -460,6 +460,9 @@ function hostIn(st){
   if(!st.querySelector('.lgPad'))h.innerHTML='<img src="minis/'+_host+'.png" alt="" draggable="false">';   // a lesson with a slime to tap has its slime already
   const after=st.querySelector('.lgDots')||st.querySelector('.lgTop');after.insertAdjacentElement('afterend',h);h.appendChild(say);
 }
+// Space or Enter on a lesson's slime is a tap (a div with role=button gets no click from a key)
+addEventListener('keydown',e=>{if((e.key!==' '&&e.key!=='Enter')||!e.target||e.target.id!=='lgPad'||!window._lab_tap)return;
+  e.preventDefault();e.stopPropagation();if(!e.repeat)window._lab_tap();},true);
 function hostSays(ok){const h=ov&&ov.querySelector('.lgHost');if(!h)return;h.classList.remove('yay','hmm');void h.offsetWidth;h.classList.add(ok?'yay':'hmm');}
 // a xylophone bar: the higher the note, the shorter the bar
 const bar=(i,n)=>'--k:'+i+';--st:'+(n>1?(36/(n-1)).toFixed(1):0)+'%';
@@ -1276,7 +1279,7 @@ function ladderUnit(cfg){
     rungs.forEach(r=>r.classList.remove('target'));hostSays(ok);
     if(right>=need){busy=true;later(()=>{stageOff();finish(id,t(cfg.name));},760);return;}
     // a lesson that grows (two notes, then three, then five) steps up as the child gets them
-    if(cfg.phases&&right>0&&right%cfg.phases===0&&phase<(cfg.maxPhase||0)){
+    if(ok&&cfg.phases&&right%cfg.phases===0&&phase<(cfg.maxPhase||0)){
       phase++;retake();paint();
       if(cfg.phaseSay&&cfg.phaseSay[phase]){const f2=document.getElementById('lgFeed');
         if(f2)f2.textContent=t(cfg.phaseSay[phase]);}}
@@ -1356,7 +1359,7 @@ const PULSE_BPM=120, PULSE_NEED=5, PULSE_LEAD=2;   // lead is in beats
 const PULSE_GOOD=0.30, PULSE_GREAT=0.12;           // tap windows, as a fraction of one beat
 function pulseUnit(){
   const P=60/PULSE_BPM;                 // one beat, in seconds
-  let run=0, done=false, raf=0, sched=0, nextBeat=0, t0=0, lastJudged=-1;
+  let run=0, done=false, raf=0, sched=0, nextBeat=0, t0=0, lastJudged=-1, lastTap=-9;
   try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
   LAB.take({exact:false,shape:'4',scale:'pentaMaj',octs:1,drums:false,band:false,grav:0,bpm:PULSE_BPM,touch:false});
   LAB.labels(null);LAB.clear();
@@ -1401,6 +1404,7 @@ function pulseUnit(){
     if(done)return;
     const now=AC.currentTime;
     window._labNextBeat=nextBeat; window._labBeatP=P;   // readable clock: the tests tap in time from this
+    if(nextBeat<now-P)nextBeat+=Math.ceil((now-nextBeat)/P)*P;   // back from a hidden tab: the beats nobody heard are skipped
     while(nextBeat<now+0.25){                     // schedule a quarter-second ahead, sample-accurate
       // the first four beats are the count-in: a click and 4 3 2 1 on the falling balls, nothing judged yet
       const ci=Math.round((nextBeat-t0)/P);
@@ -1445,12 +1449,14 @@ function pulseUnit(){
     if(done||!AC)return;
     const now=AC.currentTime;
     const n=Math.round((now-t0)/P);
+    const hand=performance.now()/1000,fast=hand-lastTap<P*.65;lastTap=hand;   // every tap is remembered, judged or not
     if(n<4)return;                                 // the count-in is for listening: nothing is judged
     if(n===lastJudged)return;                      // one judgement per beat, however fast they tap
     const err=Math.abs(now-(t0+n*P))/P;            // error as a fraction of a beat
+    const late=now>t0+n*P;   // tapping all the time is not keeping a beat: only a tap with room before it counts
     const pad=document.getElementById('lgPad'),fl=document.getElementById('lgFloor'),fd=document.getElementById('lgFeed');
     if(pad){pad.classList.remove('hit');void pad.offsetWidth;pad.classList.add('hit');}
-    if(err<=PULSE_GOOD){
+    if(err<=PULSE_GOOD&&!fast){
       lastJudged=n; run++;
       if(pad)pad.classList.add('good');
       if(fl){fl.classList.remove('flash');void fl.offsetWidth;fl.classList.add('flash');}
@@ -1464,9 +1470,9 @@ function pulseUnit(){
         later(()=>{stageOff();finish('pulse',t('pulse_name'));},700);}
       later(()=>{if(pad)pad.classList.remove('good');},260);
     }else{
-      // a miss says nothing and takes nothing away: the beat carries on. (It used to reset the run to zero, which is
+      // a miss takes nothing away and says which way it was off: the beat carries on. (It used to reset the run to zero, which is
       // a streak, and the product rules have none: Flah's logic pass, and play is "no streaks, no nags".)
-      if(fd)fd.textContent='';
+      if(fd)fd.textContent=t(fast?'pulse_fast':late?'pulse_late':'pulse_early');
     }
   }
   // TOUCH-DOWN. pointerdown, not click, not pointerup.
@@ -1978,9 +1984,13 @@ function jamUnit(cfg){
   }
   function lightUp(d,ms){const r=document.querySelector('.lgRung[data-deg="'+d+'"]');
     if(!r)return; r.classList.add('target'); later(()=>r.classList.remove('target'),ms||360);}
+  // a turn changes a few words, not the screen: the scale menu may be open under a finger, and a new screen would shut it
+  function turn(){if(!cfg.any||!document.getElementById('lgScale'))return paint();const q=s=>ov.querySelector(s);
+    q('#lgLadder').classList.toggle('lgWait',mine);q('.lgSay').textContent=t(mine?'jam_mine':'jam_yours');q('#lgFeed').textContent=mine?'':t(FREE);
+    if(rounds&&!q('.lgDoneJam'))q('.lgHint').innerHTML='<button class="btn lgDoneJam" data-jam="done">'+t('jam_done')+'</button>';}
   // the call: a short phrase the child is NOT asked to copy. It is there to leave a hole.
   function call(){
-    mine=true;paint();
+    mine=true;turn();
     const n=2+((Math.random()*3)|0);
     let k=(Math.random()*USE.length)|0;
     for(let i=0;i<n;i++){
@@ -1989,7 +1999,7 @@ function jamUnit(cfg){
       const d=USE[k];
       later(()=>{sing(d,90,.45);lightUp(d,380);},i*BEAT*1000*0.9);
     }
-    later(()=>{mine=false;rounds++;paint();
+    later(()=>{mine=false;rounds++;turn();
       window._labJamTurn='child';
       later(()=>{ if(!busy)call(); }, CALL*1000);     // their two bars, then it comes round again
     }, n*BEAT*1000*0.9+260);
@@ -2503,7 +2513,8 @@ function cycleUnit(){
     note(-1200,72,1.6,at);for(let i=0;i<n;i++)hit(i?'r':'K',at+i*CY_P,i?.6:1.25);};
   function tick(){
     if(done)return;const now=AC.currentTime,last=rounds[rounds.length-1];
-    if(last.at+last.n*CY_P<now+.25)add(last.at+last.n*CY_P);
+    // (no frames in a hidden tab: rounds nobody heard are skipped, not all played at once on the way back)
+    const next=last.at+last.n*CY_P;if(next<now+.25)add(next<now-.05?now+.3:next);
     window._labCycle=rounds.map(r=>r.at);   // readable clock: the tests tap from it
     const cur=rounds.filter(r=>r.at<=now).pop();
     if(cur){if(cur.n!==shown){shown=cur.n;nowBead=-1;const w=document.getElementById('cyWheel');if(w)w.innerHTML=wheel(shown);}

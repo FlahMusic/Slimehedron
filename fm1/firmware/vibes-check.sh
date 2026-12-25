@@ -1,10 +1,11 @@
 #!/bin/sh
 # Slimehedron for the FM-1: VIBES on HOME (ADR 0016; slime_ui.c SL_MOOD, sl_energy, sl_light), in fm1-emu STRICT (after
 # build-device.sh). Flah 2026-12-21: "controls that rely more on vibes ... give option to switch between the default vibes
-# and advanced controls". Its 17 runs go side by side (emulated time: they do not slow each other's result). ~1 min.
+# and advanced controls". Its 19 runs go side by side (emulated time: they do not slow each other's result). ~1 min.
 #   1. each of the 7 moods (knob 1, one click each): its scale, rhythm, tempo and three sounds are the band's, notes fall
 #   2. surprise: every part of it is one of the moods'; the clicks after it go deeper (ADR 0019): a scale between the keys,
-#      then portals, then a shard; a click back is game again, in a hexagon with no portals
+#      then portals, then a shard; a click back is game again, in the shape it had, with no portals (a shape a hand picked over
+#      the shard stays); energy up from the shard never slows the music
 #   3. energy (knob 2) from end to end: calm slower than wild by half again, more notes; back and forth, no creep
 #   4. light (knob 3) dark: the sound's centre falls; and the filter holds through a new melody sound
 #   5. HOME again: knob 1 is the shape, no mood is picked; HOME twice more (past learn, learn-check.sh): the moods are back
@@ -29,7 +30,9 @@ clicks() { python3 -c "import sys; n,t,e,d,g=map(int,sys.argv[1:]); print(','.jo
 P="4300:PLAY,4390:PLAY^"
 for i in 1 2 3 4 5 6 7 8; do run "m$i" "$P,$(clicks $i 4700 2 1 120)" 11000 & done
 for i in 9 10 11; do run "m$i" "$P,$(clicks $i 4700 2 1 120)" 11000 & done
-run home "$P,$(clicks 11 4700 2 1 120),$(clicks 1 7000 2 -1 120)" 11000 &
+run home "$P,4500:e5:1,4560:e5:1,$(clicks 11 4700 2 1 120),$(clicks 1 7000 2 -1 120)" 11000 &
+run hand "$P,$(clicks 11 4700 2 1 120),6500:e5:-1,$(clicks 1 7000 2 -1 120)" 11000 &
+run up "$P,$(clicks 11 4700 2 1 120),7000:e3:1" 11000 &
 MID="$P,$(clicks 6 4700 2 1 120)"
 for c in 8000 14000; do run calm$c "$MID,$(clicks 30 6000 3 -1 60)" $c & run wild$c "$MID,$(clicks 30 6000 3 1 60)" $c & done   # (the notes between the two)
 run creep "$MID,$(clicks 30 5500 3 1 45),$(clicks 30 7000 3 -1 45),$(clicks 30 8500 3 1 45),$(clicks 30 10000 3 -1 45),$(clicks 30 11500 3 1 45)" 13200 &
@@ -75,7 +78,10 @@ ok(v["mood"] == 7 and SC[v["scale"]] in {m[1] for m in M} and KIT[v["kit"]] in {
 q2, q3, q4, hm = (Ram(k).band() for k in ("m9", "m10", "m11", "home")); far = SC.index("maqamRast")
 ok(q2["scale"] >= far and q3["scale"] >= far and q3["space"] == 1 and q4["scale"] >= far and q4["space"] == 1 and q4["shape"] >= 9 and min(q["notes"] for q in (q2, q3, q4)) > 5,
    f"2. deeper: {SC[q2['scale']]}; {SC[q3['scale']]} with portals; {SC[q4['scale']]}, portals, shape {q4['shape']}; notes {q2['notes']}, {q3['notes']}, {q4['notes']}")
-ok(hm["mood"] == 6 and SC[hm["scale"]] == M[6][1] and hm["shape"] == 3 and hm["space"] == 0, f"2. a click back: {SC[hm['scale']]}, shape {hm['shape']}, portals {hm['space']}")
+ok(hm["mood"] == 6 and SC[hm["scale"]] == M[6][1] and hm["shape"] == 5 and hm["space"] == 0, f"2. a click back: {SC[hm['scale']]}, shape {hm['shape']} (it had 5), portals {hm['space']}")
+hd2, up = Ram("hand").band(), Ram("up").band()
+ok(hd2["mood"] == 6 and hd2["shape"] >= 8, f"2. a shape picked by hand over the shard stays: {hd2['shape']}")
+ok(up["vx"] == 100 and up["bpm"] >= q4["bpm"], f"2. energy up from the shard: {q4['bpm']} to {up['bpm']} bpm")
 c, w, z = Ram("calm14000").band(), Ram("wild14000").band(), Ram("creep").band()
 for q, k in ((c, "calm8000"), (w, "wild8000")): q["notes"] -= Ram(k).band()["notes"]
 ok(c["vx"] == 0 and w["vx"] == 100 and 1.4 < w["bpm"] / c["bpm"] < 1.6 and w["notes"] > c["notes"] * 1.3, f"3. calm to wild: {c['bpm']} to {w['bpm']} bpm, {c['notes']} to {w['notes']} notes in 6 s")

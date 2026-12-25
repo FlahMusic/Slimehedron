@@ -53,6 +53,8 @@ for(const mode of ['play','studio']){
     // (play opens PLAYING since the slime pass, 2026-11: the slime is on and nothing sounds before a touch. This
     // asserted a paused start and read the running tank as a broken pause. It presses pause, as a person would.)
     const frozen=await p.evaluate(SAB=>new Promise(res=>{
+      // (since ADR 0020's pass the button on an untouched tank says play and starts the band: then it is pause)
+      if(S.playing&&tankWaits())document.getElementById('playBtn').click();
       if(S.playing)document.getElementById('playBtn').click();
       if(SAB==='nopause')S.playing=true;
       for(let i=0;i<4;i++){try{spawnRain();}catch(e){}}

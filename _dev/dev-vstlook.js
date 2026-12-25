@@ -76,7 +76,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
    ok(look.minis>=5,`the mini slimes stand round the tank (${look.minis} loaded)`);
    // a bar's 1: the frame feed's bar moves on, the minis lift
    const hop=await p.evaluate(async()=>{FR.playing=1;FR.bar=(FR.bar|0)+7;paintTop();const mi=document.getElementById('minis');const on=mi.classList.contains('hop');
-     await new Promise(r=>setTimeout(r,60));const y=mi.firstElementChild.getBoundingClientRect().top;await new Promise(r=>setTimeout(r,400));
+     let y=1e9;const T=performance.now();while(performance.now()-T<460){await new Promise(r=>requestAnimationFrame(r));y=Math.min(y,mi.firstElementChild.getBoundingClientRect().top);}   /* the top of the hop, whichever frame it is on (one look at 60 ms missed it on a slow frame) */
      return {on,lift:mi.firstElementChild.getBoundingClientRect().top-y,off:!mi.classList.contains('hop')};});
    ok(hop.on&&hop.off&&hop.lift>2,`the minis hop on a bar's 1 and land again (lifted ${hop.lift.toFixed(1)} px)`);
    await p.screenshot({path:path.join(os.tmpdir(),'vstlook-1440.png')});
@@ -92,13 +92,17 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
     return {n:v.length,bad,tabs:document.getElementById('tabs').checkVisibility(),pad:document.getElementById('vibePad').checkVisibility()};});
   let s=await see();ok(s.n<=24&&!s.bad.length&&!s.tabs&&s.pad,`7. ${w}x${h}: opens on vibes, ${s.n} controls, all whole and on the screen`+(s.bad.length?' ('+s.bad.join(' | ')+')':''));
   await p.screenshot({path:path.join(os.tmpdir(),'vstvibes-'+w+'.png')});
-  if(w===1440){const r=await p.evaluate(()=>MOODS.map(m=>{window.__sent=[];document.querySelector('#moods [data-mood='+m.n+']').click();const P={};for(const q of __sent){const x=String(q).match(/^p (\d+) (.+)$/);if(x)P[x[1]]=+x[2];}
+  if(w===1440){const re=await p.evaluate(()=>{ST.p[80]=3;__sent=[];document.querySelector('#moods [data-mood=sunny]').click();return __sent.includes('p 80 0');});ok(re,'7. the window reopened on an impossible shape the die left: a mood takes it back');
+   const r=await p.evaluate(()=>MOODS.map(m=>{window.__sent=[];document.querySelector('#moods [data-mood='+m.n+']').click();const P={};for(const q of __sent){const x=String(q).match(/^p (\d+) (.+)$/);if(x)P[x[1]]=+x[2];}
      for(const f of extraPainters)f();return {n:m.n,ok:BYID[2].opts[P[2]]===SCALE_WORD[m.scale]&&BYID[42].opts[P[42]]===m.kit&&BYID[20].opts[P[20]]===m.wave&&Math.abs(P[47]-m.x)<.01&&P[28]>.2&&P[40]===1&&P[41]===1&&(!m.space||BYID[8].opts[P[8]]===m.space),lit:[...document.querySelectorAll('#moods .on')].map(b=>b.dataset.mood).join()};}));
    const no=r.filter(q=>!q.ok||q.lit!==q.n);ok(r.length===7&&!no.length,'7. every mood sends its scale, rhythm, wave and pad spot, and is the lit one'+(no.length?': not '+no.map(q=>q.n+'/'+q.lit).join(', '):''));
    const di=await p.evaluate(()=>{const o=[],b=document.querySelector('#moods [data-mood=surprise]'),read=()=>{const P={};for(const q of __sent){const x=String(q).match(/^p (\d+) (.+)$/);if(x){P[x[1]]=+x[2];ST.p[+x[1]]=+x[2];}}return P;};
      for(let i=0;i<5;i++){__sent=[];b.click();const P=read();o.push({far:P[2]>=BYID[2].opts.indexOf('Maqam Rast \u00bc-tone'),sp:BYID[8].opts[P[8]],imp:P[80]||0,w:b.textContent.trim()});}
      __sent=[];document.querySelector('#moods [data-mood=sunny]').click();const P=read();o.push({imp:P[80],w:b.textContent.trim()});return o;});
-   ok(!di[0].far&&!di[0].imp&&di[0].w==='weirder'&&di[1].far&&!di[1].imp&&di[2].far&&di[2].sp==='portal'&&di[3].imp>0&&di[4].imp>0&&di[3].imp!==di[4].imp&&di[5].imp===0&&di[5].w==='surprise','7. the die (ADR 0019): a mix, a far scale, portals, impossible shapes '+di[3].imp+' then '+di[4].imp+', and sunny takes them back');
+   ok(!di[0].far&&!di[0].imp&&di[0].w==='weirder'&&di[1].far&&!di[1].imp&&di[1].sp==='portal'&&di[2].far&&di[2].imp>0&&di[3].imp>0&&di[4].imp>0&&di[3].imp!==di[4].imp&&di[5].imp===0&&di[5].w==='surprise','7. the die (ADR 0019): a mix, a far scale with portals, impossible shapes '+di[3].imp+' then '+di[4].imp+', and sunny takes them back');
+   const bk=await p.evaluate(()=>{const ids=[2,42,20,8,80,47,28],now=()=>ids.map(i=>+(+ST.p[i]).toFixed(4)).join(' '),die=document.querySelector('#moods [data-mood=surprise]'),pill=document.getElementById('offer');
+     document.querySelector('#moods [data-mood=party]').click();const none=pill.hidden;for(let i=0;i<4;i++)die.click();const a=now();die.click();const b=now(),r=pill.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===pill;pill.click();const c=now();pill.click();const d=now();document.querySelector('#moods [data-mood=sunny]').click();return {none,top,h:r.height,back:a===c&&a!==b,again:b===d,gone:pill.hidden};});
+   ok(bk.none&&bk.top&&bk.h>=44&&bk.back&&bk.again&&bk.gone,'7. go back (ADR 0020): the band before the roll, then the roll again '+JSON.stringify(bk));
    const bx=await p.locator('#vibePad').boundingBox();const drag=async(x,y)=>{await p.evaluate(()=>{__sent=[];});await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2);await p.mouse.down();await p.mouse.move(bx.x+bx.width*x,bx.y+bx.height*y,{steps:4});await p.mouse.up();return p.evaluate(()=>({b:ST.p[47],c:ST.p[28],n:__sent.length,l:parseFloat(document.getElementById('vibePuck').style.left)}));};
    const lo=await drag(.1,.85),hi=await drag(.9,.15);ok(lo.b<.05&&hi.b>.95&&hi.c-lo.c>.5&&lo.n>4,`7. the drag: busy ${lo.b.toFixed(2)} to ${hi.b.toFixed(2)}, filter ${lo.c.toFixed(2)} to ${hi.c.toFixed(2)}`);
    await p.click('#uiSeg [data-ui=all]');await p.reload();await p.waitForTimeout(1200);s=await see();ok(s.tabs&&!s.pad&&s.n>40,'7. advanced: '+s.n+' controls, kept when the window opens again');}
