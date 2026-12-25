@@ -2745,6 +2745,23 @@ body:has(#offer:not([hidden])) #toast{top:calc(var(--psTop,112px) + 58px)!import
   body.mode-studio:has(aside.open) #menuBtn{top:auto!important;bottom:calc(var(--sheet,300px) - 22px)!important;right:10px!important;width:46px!important;height:46px!important}
 }
 @media (pointer:coarse) and (max-width:480px) and (orientation:portrait){#kbMap b:not(.fn):not(#kbOctV){width:calc((100vw - 54px)/8)}#kbMap .krow:nth-child(-n+2) b:nth-child(n+9){display:none}}
+/* DRAW: the button, and the paper it opens */
+#doodBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-weight:700;font-size:14px}
+#notesSlot #doodBtn{padding:0 14px 0 10px;border-radius:14px}.mode-play:not(.lab-on) #notesSlot.ready{display:flex;gap:8px;align-items:center;white-space:nowrap}
+body.lp.mode-play:not(.lab-on) #notesSlot.ready{flex-direction:column;align-items:stretch;gap:6px}
+#vibeCard #doodBtn,.card>#doodBtn{width:100%;margin-top:10px}body.lp.vibes.mode-studio #vibeCard{display:grid;grid-template:minmax(0,1fr) auto/max(212px,54%) minmax(0,1fr)}body.lp.vibes.mode-studio #vibeCard>#moods{grid-row:1/3}body.lp.vibes.mode-studio #vibeCard #doodBtn{margin:0;padding:0 6px}
+#doodSheet{position:fixed;inset:0;z-index:9500;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);justify-items:center;gap:10px;box-sizing:border-box;padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));background:var(--panel-solid)}
+#doodSheet[hidden]{display:none}
+#doodSheet .ddTop,#doodSheet .ddGo{width:min(620px,100%);display:flex;align-items:center;justify-content:space-between;gap:10px}
+#doodSheet .ddTop b{font:800 21px 'Quicksand',system-ui,sans-serif;color:var(--ink);white-space:nowrap}#doodSheet .btn{min-height:46px;min-width:72px;font-size:16px}#doodSheet .ddX{font-size:26px;line-height:1}#doodSheet .ddTop b{margin:0 auto}
+@media (max-width:480px),(max-height:500px){#doodSheet .ddTop b{display:none}#doodSheet .ddX{margin-right:auto}}
+.ddPaper{position:relative;width:100%;height:100%;container-type:size;display:grid;place-items:center}
+.ddPaper canvas{width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:26px;background:#fffdf8;box-shadow:0 0 0 1px rgba(40,92,150,.18),0 14px 34px rgba(60,80,150,.22);touch-action:none;cursor:crosshair;outline:none}
+.ddHint{position:absolute;margin:0;font:700 18px 'Quicksand',system-ui,sans-serif;color:#7d749c;pointer-events:none}
+.ddPens{display:flex;gap:8px}.ddPens button{width:48px;height:48px;border-radius:50%;border:4px solid #fff;background:var(--c);box-shadow:var(--depth);cursor:pointer;padding:0}.ddPens button[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:1px}
+#doodSheet label{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:700;font-size:15px;color:var(--ink);cursor:pointer}#doodSheet label input{width:24px;height:24px;accent-color:#5b46a8}
+#doodSheet .ddPlay{background:var(--lime);color:#1d3d10;font-size:19px;font-weight:800;padding:0 34px;min-height:54px}#doodSheet .ddPlay:disabled{opacity:.45}
+@media (max-height:500px){#doodSheet{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 300px;gap:8px 16px;justify-items:stretch}#doodSheet .ddTop{grid-area:1/2;width:300px}.ddPaper{grid-area:1/1/4/2}.ddPens{grid-area:2/2;gap:5px;justify-content:space-between}.ddPens button{width:44px;height:44px}#doodSheet .ddGo{grid-area:3/2;width:300px;align-self:end;flex-wrap:wrap}}
 #offer{position:fixed;left:50%;top:calc(var(--psTop,112px) + 6px);transform:translateX(-50%);z-index:140;min-height:44px;padding:0 20px;border-radius:999px;white-space:nowrap;background:var(--lime);color:#1d3d10;font-weight:800;font-size:15px;box-shadow:var(--depth),0 8px 22px rgba(24,64,120,.28)}#offer[hidden]{display:none}
 body:has(#splash:not(.gone)) #offer,body.mode-learn #offer{display:none}
 @media (prefers-reduced-motion:reduce){.btn,.psBtn,.moodBtn,select,.segT>button,#uiSeg button{transition:none}}
@@ -3178,6 +3195,7 @@ body:has(#splash:not(.gone)) #offer,body.mode-learn #offer{display:none}
 </main>
 <button id="menuBtn" title="open the controls" aria-label="controls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 
+<script src="doodle.js"></script><script src="doodle-ui.js"></script><script>window.DOOD=window.DOOD||{poly:null,K:1,wall:-1,wait:[],buf:[]};/* the app runs without the drawing file */</script>
 <script>
 "use strict";
 // WHAT A PHONE IS: narrower than 820 px, or landscape and at most 500 px tall. A big phone on its side is 844..932 wide
@@ -3501,7 +3519,7 @@ function playSynth(freq,vel,imp,hold,firm,at,pan){   // hold = seconds to SIT at
   // and calm in a full one (Flah 2026-11-21: "slower attack and release"). Its level comes down as it lengthens, so a
   // full tank is not louder for its notes overlapping (it was 5 dB louder: dev-slimesound.js)
   const A=Math.max(0.004,(S.atk+ff*0.09)*ej), D=Math.max(0.001,(S.dec+ff*0.15)*ej*shorten),
-        Su=Math.max(0.0001,Math.min(1,S.sus+ff*0.1)), Rl=Math.max(0.02,(S.rel+ff*0.5)*ej*shorten);
+        Su=Math.max(0.0001,Math.min(1,S.sus+ff*0.1)), Rl=Math.max(_imp==='doodle'?0.7:0.02,(S.rel+ff*0.5)*ej*shorten);
   // --- tick layer (skipped when busy so old phones stay smooth) ---
   if(activeVoices<=24&&noiseBuf){
     const nz=AC.createBufferSource();nz.buffer=noiseBuf;
@@ -3516,8 +3534,10 @@ function playSynth(freq,vel,imp,hold,firm,at,pan){   // hold = seconds to SIT at
     nz.start(t,Math.random()*0.4,0.05);
   }
   // --- ring layer ---
-  const o=AC.createOscillator();setOscWave(o,S.wave);o.detune.value=Math.random()*8-4; // ±4 cents
-  o.frequency.setValueAtTime(freq*1.02,tr);o.frequency.exponentialRampToValueAtTime(freq,tr+0.04); // bubble settles onto pitch
+  const skin=_imp==='doodle'?doodVoice():null;DOOD.wall=-1;   // a drawn tank rings with its own sound, whoever plays it
+  const o=skin?AC.createBufferSource():AC.createOscillator();o.detune.value=Math.random()*8-4; // ±4 cents
+  if(skin){o.buffer=skin;o.playbackRate.value=freq/DOODLE.BASE;}
+  else{setOscWave(o,S.wave);o.frequency.setValueAtTime(freq*1.02,tr);o.frequency.exponentialRampToValueAtTime(freq,tr+0.04);} // bubble settles onto pitch
   const mix=AC.createGain();mix.gain.value=1;o.connect(mix);
   let sub=null;
   if(S.sub>0){ sub=AC.createOscillator();sub.type="triangle";sub.frequency.value=freq/2;const sg=AC.createGain();sg.gain.value=S.sub*1.3;sub.connect(sg);sg.connect(mix); }
@@ -5933,12 +5953,12 @@ function buildEdges(shapeVal,sp){
 //  slime (the bars and the stairwell have no way out to drain through).
 // ================================================================================================
 const IMP_NAMES=['mobius','klein','torus','penrose'];
-function isImpName(v){return IMP_NAMES.indexOf(String(v))>=0;}
-function impBox(n){const h=n==='mobius'?R*0.4:n==='penrose'?R*0.95:R*0.8,w=n==='mobius'?R*1.02:h;return [CX-w,CY-h,CX+w,CY+h];}
+function isImpName(v){return IMP_NAMES.indexOf(String(v))>=0||(String(v)==='doodle'&&!!DOOD.poly);}   // (a drawing rides the same road: its own walls, its own picture; see THE DRAWN TANK)
+function impBox(n){if(n==='doodle')return [CX-R*DOOD.K,CY-R*DOOD.K,CX+R*DOOD.K,CY+R*DOOD.K];const h=n==='mobius'?R*0.4:n==='penrose'?R*0.95:R*0.8,w=n==='mobius'?R*1.02:h;return [CX-w,CY-h,CX+w,CY+h];}
 function impSteps(){const len=scaleObj().c.length;return Math.min(36,len*Math.max(1,Math.round(20/len)));}   // a whole number of octaves a lap
 const PEN_IN=0.5;   // the stairwell: the inner square's half-size over the outer's
 const PEN_FLOOR=-1.1;   // the stairs (3D): how thick each step's slab is, below its top
-function impEdges(n){
+function impEdges(n){if(n==='doodle')return doodEdges();
   const [x0,y0,x1,y1]=impBox(n),td=totalDegrees()||1,E=[],SM=[];
   const wall=(ax,ay,bx,by,deg,nx,ny,two,hue)=>{E.push({ax,ay,bx,by,nx,ny,deg,cents:centsForDegree(deg),hue:hue!=null?hue:deg/td,flash:0,broken:false,two:!!two,mx:(ax+bx)/2,my:(ay+by)/2});return E[E.length-1];};
   const seam=(ax,ay,bx,by,nx,ny)=>{SM.push({ax,ay,bx,by,nx,ny});return SM.length-1;};
@@ -5997,7 +6017,7 @@ function rebuild(){edges=buildEdges(S.shape);_imp=edges._imp||null;_brokenOrder=
 // reform after a while so the shape breathes. the current chord's ROOT wall is protected so harmony stays grounded.
 let _brokenOrder=[]; // edges broken, oldest first (so we repair the oldest first)
 let _lastBreak=0;
-function breakWall(){
+function breakWall(){if(_imp==='doodle')return;   /* a drawing keeps its walls */
   const now=performance.now(); if(now-_lastBreak<650)return; _lastBreak=now; // THROTTLE: ball-spam pushed balls.length over MAXBALLS every frame → breakWall fired ~60x/s, flickering walls open/closed = the "glitchy geometry". one break per ~0.65s max.
   const live=edges.filter(e=>!e.broken);
   const brokenNow=edges.length-live.length; const auto=S.slimeMode&&S.autoNotes!==false;if(brokenNow>=(auto?1:Math.max(1,Math.floor(edges.length*0.34)))||live.length<=3||(auto&&edges.length<6))return;   /* with auto-notes on, one gap at a time and none in a shape of under 6 walls: the auto adjuster thins the balls itself (THE AUTO ADJUSTER), and a third of a hexagon's rim, or one of a tetrahedron's four faces, open lost most new notes out of it */ // cap open gaps at ~1/3 of the walls (porous, not dissolved) and never below 3 solid walls
@@ -6018,7 +6038,7 @@ function explodeReform(){ // every 128 bars: burst the WHOLE shape (any remainin
 
 // ---------- balls ----------
 const balls=[];const BR=9,BR0=BR;let hueIdx=0; // 12 chromatic hues like 12 notes, cycling so no two in a row match
-function spawn(x,y,z){const ang=Math.random()*Math.PI*2, sp=ballSpeed();
+function spawn(x,y,z){if(_imp==='doodle')[x,y]=doodIn(x,y);const ang=Math.random()*Math.PI*2, sp=ballSpeed();
   if(balls.length>=MAXBALLS+6)return; // hard safety only; the wall-drain (in step) is what keeps it from piling — no vanish-flash
   // px/py seeded to the spawn point, or the first interpolated frame streaks in from nowhere
   // z: 0 = the front glass, 1 = the back of the box. A new ball starts at the front and drifts into the box at its own
@@ -6055,7 +6075,7 @@ function trigger(cents,imp,goo,now,pane){const pan=_hitPan;_hitPan=0;let xs=null
   // No music software quantizes live input as you play it, and a child cannot feel they caused a sound
   // that arrives on the next grid line.
   if(xs&&xs.length)vel=Math.max(1,Math.round(vel*0.8));   // the octaves add up: the whole tone as loud as one note
-  if(S.quantize&&!now&&!goo&&qWait())pendingNotes.push({cents,vel,imp,goo,pan,xs});else{   // gooed: as it hits (see BOUNCES LAND ON THE BEAT)
+  if(S.quantize&&!now&&!goo&&qWait())pendingNotes.push({cents,vel,imp,goo,pan,xs,w:DOOD.wall});else{   // gooed: as it hits (see BOUNCES LAND ON THE BEAT)
     const at=now?undefined:ballAt(goo);playSynth(freqFromCents(cents),vel,imp,undefined,!!now,at,pan);sendMidi(cents,vel,imp);shepUnder(xs,vel,imp,!!now,pan,at);}} // every note also teaches the chord brain
 function shepUnder(xs,vel,imp,now,pan,at){if(xs)for(const q of xs)playSynth(freqFromCents(q.c),Math.max(1,Math.round(vel*q.w)),imp,undefined,now,at,pan);}
 function jitter(b){if(S.chaos<=0)return;const sp=Math.hypot(b.vx,b.vy);const a=Math.atan2(b.vy,b.vx)+(Math.random()-0.5)*S.chaos*2.2; // perturb angle only — speed stays steady
@@ -6162,6 +6182,7 @@ function splash(x,y,inx,iny,hue){
 }
 // deflect a mover inward off the solid boundary
 function bounceInside(o){ // deflect inward off intact walls; broken walls let stuff spill through
+  if(_imp==='doodle'){doodHold(o);return;}
   if(_imp){const B=edges._box,m=o.r;   // the goo stays on the flat piece (it is not a ball: no seams), out of the stairwell
     if(o.x<B[0]+m){o.x=B[0]+m;if(o.vx<0)o.vx*=-0.7;}if(o.x>B[2]-m){o.x=B[2]-m;if(o.vx>0)o.vx*=-0.7;}
     if(o.y<B[1]+m){o.y=B[1]+m;if(o.vy<0)o.vy*=-0.7;}if(o.y>B[3]-m){o.y=B[3]-m;if(o.vy>0)o.vy*=-0.7;}
@@ -6342,7 +6363,7 @@ function fillPhysics(now){
       if(!p.pooled&&!p.fade&&(p.age>50||(p.age>10&&Math.hypot(p.vx,p.vy)<1.2))){p.pooled=true;if(Math.random()<0.2)addRipple(p.x,p.y-3,0.4);} // fleck lands -> joins the liquid, little ring where it lands
       if(p.pooled&&p.r<PR)p.r+=0.12;
       p.vy+=(p.pooled?pg:gY);p.vx+=gX;
-      if(p.pooled&&settle<1){p.vx+=(CX-p.x)*0.0009*(1-settle);p.vy+=((CY-R*0.05)-p.y)*0.0011*(1-settle);} // cohesion: the young blob hangs mid-shape where the balls fly
+      if(p.pooled&&settle<1){const dc=_imp==='doodle'?DOOD.core:null;p.vx+=((dc?dc[0]:CX)-p.x)*0.0009*(1-settle);p.vy+=((dc?dc[1]:CY-R*0.05)-p.y)*0.0011*(1-settle);} // cohesion: the young blob hangs mid-shape where the balls fly
       p.x+=p.vx;p.y+=p.vy;p.vx*=0.985;p.vy*=0.992;bounceInside(p);}
     relaxDrops(false,2); // double pass = stiffer, calmer liquid
     for(const p of particles)if(!p.out)bounceInside(p);
@@ -6922,6 +6943,7 @@ function step(){
         let hitWall=false;
         if(_imp&&impSeam(b))hitWall=true;   // through a seam and back in the other side (see IMPOSSIBLE SHAPES)
         if(_imp==='penrose')penOut(b);
+        if(_imp==='doodle'){doodStep(b,ts);continue;}
         for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue; // open gap (or barely-reformed) = balls pour through, note silent; once it's >55% faded-in it starts catching balls again
           let dist=(b.x-e.ax)*e.nx+(b.y-e.ay)*e.ny,nx=e.nx,ny=e.ny;
           if(e.two&&dist<0){dist=-dist;nx=-nx;ny=-ny;}   // a floating bar (IMPOSSIBLE SHAPES): struck from whichever side the ball is on
@@ -7062,7 +7084,7 @@ function hypHitTicks(b){const solid=!!edges._solid&&solid3D(),RB=HYP.RD,ux=(b.x-
   return best;}
 // ticks until a ball on an impossible shape next rings a wall: straight flight to the first wall it meets (a floating
 // bar from either side), followed once through a seam if it reaches one first
-function impHitTicks(b){let x=b.x,y=b.y,vx=b.vx,vy=b.vy,acc=0;
+function impHitTicks(b){if(_imp==='doodle')return doodTicks(b);let x=b.x,y=b.y,vx=b.vx,vy=b.vy,acc=0;
   for(let hop=0;hop<2;hop++){let best=Infinity,sT=Infinity,sm=null;
     for(const e of edges){if(e.broken&&(e.reform||0)<0.55)continue;
       const d=(x-e.ax)*e.nx+(y-e.ay)*e.ny,vn=vx*e.nx+vy*e.ny,sd=e.two&&d<0?-1:1,dn=d*sd,vs=vn*sd;
@@ -7101,7 +7123,7 @@ function transport(now){
       for(const p of pendingNotes){const k=Math.round(p.cents);if(seen.has(k))continue;seen.add(k);
         // (a gooed note never waits here any more: it plays as the ball hits, so the goo's smear off the beat
         // is one you can see as well as hear - see BOUNCES LAND ON THE BEAT)
-        playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,at,p.pan);sendMidi(p.cents,p.vel,p.imp);shepUnder(p.xs,p.vel,p.imp,false,p.pan,at);}
+        DOOD.wall=p.w;playSynth(freqFromCents(p.cents),p.vel,p.imp,undefined,false,at,p.pan);sendMidi(p.cents,p.vel,p.imp);shepUnder(p.xs,p.vel,p.imp,false,p.pan,at);}
       pendingNotes.length=0;}
   }
   // SLIME (auto) MODE = SPARSE & floaty, like the original rain that flowed nicely. one gentle note every ~2 beats,
@@ -7613,7 +7635,7 @@ function penCells(){const B=edges._box,[x0,y0,x1,y1]=B,ih=(x1-x0)/2*PEN_IN,cnt=e
   let st=0;for(let s=0;s<4;s++)for(let j=0;j<cnt[s];j++){const f0=j/cnt[s],f1=(j+1)/cnt[s];
     out.push({i:st++,s,pts:[L(O[s],O[(s+1)%4],f0),L(O[s],O[(s+1)%4],f1),L(I[s],I[(s+1)%4],f1),L(I[s],I[(s+1)%4],f0)]});}
   return out;}
-function drawImp2D(){const n=_imp,[x0,y0,x1,y1]=edges._box,ph=performance.now()*0.000012;
+function drawImp2D(){if(_imp==='doodle'){wallUpkeep();drawDood(false);return;}const n=_imp,[x0,y0,x1,y1]=edges._box,ph=performance.now()*0.000012;
   ctx.save();
   if(n==='penrose'){const S2=edges._steps,lit=new Map();for(const e of edges)lit.set(e.step,Math.max(lit.get(e.step)||0,e.flash||0));
     for(const c of penCells()){const k=c.i/(S2-1),f=lit.get(c.i)||0;ctx.beginPath();c.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
@@ -7695,11 +7717,11 @@ function penWhere(x,y){const [x0,y0,x1,y1]=edges._box,hx=(x1-x0)/2,ih=hx*PEN_IN,
   if(s===0){al=dx;ac=hx+dy;}else if(s===1){al=dy;ac=hx-dx;}else if(s===2){al=-dx;ac=hx-dy;}else{al=-dy;ac=hx+dx;}
   const w=Math.max(0,Math.min(1,ac/(hx-ih))),half=hx-w*(hx-ih),f=Math.max(0,Math.min(0.9999,(al+half)/(2*half)));
   let i=0;for(let k=0;k<s;k++)i+=cnt[k];const j=Math.floor(f*cnt[s]);return {i:i+j,f:f*cnt[s]-j,w};}
-function impProj(x,y){const n=_imp,[x0,y0,x1,y1]=edges._box;
+function impProj(x,y){if(_imp==='doodle')return doodProj(x,y,0);const n=_imp,[x0,y0,x1,y1]=edges._box;
   if(n==='penrose'){const P=penIso(),F=IMPV.pf||(IMPV.pf=penFrame()),q=penWhere(x,y),st=P.steps[Math.min(P.steps.length-1,q.i)],B=penBlock(st,P.Wd);
     const p=isoP(B.ox+B.ex*q.f+B.nx*q.w,B.oy+B.ey*q.f+B.ny*q.w,st.h);return [F.ox+p[0]*F.k,F.oy+p[1]*F.ky,st.d!=null?st.d:-(st.x+st.y),1,q.i];}   // depth: its step's (see drawImp3D)
   return impView(n,impSurf(n,(x-x0)/(x1-x0),(y-y0)/(y1-y0)));}
-function drawImp3D(){const n=_imp,now=performance.now(),dt=Math.min(100,IMPV.last?now-IMPV.last:16.7)/1000;IMPV.last=now;
+function drawImp3D(){if(_imp==='doodle'){wallUpkeep();drawDood(true);return;}const n=_imp,now=performance.now(),dt=Math.min(100,IMPV.last?now-IMPV.last:16.7)/1000;IMPV.last=now;
   wallUpkeep();IMPV.asp=impAsp();
   if(particles.length&&(++mFrame%10===0||!mMask))measureFill();   // the goo map the balls wade through
   let secBar=4*60/(S.bpm||80);try{secBar=drumBar()*drumStepDur();}catch(e){}
@@ -7757,7 +7779,7 @@ function drawImp3D(){const n=_imp,now=performance.now(),dt=Math.min(100,IMPV.las
   if(n==='penrose'){IMPV.pick=[];for(let y=y0+8;y<y1;y+=24)for(let x=x0+8;x<x1;x+=24){const q=penWhere(x,y);if(q.w>=1)continue;const p=impProj(x,y);IMPV.pick.push([p[0],p[1],x,y,p[2]]);}}}
 // a tap on the 3D drawing -> the point of the flat piece under it (the nearest of last frame's grid)
 // (a surface that passes in front of itself has several points under one spot: the nearest to the eye wins)
-function impPick(sx,sy){let bd=1e9,best=null;for(const g of IMPV.pick){const d=(g[0]-sx)*(g[0]-sx)+(g[1]-sy)*(g[1]-sy);if(d<bd){bd=d;best=g;}}
+function impPick(sx,sy){if(_imp==='doodle')return doodPick(sx,sy);let bd=1e9,best=null;for(const g of IMPV.pick){const d=(g[0]-sx)*(g[0]-sx)+(g[1]-sy)*(g[1]-sy);if(d<bd){bd=d;best=g;}}
   if(!best)return [sx,sy];const near=Math.max(bd*2.2,22*22);
   for(const g of IMPV.pick){const d=(g[0]-sx)*(g[0]-sx)+(g[1]-sy)*(g[1]-sy);if(d<=near&&g[4]<best[4]-1)best=g;}
   // then walk the chart from there to the exact spot under the finger, never onto a part further away
@@ -8559,7 +8581,7 @@ try{const as=document.querySelector('aside'),mb=$("menuBtn"),ham=mb.innerHTML;  
   h.addEventListener('pointerup',end);h.addEventListener('lostpointercapture',end);
 })();
 let _playWait=null;$("playBtn").addEventListener('pointerdown',()=>{_playWait=tankWaits();});   /* a slow press: the first touch starts the band 400 ms in, before the finger is up */
-$("playBtn").addEventListener('click',()=>{const waits=_playWait===null?tankWaits():_playWait;_playWait=null;initAudio();if(AC&&AC.state==="suspended")AC.resume();
+$("playBtn").addEventListener('click',e=>{const waits=e.detail&&_playWait!==null?_playWait:tankWaits();   /* (a key press has no finger before it: a press that slid off must not count for it) */_playWait=null;initAudio();if(AC&&AC.state==="suspended")AC.resume();
   if(S.playing&&waits){   /* nothing has sounded yet: play means start the band: the one this browser kept, or sunny on a first visit */
     const m=document.querySelector('#psWaves [data-mood=sunny]');if(window._freshStart&&m&&!window._moodNow()){m.click();return;}
     if(window._moodBack)window._moodBack();if(!drumOn)$("drumBtn").click();if(!bandOn)$("bandBtn").click();return;}
@@ -8765,7 +8787,7 @@ LAB.nearestWall=function(x,y){
 LAB.strike=function(i,vel){
   const e=edges[i];if(!e)return null;
   e.flash=1;
-  try{_hitPan=((e.ax+e.bx)/2-CX)/stageHalfW();_shep=e.shep?1:0;trigger(e.cents,vel==null?0.85:vel,0,true);}catch(err){}   // a struck wall sounds NOW, never quantized
+  try{_hitPan=((e.ax+e.bx)/2-CX)/stageHalfW();_shep=e.shep?1:0;if(_imp==='doodle'){DOOD.wall=i;doodShake((e.ax+e.bx)/2+e.nx*18,(e.ay+e.by)/2+e.ny*18,vel==null?0.85:vel);}trigger(e.cents,vel==null?0.85:vel,0,true);}catch(err){}   // a struck wall sounds NOW, never quantized
   try{splash((e.ax+e.bx)/2,(e.ay+e.by)/2,e.nx,e.ny,e.hue);}catch(err){}
   if(LAB._hit){try{LAB._hit(e.deg,e.cents);}catch(err){}}
   return e;
@@ -10946,6 +10968,7 @@ function saveState(){const o={r:{},s:{},t:{},seg:{},c:{}};
   try{if(window._songExtras)localStorage.setItem('slimehedron-song',JSON.stringify(window._songExtras()));}catch(e){}}
 let saveTmr=null;const queueSave=()=>{clearTimeout(saveTmr);saveTmr=setTimeout(saveState,600);};
 addEventListener('input',e=>{if(!e._wob)queueSave();},true);addEventListener('click',queueSave,true); // ignore synthetic wobble events — only real tweaks queue a save
+if(typeof doodBoot==='function')doodBoot();
 (function restore(){let o=null;try{o=JSON.parse(localStorage.getItem('slimehedron2'));}catch(e){}if(!o){window._freshStart=1;return;}
   applyControls(o);})();
 // Puts a saved set of controls back by setting each one and firing its own event, so every listener runs exactly
@@ -11734,7 +11757,7 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||(room==='
       seq:{on:SEQ.on,rows:SEQ.rows,dir:SEQ.dir,rate:SEQ.rate,target:SEQ.target,arp:SEQ.arp,A:SEQ.A,B:SEQ.B}};
     if(withChords)x.chords={on:!!CHORD_MODE.on,prog:CHORD_MODE.prog,bars:S.chordBars||2};
     return JSON.parse(JSON.stringify(x));}
-  function snapshot(){return {app:'slimehedron',kind:'song',version:SONG_VER,controls:controls(),...extras(true)};}
+  function snapshot(){return {app:'slimehedron',kind:'song',version:SONG_VER,controls:controls(),...extras(true),...(window._doodSong?_doodSong():{})};}
   // ---------- check everything that comes in ----------
   function cleanControls(c){const out={r:{},s:{},t:{},seg:{},c:{}};if(!isObj(c))return out;
     if(isObj(c.r))for(const id in c.r){const e=own(c.r,id)&&$(id);const v=c.r[id];
@@ -11813,14 +11836,15 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||(room==='
     for(const g of ['r','s','t','seg','c'])for(const id in c[g])if(cur[g][id]!==c[g][id]&&!((g==='r'||g==='s')&&auto(id)))d[g][id]=c[g][id];
     applyControls(d);}
   let APPLYING=false;
-  function applySong(o){APPLYING=true;try{applyControlsDiff(cleanControls(o.controls));applyExtras(cleanExtras(o));}
+  function applySong(o){APPLYING=true;try{if(isObj(o.draw)&&window._dood)doodTake(o.draw);   /* before the controls: its shape and scale are choices only once it is here */
+    applyControlsDiff(cleanControls(o.controls));applyExtras(cleanExtras(o));}
     finally{setTimeout(()=>{APPLYING=false;},0);}}
   // OPENING a song (a file or a link) is a person's pick, not automation: the key is pinned so the slime does not walk
   // straight off it, the switches go first ("random shape" on here would otherwise skip the song's shape), and the
   // shape it was made on shows. Undo uses applySong alone. (2026-11-30: the file path skipped all three, so with the
   // slime on a song file came back in the old key, scale and shape; dev-roundtrip 1.)
   function openSong(o){if(S.slimeMode)_keyPinned=true;
-    flush();syncTop();
+    flush();syncTop();if(isObj(o.draw)&&window._dood)doodTake(o.draw);
     const c=cleanControls(o.controls);
     applyControls({r:{},s:{},t:c.t,seg:{},c:{}});
     applySong(o);
@@ -11870,7 +11894,8 @@ function startCoach(room){room=room||'play';const C=COACH[room];if(!C||(room==='
     bar.insertBefore(sp,bar.firstChild);bar.insertBefore(g,bar.firstChild);}
   function paintUndo(){if(ub)ub.disabled=idx<=0;if(rb)rb.disabled=idx>=stack.length-1;}
   paintUndo();
-  addEventListener('keydown',e=>{if(S.mode!=='studio'||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  addEventListener('keydown',e=>{if(window._dood&&!_dood.sheet.hidden)return;   /* the paper has its own undo */
+    if(S.mode!=='studio'||!(e.ctrlKey||e.metaKey)||e.altKey)return;
     const tg=e.target,tx=tg&&(tg.tagName==='TEXTAREA'||(tg.tagName==='INPUT'&&/^(text|number|search)$/.test(tg.type)));if(tx)return;   // a text box keeps its own undo
     const k=e.key.toLowerCase();let d=0;if(k==='z')d=e.shiftKey?1:-1;else if(k==='y')d=1;if(!d)return;
     e.preventDefault();e.stopPropagation();go(d);},true);
@@ -12103,7 +12128,7 @@ const MOODS=[
   {n:'game',  scale:'pentaMin',  kit:'chip',  wave:'square',  bpm:132,x:.75,y:.85,pic:'pear1', c:'#d5efc4',tint:'#9be08a'}];
 (function(){try{
   const KEY='slimehedron-vibe',UI='slimehedron-ui',pad=$("vibePad"),puck=$("vibePuck"),host=$("moods"),wl=$("psWaves");
-  const V={m:'',x:.5,y:.5,space:false},cl=v=>Math.max(0,Math.min(1,v));
+  const V={m:'',x:.5,y:.5,space:false,set:'',was:'auto'},cl=v=>Math.max(0,Math.min(1,v));
   let picked=false;
   // the mood is the band's own state, never a flag of ours: change the rhythm and the mood is no longer lit
   const now=()=>MOODS.find(m=>m.scale===S.scale&&m.kit===drumKit&&m.wave===S.wave)||null;
@@ -12111,14 +12136,14 @@ const MOODS=[
   /* play opens in major every time: a kept mood gets its own scale back when its band starts */
   window._moodBack=()=>{const m=picked&&MOODS.find(q=>q.n===V.m);if(!m||m.kit!==drumKit||m.wave!==S.wave||m.scale===S.scale)return;
     _keyProgrammatic=true;try{const sc=$("scale");sc.value=m.scale;sc.dispatchEvent(new Event('change'));}finally{_keyProgrammatic=false;}paint();};
-  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({x:V.x,y:V.y,m:picked?V.m:'',s:V.space,h:wildHoles,w:wildShape,ws:wildWas,wp:wildPin}));}catch(e){}};
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({x:V.x,y:V.y,m:picked?V.m:'',s:V.space,ss:V.set,sw:V.was,h:wildHoles,w:wildShape,ws:wildWas,wp:wildPin}));}catch(e){}};
   // THE PAD. Sideways is energy (tempo, how busy the band is), up and down is light (the filter, how long notes ring).
   // With the slime on, its slow wobble goes on around the new place: the pad moves each wobble's centre.
   const pace=x=>.65+.7*x;
   // WILD YOU CAN SEE: the shape turns up to 3 times as fast, and the far edge of the pad opens portals (calm again: they close).
   // Never over a shape or a space somebody picked. 1 in the middle, so a new visit and advanced play as they always did.
   let wildHoles=false;window._vibeSpin=()=>document.body.classList.contains('vibes')&&S.mode!=='learn'?(V.x>.5?1+4*(V.x-.5):.4+1.2*V.x):1;
-  function holes(){if(!wildHoles&&V.x>.92&&TSPACE.pick==='auto'&&!wildShape&&!IMP_NAMES.includes(String(S.shape))){wildHoles=true;window.setSpace('portal');}
+  function holes(){if(!wildHoles&&V.x>.92&&TSPACE.pick==='auto'&&!wildShape&&!isImpName(S.shape)){wildHoles=true;window.setSpace('portal');}
     else if(V.x<.8)shutHoles();}
   function shutHoles(){if(wildHoles){wildHoles=false;if(TSPACE.pick==='portal')window.setSpace('auto');}}
   const centre=(id,c,live)=>{const m=MODS.find(q=>q.id===id);if(m)m.c=c;if(!live)return;const e=$(id);if(!e)return;
@@ -12154,14 +12179,17 @@ const MOODS=[
     return {scale:deep>1?pick(far):any().scale,kit:any().kit,wave:any().wave,bpm:70+Math.round(Math.random()*(50+10*deep)),
       x:deep>1?Math.min(1,.3+.12*deep+.2*Math.random()):Math.random(),y:.25+.6*Math.random(),space:deep===2?'portal':''};}
   /* A ROLL IS NEVER LOST: the band before it is one tap away, and so is the roll again after that */
-  const band=()=>({name:V.m,picked,scale:S.scale,kit:drumKit,wave:S.wave,bpm:S.bpm,x:V.x,y:V.y,space:TSPACE.pick,vs:V.space,shape:String(S.shape),pin:_shapePinned,deep,wildShape,wildWas,wildPin,holes:wildHoles});
+  const band=()=>({name:V.m,picked,scale:S.scale,kit:drumKit,wave:S.wave,bpm:S.bpm,x:V.x,y:V.y,space:TSPACE.pick,vs:V.space,vset:V.set,vwas:V.was,drums:!!drumOn,band:!!bandOn,
+    knobs:['cut','fenv','rel'].map(id=>{const e=$(id),q=MODS.find(k=>k.id===id);return {id,v:e.value,t:e.dataset.touched,c:q&&q.c};}),shape:String(S.shape),pin:_shapePinned,deep,wildShape,wildWas,wildPin,holes:wildHoles});
   function wear(b){const here=band();
     if(b.shape!==String(S.shape)&&(b.wildShape||wildShape))shape(b.shape);
     deep=b.deep;wildShape=b.wildShape;wildWas=b.wildWas;wildPin=b.wildPin;_shapePinned=b.pin;
     _keyProgrammatic=true;try{const sc=$("scale");sc.value=b.scale;sc.dispatchEvent(new Event('change'));}finally{_keyProgrammatic=false;}
     rhythm(b.kit);const w=$("waveSeg").querySelector('[data-w="'+b.wave+'"]');if(w)w.click();
-    if(b.space!==TSPACE.pick)window.setSpace(b.space);V.space=b.vs;wildHoles=b.holes;
-    V.m=b.name;V.x=b.x;V.y=b.y;move(b.x,b.y);setBpm(b.bpm);picked=b.picked;die();save();paint();offer('↶ go back',()=>wear(here),12000);}
+    if(b.space!==TSPACE.pick)window.setSpace(b.space);V.space=b.vs;V.set=b.vset;V.was=b.vwas;wildHoles=b.holes;
+    V.m=b.name;V.x=b.x;V.y=b.y;move(b.x,b.y);setBpm(b.bpm);
+    for(const k of b.knobs){centre(k.id,+k.v,true);const q=MODS.find(m=>m.id===k.id);if(q)q.c=k.c;if(k.t)$(k.id).dataset.touched=k.t;}   /* the filter and the ring where they were, not where the pad would put them */
+    if(!!drumOn!==b.drums)$("drumBtn").click();if(!!bandOn!==b.band)$("bandBtn").click();picked=b.picked;die();save();paint();offer('↶ go back',()=>wear(here),12000);}
   const die=()=>document.querySelectorAll('[data-mood=surprise]').forEach(b=>{b.dataset.deep=deep;const w=b.querySelector('span')||b.parentElement.querySelector('.psLbl');if(w)w.textContent=deep?'weirder':'surprise';
       if(b.hasAttribute('aria-label'))b.setAttribute('aria-label',deep?'weirder':'surprise');});
   function mood(name){const was=name==='surprise'&&S.playing&&!tankWaits()?band():null,any=()=>MOODS[Math.floor(Math.random()*MOODS.length)];
@@ -12172,7 +12200,9 @@ const MOODS=[
     _keyProgrammatic=true;try{const sc=$("scale");sc.value=m.scale;sc.dispatchEvent(new Event('change'));}finally{_keyProgrammatic=false;}   /* the key can still travel */
     rhythm(m.kit);
     const w=$("waveSeg").querySelector('[data-w="'+m.wave+'"]');if(w)w.click();
-    if(m.space||V.space){window.setSpace(m.space||'auto');V.space=!!m.space;}   /* only a space a mood set is taken back */
+    if(V.space&&V.set&&TSPACE.pick!==V.set)V.space=false;   /* picked by hand since: it stays */
+    if(m.space&&!V.space)V.was=TSPACE.pick;
+    if(m.space||V.space){window.setSpace(m.space||V.was);V.space=!!m.space;V.set=m.space||'';}   /* only a space a mood set is taken back, to the one before it */
     V.m=name;V.x=m.x;V.y=m.y;setBpm(m.bpm);move(m.x,m.y);picked=true;
     if(!drumOn)$("drumBtn").click();if(!bandOn)$("bandBtn").click();if(!S.playing)setPlaying(true);
     die();save();paint();if(was)offer('↶ go back',()=>wear(was),12000);}
@@ -12191,7 +12221,7 @@ const MOODS=[
     if(keep)try{localStorage.setItem(UI,v);}catch(e){}
     try{placeStudioBar();window.dispatchEvent(new Event('resize'));}catch(e){}}
   document.querySelectorAll('#uiSeg button').forEach(b=>b.addEventListener('click',()=>ui(b.dataset.ui,true)));
-  try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y)){V.x=cl(o.x);V.y=cl(o.y);V.space=o.s===true;wildHoles=o.h===true&&TSPACE.pick==='portal';
+  try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Number.isFinite(o.x)&&Number.isFinite(o.y)){V.x=cl(o.x);V.y=cl(o.y);V.space=o.s===true;if(SPACES.includes(o.ss))V.set=o.ss;if(SPACES.includes(o.sw))V.was=o.sw;wildHoles=o.h===true&&TSPACE.pick==='portal';
     wildShape=o.w===true&&IMP_NAMES.includes(String(S.shape))&&[...$("shape").options].some(q=>q.value===o.ws);if(wildShape){wildWas=o.ws;wildPin=o.wp===true;}
     V.m=String(o.m||'');picked=!!V.m;light(false);
     const m=MOODS.find(q=>q.n===V.m);   /* the rhythm is not kept over a visit (it opens on pop): the mood brings its own back */
@@ -12199,6 +12229,7 @@ const MOODS=[
   let v='vibes';try{if(localStorage.getItem(UI)==='all')v='all';}catch(e){}
   paintPad();ui(v);paint();window._setUI=ui;
 }catch(e){console.warn('vibes skipped:',e);}})();
+if(typeof doodPaper==='function')doodPaper();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
 </script>
 <!-- LEARN LAB: the tank-driven curriculum. This is the one that runs. -->

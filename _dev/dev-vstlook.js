@@ -92,7 +92,9 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
     return {n:v.length,bad,tabs:document.getElementById('tabs').checkVisibility(),pad:document.getElementById('vibePad').checkVisibility()};});
   let s=await see();ok(s.n<=24&&!s.bad.length&&!s.tabs&&s.pad,`7. ${w}x${h}: opens on vibes, ${s.n} controls, all whole and on the screen`+(s.bad.length?' ('+s.bad.join(' | ')+')':''));
   await p.screenshot({path:path.join(os.tmpdir(),'vstvibes-'+w+'.png')});
-  if(w===1440){const re=await p.evaluate(()=>{ST.p[80]=3;__sent=[];document.querySelector('#moods [data-mood=sunny]').click();return __sent.includes('p 80 0');});ok(re,'7. the window reopened on an impossible shape the die left: a mood takes it back');
+  if(w===1440){const re=await p.evaluate(()=>{ST.p[80]=3;__sent=[];const c=n=>document.querySelector('#moods [data-mood='+n+']').click();c('sunny');const hand=!__sent.some(q=>/^p 80 /.test(q));ST.p[80]=0;for(let i=0;i<3;i++)c('surprise');return {hand,left:ST.p[80]};});
+   await p.reload();await p.waitForTimeout(1200);const rb=await p.evaluate(v=>{ST.p[80]=v;ST.p[8]=0;__sent=[];document.querySelector('#moods [data-mood=sunny]').click();return __sent.includes('p 80 0');},re.left);
+   ok(re.hand&&re.left>0&&rb,'7. an impossible shape picked by hand stays through a mood ('+re.hand+'); one the die left goes, even after the window is reopened ('+rb+')');
    const r=await p.evaluate(()=>MOODS.map(m=>{window.__sent=[];document.querySelector('#moods [data-mood='+m.n+']').click();const P={};for(const q of __sent){const x=String(q).match(/^p (\d+) (.+)$/);if(x)P[x[1]]=+x[2];}
      for(const f of extraPainters)f();return {n:m.n,ok:BYID[2].opts[P[2]]===SCALE_WORD[m.scale]&&BYID[42].opts[P[42]]===m.kit&&BYID[20].opts[P[20]]===m.wave&&Math.abs(P[47]-m.x)<.01&&P[28]>.2&&P[40]===1&&P[41]===1&&(!m.space||BYID[8].opts[P[8]]===m.space),lit:[...document.querySelectorAll('#moods .on')].map(b=>b.dataset.mood).join()};}));
    const no=r.filter(q=>!q.ok||q.lit!==q.n);ok(r.length===7&&!no.length,'7. every mood sends its scale, rhythm, wave and pad spot, and is the lit one'+(no.length?': not '+no.map(q=>q.n+'/'+q.lit).join(', '):''));

@@ -2132,6 +2132,28 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       dev-look3d, dev-goolook (red on 6650af6 too). dev-mix sits on two limits (samba 6b -6.0 dB, march kick -2.9 LU): no control run.
       dev-vstparity and dev-vstmelody green, new web-stats committed. Plugin 26 of 26.
 
+  - 2026-12-24, fourth pass: DRAW ANYTHING AND IT RINGS (ADR 0021; Flah: "surprise me and hallucinate the craziest most badass
+    shit u dont think conceivable and try it out"). Site only. sw v193. New files: doodle.js (the sums; also its own worker),
+    doodle-ui.js (the tank's hooks, the picture, the paper).
+    * DRAW (play: beside the notes toggle; studio: under the vibe pad, or in the shape card in advanced) opens a paper with six
+      crayons. The scribble's filled outline is the tank. Lift the crayon and the drawing so far is heard.
+    * THE SOUND is solved from the shape: a drum skin held at that edge, 16 modes, each wall as loud in each mode as the skin moves
+      there. Proof: the two shapes of Gordon, Webb & Wolpert (1992) that sound the same do, within 1.4 cents.
+    * THE PICTURE is the same modes slowed: pink up, blue down, on a tilted skin; the crayon lines ride it. A flick whirls it.
+    * ITS OWN NOTES (off by default): a scale made of the drawing's pitches, SCALES.doodle, there only once something is drawn.
+    * Kept on the device, in songs and links. Its walls never open. The app runs without doodle.js.
+    * THE REVIEW (11 bugs, all fixed; dev-doodletank 9, dev-kept 8, dev-vstlook 7): the paper owns every key while it is open; its own
+      notes re-map the walls and the home chord; a reload keeps tank and scale (doodBoot runs before the saved controls); a friend's
+      link never writes over yours (slimehedron-doodle = the tank's, slimehedron-doodle-mine = the last made here); a sketch never
+      costs the tank its sound. Older: go back brings the drums and band switches and the filter; the die gives a hand-picked space
+      back; a press slid off play no longer eats the next pause; the plugin's moods keep an impossible shape picked by hand.
+    * The plugin's window test runs on a hidden desktop (CreateDesktop), so nothing opens over what Flah is doing.
+    * SWEEP: red here and on 7e2d458 alike: dev-look3d, dev-goolook, dev-slimeflow 1 [2d 6], dev-perfmode's notice time,
+      dev-harmony [play] (new 2 of 6, old 1 of 6: flaky, not chased). dev-daw "50%" is a small random sample. dev-crowding: the
+      landscape worm, 4 px. Red with no control run: dev-autoadjust (red in earlier passes), dev-mix (samba's presence -5.9 against
+      -6 in one run, march's loudest hit at its 3 LU limit in the other).
+    * NOT DONE: the plugin and the FM-1 (see the ADR). Nobody has heard it: levels are measured, taste is not.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

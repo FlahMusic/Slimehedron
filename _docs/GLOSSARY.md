@@ -53,6 +53,9 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   with the textbook arrows; 3D draws the real surface on the canvas (the GPU tank stands down). The Klein bottle's and
   the torus's notes are **floating bars** (struck from either side). The Penrose stairs' steps are **Shepard tones** (one
   pitch class in every octave under a fixed bell), so a lap of whole octaves climbs for ever.
+- **Drawn tank** / **drawing** (site, ADR 0021, `DOOD`, `doodle.js`, `doodle-ui.js`): the tank made of what a person drew. Its **skin** is a drum skin of that
+  shape; its **modes** (how the skin can shake) are the sound of every wall and the picture of the **shake**. **Its own notes**: the scale made of those
+  same pitches (`SCALES.doodle`, there only once something is drawn). The **paper** (`#doodSheet`): where it is drawn. Not an impossible shape.
 - **View**: 3D (default) or 2D, a look, not a speed setting. The tank has one render look, glass (ADR 0012); the page's crayon art is
   not a tank look.
 - **Ball / note**: a bouncing note. It plays when it hits a wall. **Shot** balls (`mute:1`) don't re-play their first hit.

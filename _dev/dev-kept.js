@@ -6,11 +6,12 @@
 //    4. a shape picked by hand after the die stays; a pinned shape comes back pinned; after a reload a mood still undoes the die
 //    5. the first roll can be taken back, with no mood ever tapped
 //    6. learn: the any-scale menu outlives the turns; no pile of drums after a hidden tab; Space taps the slime
+//    8. (the next review) go back brings the drums switch and the filter; a hand-picked space outlives the die; a press that slid off play
 //    7. the phone sheet's x is on the sheet's top edge
 // ============================================================================================
 process.env.SLIME_UI='vibes';
 const {launch}=require('./browser');const FAIL=[];const ok=(c,m)=>{console.log((c?'  PASS  ':'  FAIL  ')+m);if(!c)FAIL.push(m);};
-(async()=>{const b=await launch(),U='http://127.0.0.1:8765/index.html';
+(async()=>{const b=await launch(),U=(process.env.SLIME_URL||'http://127.0.0.1:8765')+'/index.html';   // SLIME_URL: another copy, for a control run
  const open=async(q,w=1440,h=900,seen=true)=>{const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<900}),p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
   await p.addInitScript(s=>{for(const k of ['slimehedron-coach','slimehedron-coach-studio'])localStorage.setItem(k,'1');if(s)localStorage.setItem('slimehedron-tapped','1');},seen);await p.goto(U+q);await p.waitForTimeout(2000);return p;};
  const done=async(p,n)=>{ok(!p.errs.length,n+'. no page errors '+p.errs.slice(0,2));await p.context().close();};
@@ -47,4 +48,10 @@ const {launch}=require('./browser');const FAIL=[];const ok=(c,m)=>{console.log((
   ok(/^1/.test(hit),'6. Space on the big one counts: '+hit);await done(p,6);}
  {const p=await open('?m=studio',390,844);await p.waitForTimeout(600);const r=await p.evaluate(()=>{const a=document.querySelector('aside').getBoundingClientRect(),m=$('menuBtn').getBoundingClientRect(),q=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules];}catch(e){return [];}});
    const vh=JSON.stringify(q.map(x=>x.cssText).filter(t=>/#menuBtn/.test(t)&&/--sheet/.test(t)));return {gap:Math.round(m.top+m.height/2-a.top),vh:/100vh/.test(vh)};});ok(Math.abs(r.gap)<=4&&!r.vh,'7. the x is on the edge, measured from the sheet\'s own foot '+JSON.stringify(r));await done(p,7);}
+ await Promise.all([async()=>{const p=await open('?m=studio');const st=()=>p.evaluate(()=>[!!drumOn,!!bandOn,(+$('cut').value).toFixed(2),TSPACE.pick].join());
+  await mood(p,'sunny');await p.evaluate(()=>{setSpace('curved');if(drumOn)$('drumBtn').click();S.slimeMode&&$('slimeBig').click();const e=$('cut');e.value=+e.min+(+e.max-+e.min)*.9;e.dispatchEvent(new Event('input',{bubbles:true}));});await p.waitForTimeout(200);const a=await st();
+  await mood(p,'surprise');await p.waitForTimeout(200);const m=await st();await p.click('#offer');await p.waitForTimeout(250);const c=await st();ok(a===c&&a!==m&&a.startsWith('false'),'8. go back: '+a+' / rolled '+m+' / back '+c);
+  for(let i=0;i<2;i++)await mood(p,'surprise');await mood(p,'party');const s=await p.evaluate(()=>TSPACE.pick);ok(s==='curved','8. curved picked by hand, the die twice, party: '+s);await done(p,8);},
+ async()=>{const p=await open('?m=play',1440,900,false);const q=await p.locator('#playBtn').boundingBox();await p.mouse.move(q.x+q.width/2,q.y+q.height/2);await p.mouse.down();await p.waitForTimeout(60);await p.mouse.move(q.x+q.width/2,q.y-200);await p.mouse.up();await p.waitForTimeout(300);
+  await p.evaluate(()=>{document.querySelector('#psWaves [data-mood=spooky]').click();if(!S.playing)setPlaying(true);});await p.waitForTimeout(400);await p.evaluate(()=>$('playBtn').click());await p.waitForTimeout(300);const s=await p.evaluate(()=>S.playing);ok(!s,'8. a press slid off play, then a click from the keyboard (as Space in studio does) pauses at once');await done(p,8);}].map(f=>f()));
  await b.close();console.log(FAIL.length?FAIL.length+' FAILED':'ALL PASS');process.exit(FAIL.length?1:0);})().catch(e=>{console.log('  FAIL  crashed: '+e.message);process.exit(1);});
