@@ -173,6 +173,13 @@ impl Lead {
         self.key = key as i16;
         self.bend = bend;
         self.bend_now = bend;
+        // struck with the wheel already held: bent from its first sample
+        self.o.detune = self.detune + bend;
+        if let Some(s) = self.sub.as_mut() { s.detune = bend; }
+    }
+    /// How soon this voice may be taken for a new note: the oldest first, but a key still held down last of all.
+    pub fn claim(&self) -> f64 {
+        if self.key >= 0 && !self.pedal { self.t + 1e9 } else { self.t }
     }
     /// The key came up at `t`: the note fades from where it is, in its own release (after its attack, however short the tap).
     pub fn let_go(&mut self, t: f64) {

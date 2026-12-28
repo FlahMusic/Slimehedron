@@ -2171,6 +2171,20 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       the limit is 0.03); dev-harmony [play] red in the sweep, green twice on its own; dev-mix samba's drums at -6.0 against -6.
     * NOT DONE: nobody has listened to it. The FM-1 has no drawing.
 
+  - 2026-12-28 (second): THE PLUGIN PLAYS WITH THE DAW (ADR 0024; Flah: "most magical and fluid experience possible in the VST version ...
+    midi capabilities ... separate the audio channels"). Plugin only. sw v195 (the zip). Built on branch vst-magic; backup tag
+    backup-2026-12-28 is the commit before it.
+    * OUTPUTS: Mix, Melody, Drums, Bass, Chords; param 86 moves the parts onto theirs. MIDI: live out (it had NEVER left the VST3: the
+      wrapper dropped it), a file of the last 8 bars dragged off a band slime, held keys / pedal / bend / mod wheel in.
+    * vst/vst3/patch-wrapper.cmake: seven holes in clap-wrapper 0.9.1, each with its reason. The two worst: a DAW that sends beats but no bar
+      line left the band on beat 0; the bar number was always 0. "Reset to default" on a menu landed on the wrong choice.
+    * THE WINDOW: ui/goo.js draws the slime on the graphics card (a full tank here: 30 -> 60 frames a second), four band slimes, one hint at a
+      time, a keyboard that holds and slides, a DAW tab. Vibes lost 4 controls, the minis and the hint line.
+    * THE REVIEW (10 bugs, all fixed, tests for 1 to 6): the wheel fully up bent fully down; a pedal full of notes silenced the tank; a loop a
+      sample off its bar line put an empty bar in the MIDI file; stop did not stop the tank after a tap; and so on.
+    * PROOF: core 149, plugin 17, the built VST3 as a DAW 39, dev-vstband 21 (new), dev-vstlook, dev-vstdraw. CPU as before (~10%).
+    * NOT CHECKED BY A MACHINE: a real drag into a real DAW, how it sounds, the DAW steps in the README on a real DAW (looked up, not tried).
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

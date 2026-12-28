@@ -61,7 +61,7 @@ fn track(name: &str, mut ev: Vec<(u32, u8, Vec<u8>)>, end: u32) -> Vec<u8> {
 impl Take {
     /// The audio thread's hand-over after a block (never allocates: the oldest go).
     pub fn add(&mut self, notes: impl Iterator<Item = Played>, now: f64, bpm: f64, meter: (u32, u32)) {
-        if now < self.now { self.notes.clear(); } // the engine started over: its count did too
+        if now < self.now - 1.0 { self.notes.clear(); } // the engine started over: its count did too
         for n in notes {
             if self.notes.len() == KEEP { self.notes.pop_front(); }
             self.notes.push_back(n);

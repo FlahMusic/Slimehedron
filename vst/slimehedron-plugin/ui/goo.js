@@ -8,7 +8,7 @@ const GOO=(()=>{
   const cv=document.getElementById('goo'),MAX=2048,SHRINK=3;let how='';try{how=localStorage.getItem('slime-gl')||'';}catch(e){}   // (for the tests: 'any' takes a software one, 'off' none)
   const G={on:false,draw(){},clear(){},hit(){}};
   const gl=cv&&how!=='off'&&cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,failIfMajorPerformanceCaveat:how!=='any'});
-  if(!gl||!gl.getExtension('EXT_color_buffer_float'))return G;
+  if(!gl)return G;
   const calm=matchMedia('(prefers-reduced-motion:reduce)');
   const VS=`#version 300 es
 in vec3 a;uniform vec2 res;uniform float wide;out float k;
@@ -50,7 +50,7 @@ void main(){vec2 d=px;
   const prog=(v,f)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error('goo: '+gl.getShaderInfoLog(h));gl.attachShader(p,h);}
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null;const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const q=gl.getActiveUniform(p,i).name.replace('[0]','');u[q]=gl.getUniformLocation(p,q);}return {p,u};};
   let A,B,vb,qb,tex,fb,bg,art=null,fw=0,fh=0,dirty=false;const pts=new Float32Array(MAX*3),hits=[],hv=new Float32Array(24),bv=new Float32Array(30);
-  function setup(){A=prog(VS,FS);B=prog(VQ,FQ);if(!A||!B)return false;vb=gl.createBuffer();qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  function setup(){if(!gl.getExtension('EXT_color_buffer_float'))return false;   /* (asked for again after a lost context) */A=prog(VS,FS);B=prog(VQ,FQ);if(!A||!B)return false;vb=gl.createBuffer();qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     tex=gl.createTexture();fb=gl.createFramebuffer();bg=gl.createTexture();fw=fh=0;gl.bindTexture(gl.TEXTURE_2D,bg);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([200,240,225,255]));if(art)page(art);return true;}
   function page(im){art=im;gl.bindTexture(gl.TEXTURE_2D,bg);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);}
   function field(){fw=Math.max(1,Math.ceil(cv.width/SHRINK));fh=Math.max(1,Math.ceil(cv.height/SHRINK));gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,fw,fh,0,gl.RGBA,gl.HALF_FLOAT,null);

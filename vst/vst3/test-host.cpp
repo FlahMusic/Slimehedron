@@ -77,7 +77,7 @@ enum Outs { kAll, kNoChannels, kOnlyMain };
 // One fresh instance per render, so a note cannot leak from one check into the next.
 static int g_latency = -1, g_params = -1;
 static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid, int key, int noteAt, int blocks, bool playing = false,
-                     std::vector<std::pair<const char*, double>> set = {}, Outs outs = kAll, bool barLine = false)
+                     std::vector<std::pair<const char*, double>> set = {}, Outs outs = kAll, bool barLine = false, double wheel = -1)
 {
   Render out;
   HostApplication host;
@@ -122,6 +122,15 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
         int32 at = 0;
         if (auto* q = changes.addParameterData(pi.id, at)) q->addPoint(0, s.second, at);
       }
+  }
+  // the pitch wheel, where the DAW finds it (IMidiMapping), from the first block
+  if (wheel >= 0)
+  {
+    FUnknownPtr<IMidiMapping> map(comp);
+    ParamID id = 0;
+    int32 at = 0;
+    if (map && map->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultOk)
+      if (auto* q = changes.addParameterData(id, at)) q->addPoint(0, wheel, at);
   }
   EventList events, sent(4096);
   for (int b = 0; b < blocks; ++b)
@@ -285,6 +294,12 @@ int main(int argc, char** argv)
   }
   else
     check(false, "the song rendered");
+  // the wheel through the DAW: two semitones each way, A4 struck with it held
+  auto wheelUp = render(factory, ci.ID(), 69, 1300, 60, false, {}, kAll, false, 1.0);
+  auto wheelMid = render(factory, ci.ID(), 69, 1300, 60, false, {}, kAll, false, 0.5);
+  auto wheelDown = render(factory, ci.ID(), 69, 1300, 60, false, {}, kAll, false, 0.0);
+  int kd = strongestKey(wheelDown.l, 1300 + g_latency + 2400, 1300 + g_latency + 12000), km = strongestKey(wheelMid.l, 1300 + g_latency + 2400, 1300 + g_latency + 12000), ku = strongestKey(wheelUp.l, 1300 + g_latency + 2400, 1300 + g_latency + 12000);
+  check(kd == 67 && km == 69 && ku == 71, "the pitch wheel: down, middle, up (" + std::to_string(kd) + " " + std::to_string(km) + " " + std::to_string(ku) + ")");
   // MIDI out, as a MIDI track after the plugin gets it: every part on its channel (melody 1, drums 2, bass 3, chords 4)
   check(song.ons[0] > 0 && song.ons[1] > 0 && song.ons[2] > 0 && song.ons[3] > 0,
         "its notes reach the DAW's MIDI (melody " + std::to_string(song.ons[0]) + ", drums " + std::to_string(song.ons[1]) + ", bass " +

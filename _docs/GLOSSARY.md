@@ -148,6 +148,10 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **MIDI tuning** (plugin, param 82): how MIDI out carries the exact pitch: **rounded** (nearest key), **MPE** (a channel
   and a pitch bend per note), **MTS-ESP** (ODDSound's microtuning link: the plugin is the **tuning master** and retunes
   the keys of the synths listening).
+- **Parts** (plugin, param 86): melody, drums, bass and chords, each on an **output** of its own when "separate parts" is on. The **mix** is the first output.
+- **Band slimes** (plugin window, `.pal`): four, one a part, beside the tank. A tap hushes the part, a drag takes its MIDI. Not the minis.
+- **Take** (plugin, `take.rs`): the last eight bars as they were played, handed over as a MIDI file. Not the FM-1's **Loop**, not audio.
+- **Free play** (plugin): the tank going on by itself for 12 s after a touch while the DAW is stopped.
 - **Asleep** (plugin): stopped, nothing ringing for half a second: the engine outputs silence and skips its work.
 
 ## The work (how a change gets made: `.claude/CLAUDE.md` has the full loop)

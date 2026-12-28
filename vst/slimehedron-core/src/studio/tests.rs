@@ -920,3 +920,66 @@ fn a_loop_in_the_daw_keeps_the_notes_in_order_and_in_the_bar() {
     assert!(b[0].take >= at - 1e-6 && st.take > at, "the take went back in time");
     assert!(((st.take - beat) / 4.0 - ((st.take - beat) / 4.0).round()).abs() < 1e-6, "the take lost its place in the bar");
 }
+
+/// zero crossings a second
+fn hz_of(x: &[f32]) -> f64 {
+    x.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count() as f64 / (x.len() as f64 / SR)
+}
+
+#[test]
+fn a_key_struck_with_the_wheel_held_is_bent_from_the_start() {
+    let mut st = Studio::new(SR, 7);
+    st.s.slime = false;
+    st.s.lead.sus = 0.8;
+    st.changed();
+    let (l, _, _) = render(&mut st, 1.0, false, 100.0, &mut 0.0, &[(0, InEv::Bend(1.0)), (10, InEv::NoteOn { at: 0, key: 69, vel: 0.9 })]);
+    let f = hz_of(&l[l.len() - 24000..]);
+    assert!((f - 493.9).abs() < 5.0, "{f} Hz");
+}
+
+#[test]
+fn a_pedal_full_of_notes_leaves_room_for_the_tank_and_keeps_the_newest() {
+    let mut st = Studio::new(SR, 7);
+    st.s.slime = false;
+    st.s.lead.sus = 0.6;
+    st.changed();
+    let mut beat = 0.0;
+    let mut ev = vec![(0, InEv::Pedal { at: 0, on: true })];
+    for k in 0..NLEAD { ev.push((k, InEv::NoteOn { at: 0, key: 30 + k as u8, vel: 0.5 })); ev.push((k, InEv::NoteOff { at: 1, key: 30 + k as u8 })); }
+    render(&mut st, 1.0, false, 100.0, &mut beat, &ev);
+    st.wall_hit = None;
+    st.play_lead(0.0, 100.0, 0.5, None, true, st.now, 0.0);
+    assert!(st.midi_q.iter().any(|e| e.1 == CH_MEL && e.4), "the pedal silenced the tank");
+    render(&mut st, 0.2, false, 100.0, &mut beat, &[(0, InEv::NoteOn { at: 0, key: 100, vel: 0.5 }), (3, InEv::NoteOn { at: 0, key: 101, vel: 0.5 })]);
+    assert!(st.leads.iter().any(|v| v.on && v.key == 100) && st.leads.iter().any(|v| v.on && v.key == 101), "a new key cut the last one off");
+    render(&mut st, 6.0, false, 100.0, &mut beat, &[(0, InEv::AllOff { at: 0 })]);
+    assert!(st.asleep(), "all notes off left something on");
+}
+
+#[test]
+fn a_loop_a_sample_off_the_bar_line_adds_no_empty_bar() {
+    // (110 bpm: a block is no round part of a beat, so the DAW wraps mid-bar-line, as it does)
+    let mut st = Studio::new(SR, 7);
+    let mut beat = 0.0;
+    let per = BLOCK as f64 / SR * 110.0 / 60.0;
+    let blocks = (8.0 / per).ceil() as usize;
+    for _ in 0..4 {
+        render(&mut st, blocks as f64 * BLOCK as f64 / SR + 1e-9, true, 110.0, &mut beat, &[]);
+        beat = 0.0;
+    }
+    render(&mut st, 0.1, true, 110.0, &mut beat, &[]);
+    assert!((st.take - 32.0).abs() < 0.5, "four turns of a two-bar loop took {} beats", st.take);
+}
+
+#[test]
+fn a_note_that_ends_after_the_stop_ends_in_the_take_and_the_tank_stops_with_the_daw() {
+    let mut st = Studio::new(SR, 7);
+    let mut beat = 0.0;
+    render(&mut st, 0.3, false, 100.0, &mut beat, &[]);
+    st.tap(CX, CY);
+    render(&mut st, 4.0, true, 100.0, &mut beat, &[]);
+    render(&mut st, 0.5, false, 100.0, &mut beat, &[]);
+    assert!(!st.free_was, "a tap from before play kept the tank going after stop");
+    let (on, off) = (st.played.iter().filter(|p| p.on).count(), st.played.iter().filter(|p| !p.on).count());
+    assert!(on > 10 && on == off, "{on} notes began, {off} ended");
+}

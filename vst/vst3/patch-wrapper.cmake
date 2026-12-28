@@ -1,4 +1,4 @@
-# Six holes in clap-wrapper v0.9.1 that Slimehedron falls into, closed in the downloaded source before it is compiled
+# Seven holes in clap-wrapper v0.9.1 that Slimehedron falls into, closed in the downloaded source before it is compiled
 # (cmake -P, run in the wrapper's folder; running it twice changes nothing; a new wrapper version that moved the code stops
 # the build here instead of shipping without them). ADR 0024.
 #   1. MIDI the plugin sends (CLAP_EVENT_MIDI) was thrown away: nothing Slimehedron played ever reached a DAW's MIDI track.
@@ -126,4 +126,28 @@ swap(src/detail/vst3/parameter.cpp
 [=[
     v.stepCount = steps;
     v.defaultNormalizedValue = (info->default_value - info->min_value) / float(steps);
+]=])
+
+#   7. a wheel pushed all the way up came in as one step past the top, which reads as all the way DOWN; and it rested at the bottom.
+swap(src/detail/vst3/process.cpp
+[=[
+                auto val = (uint16_t)param->asClapValue(value);
+                n.midi.data[0] = 0xE0 | param->channel;  // $Ec]=]
+[=[
+                auto val = (uint16_t)std::min(16383.0, param->asClapValue(value));
+                n.midi.data[0] = 0xE0 | param->channel;  // $Ec]=])
+swap(src/detail/vst3/process.cpp
+[=[
+                n.midi.data[1] = param->controller;
+                n.midi.data[2] = param->asClapValue(value);]=]
+[=[
+                n.midi.data[1] = param->controller;
+                n.midi.data[2] = (uint8_t)std::min(127.0, param->asClapValue(value));]=])
+swap(src/detail/vst3/parameter.cpp
+[=[
+    v.stepCount = 16384;
+]=]
+[=[
+    v.stepCount = 16384;
+    v.defaultNormalizedValue = 0.5;
 ]=])

@@ -88,8 +88,11 @@ pub struct Instance {
     mts: mts::Master,
     mts_asked: std::sync::atomic::AtomicBool,
     mts_tried: bool,
-    /// parameters a hand on the window is moving: blocks left until the host is told it let go (0: still)
+    /// parameters a hand on the window is moving: samples left until the host is told it let go (0: still)
     moving: Vec<u32>,
+    /// the key held on the window's keyboard, and whether the window was open last block
+    win_key: Option<u8>,
+    gui_was: bool,
 }
 
 /// # Safety
@@ -291,10 +294,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
                             1 => i.inev.push(InEv::Mod(m.data[2] as f32 / 127.0)),
                             64 => i.inev.push(InEv::Pedal { at, on: m.data[2] >= 64 }),
                             // all sound off, all notes off: the keys and the pedal come up
-                            120 | 123 => {
-                                i.inev.push(InEv::Pedal { at, on: false });
-                                for key in 0..128 { i.inev.push(InEv::NoteOff { at, key }); }
-                            }
+                            120 | 123 => i.inev.push(InEv::AllOff { at }),
                             _ => {}
                         }
                     }
@@ -330,14 +330,23 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
             Cmd::Seed(x, y) => {
                 st.seed(x, y);
             }
-            Cmd::NoteOff(k) => i.inev.push(InEv::NoteOff { at: 0, key: k }),
+            Cmd::NoteOff(k) => {
+                i.win_key = None;
+                i.inev.push(InEv::NoteOff { at: 0, key: k });
+            }
             Cmd::Note(k) => {
                 if i.inev.len() < 1024 {
+                    i.win_key = Some(k);
                     i.inev.push(InEv::NoteOn { at: 0, key: k, vel: 0.8 });
                 }
             }
         }
     }
+    // the window closed with a key of its keyboard down: nobody is left to let it go
+    if i.shared.hwnd.load(Ordering::Relaxed) == 0 && i.gui_was {
+        if let Some(k) = i.win_key.take() { i.inev.push(InEv::NoteOff { at: 0, key: k }); }
+    }
+    i.gui_was = i.shared.hwnd.load(Ordering::Relaxed) != 0;
     // render, MAXBLOCK at a time (the host's clock moves on inside a long block)
     i.outev.clear();
     let mut done = 0;
@@ -430,7 +439,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
                 space_id: CLAP_CORE_EVENT_SPACE_ID, type_, flags: 0 }, param_id: id };
             push(oe, &g.header);
         };
-        let hold = (i.sr * 0.3 / n.max(1) as f64).ceil().max(1.0) as u32;
+        let hold = (i.sr * 0.3) as u32; // samples: blocks can be any length
         for (k, p) in table().iter().enumerate() {
             if i.shared.to_host[k].swap(false, Ordering::Relaxed) {
                 if i.moving[k] == 0 { gesture(CLAP_EVENT_PARAM_GESTURE_BEGIN, p.id); }
@@ -442,7 +451,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
                 };
                 push(oe, &e.header);
             } else if i.moving[k] > 0 {
-                i.moving[k] -= 1;
+                i.moving[k] = i.moving[k].saturating_sub(n.max(1) as u32);
                 if i.moving[k] == 0 { gesture(CLAP_EVENT_PARAM_GESTURE_END, p.id); }
             }
         }
@@ -572,9 +581,19 @@ unsafe extern "C" fn params_from_text(_p: *const clap_plugin, id: clap_id, t: *c
         None => false,
     }
 }
-unsafe extern "C" fn params_flush(p: *const clap_plugin, inp: *const clap_input_events, _out: *const clap_output_events) {
+unsafe extern "C" fn params_flush(p: *const clap_plugin, inp: *const clap_input_events, out: *const clap_output_events) {
     // the host changes parameters while we are not processing: just the values (the engine picks them up next block)
     let i = inst(p);
+    // stopped with a control still "held": let go of it here
+    if let Some(push) = out.as_ref().and_then(|o| o.try_push) {
+        for (k, d) in table().iter().enumerate() {
+            if std::mem::take(&mut i.moving[k]) > 0 {
+                let g = clap_event_param_gesture { header: clap_event_header { size: std::mem::size_of::<clap_event_param_gesture>() as u32, time: 0,
+                    space_id: CLAP_CORE_EVENT_SPACE_ID, type_: CLAP_EVENT_PARAM_GESTURE_END, flags: 0 }, param_id: d.id };
+                push(out, &g.header);
+            }
+        }
+    }
     if inp.is_null() {
         return;
     }
@@ -735,6 +754,8 @@ unsafe extern "C" fn factory_create(_f: *const clap_plugin_factory, host: *const
         mts_asked: std::sync::atomic::AtomicBool::new(false),
         mts_tried: false,
         moving: vec![0; table().len()],
+        win_key: None,
+        gui_was: false,
     }));
     (*b).clap.plugin_data = b as *mut c_void;
     &(*b).clap

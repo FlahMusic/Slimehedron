@@ -254,13 +254,15 @@ pub enum InEv {
     NoteOff { at: usize, key: u8 },
     /// the sustain pedal, the pitch wheel (-1..1: two semitones each way), the mod wheel (0..1: vibrato)
     Pedal { at: usize, on: bool },
+    /// every key and the pedal up
+    AllOff { at: usize },
     Bend(f32),
     Mod(f32),
 }
 impl InEv {
     /// Its sample in the block (a wheel moves at the block's start; the pitch glides there).
     pub fn at(&self) -> usize {
-        match *self { InEv::NoteOn { at, .. } | InEv::NoteOff { at, .. } | InEv::Pedal { at, .. } => at, _ => 0 }
+        match *self { InEv::NoteOn { at, .. } | InEv::NoteOff { at, .. } | InEv::Pedal { at, .. } | InEv::AllOff { at } => at, _ => 0 }
     }
     /// The same event, `by` samples earlier (a long host block rendered in pieces).
     pub fn sooner(self, by: usize) -> InEv {
@@ -268,6 +270,7 @@ impl InEv {
             InEv::NoteOn { at, key, vel } => InEv::NoteOn { at: at.saturating_sub(by), key, vel },
             InEv::NoteOff { at, key } => InEv::NoteOff { at: at.saturating_sub(by), key },
             InEv::Pedal { at, on } => InEv::Pedal { at: at.saturating_sub(by), on },
+            InEv::AllOff { at } => InEv::AllOff { at: at.saturating_sub(by) },
             e => e,
         }
     }
@@ -594,6 +597,8 @@ pub struct Studio {
     /// every note as it was played (the plugin takes them after each block), and the beats played so far
     pub played: Vec<Played>,
     pub take: f64,
+    /// `take` less the DAW's beat, since the last jump
+    take_off: f64,
     /// the keys sounding now, melody and hands (a bit a MIDI key: the window's keyboard)
     keys_now: [u64; 2],
 }
@@ -721,6 +726,7 @@ impl Studio {
             free_was: false,
             played: Vec::with_capacity(1024),
             take: 0.0,
+            take_off: 0.0,
             keys_now: [0; 2],
             s,
         };
@@ -920,11 +926,11 @@ impl Studio {
     /// playSynth for a note the tank, the sequencer or a hand made
     pub fn play_lead(&mut self, cents: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64) {
         let wall = self.wall_hit.take();
-        let busy = self.leads.iter().filter(|v| v.sounding(self.now)).count();
+        let busy = self.leads.iter().filter(|v| v.sounding(self.now) && v.key < 0).count(); // (held keys and the pedal's never hush the tank)
         if busy > 32 {
             return;
         }
-        let i = Self::free(&mut self.leads, |v| v.sounding(at.min(self.now)), |_| 0.0);
+        let i = Self::free(&mut self.leads, |v| v.sounding(at.min(self.now)), |v| v.claim());
         let f = self.freq(cents);
         let ff = self.mod_level();
         let nl = self.noise1.d.len();
@@ -1378,10 +1384,14 @@ impl Studio {
                 let len = (self.meter.num as f64 * 4.0 / self.meter.den as f64).max(0.25);
                 let from = if tr.bar_beat.is_finite() && self.s.meter == 0 { tr.bar_beat } else { 0.0 };
                 let at = (tr.beat - from).rem_euclid(len);
-                self.take = ((self.take - at) / len - 1e-6).ceil().max(0.0) * len + at;
+                // (a loop's end is a sample or so off the bar line: a hair past it is still on it, not a bar further on)
+                self.take = ((self.take - at - 0.05) / len).ceil().max(0.0) * len + at;
+                self.free_until = -1.0;
+                self.take_off = self.take - tr.beat;
                 self.playing = true;
                 self.relocate(tr.beat);
             }
+            self.take = tr.beat + self.take_off; // the DAW's own beat, through a tempo that moves
             self.beat0 = tr.beat;
             self.t_block = t0;
         } else if self.playing {
@@ -1403,7 +1413,7 @@ impl Studio {
                     let t = t0 + at.min(n) as f64 / sr;
                     let cents = (key as f64 - self.root_now) * 100.0;
                     let v = ((vel as f64) * 127.0).round().clamp(1.0, 127.0);
-                    let i = Self::free(&mut self.leads, |v| v.sounding(t0), |_| 0.0);
+                    let i = Self::free(&mut self.leads, |v| v.sounding(t0), |v| v.claim());
                     let f = 440.0 * 2f64.powf((key as f64 - 69.0) / 12.0);
                     let ff = self.mod_level();
                     let nl = self.noise1.d.len();
@@ -1434,6 +1444,13 @@ impl Studio {
                         let t = t0 + at.min(n) as f64 / sr;
                         for v in self.leads.iter_mut().filter(|v| v.on && v.pedal) { v.let_go(t); }
                     }
+                }
+                InEv::AllOff { at } => {
+                    let t = t0 + at.min(n) as f64 / sr;
+                    self.pedal = false;
+                    self.held.clear();
+                    self.keys_now = [0; 2];
+                    for v in self.leads.iter_mut().filter(|v| v.on && (v.key >= 0 || v.pedal)) { v.let_go(t); }
                 }
                 InEv::Bend(b) => self.wheel = (b as f64).clamp(-1.0, 1.0),
                 InEv::Mod(m) => self.modw = (m as f64).clamp(0.0, 1.0),
@@ -1742,7 +1759,8 @@ impl Studio {
                 let at = (((e.0 - t0) * sr).floor().max(0.0) as usize).min(n.saturating_sub(1));
                 self.mo.note(at, e.1, e.2, e.3, e.4, midi_out);
                 if e.1 == CH_MEL { self.light(e.2, e.4); }
-                if (self.playing || free) && self.played.len() < self.played.capacity() {
+                // a note that ends after the stop still ends
+                if (self.playing || free || !e.4) && self.played.len() < self.played.capacity() {
                     self.played.push(Played { take: self.take + (e.0 - t0).max(0.0) * self.bpm / 60.0, part: e.1, key: e.2, vel: e.3, on: e.4 });
                 }
             } else {
