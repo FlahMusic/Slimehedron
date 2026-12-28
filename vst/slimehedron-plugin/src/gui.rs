@@ -45,6 +45,7 @@ static PAGE: &str = include_str!("../ui/index.html");
 static FILES: &[(&str, &str, &[u8])] = &[
     ("/doodle.js", "text/javascript", include_bytes!("../../../doodle.js")),
     ("/draw.js", "text/javascript", include_bytes!("../ui/draw.js")),
+    ("/goo.js", "text/javascript", include_bytes!("../ui/goo.js")),
     ("/bg.webp", "image/webp", include_bytes!("../../../bg-desktop.webp")),
     ("/logo.png", "image/png", include_bytes!("../../../slimelogo.png")),
     ("/mix-bass.png", "image/png", include_bytes!("../../../mixslime_bass.png")),

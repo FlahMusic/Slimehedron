@@ -9,7 +9,7 @@
 //    3. the tabs sit on one line
 //    4. the crayon art shows: the page's veil is the site's (at most 15% white) and the tank has no card over it
 //    5. every rhythm wears a picture (no bare note sign)
-//    6. the mini slimes stand round the tank and hop on a bar's 1
+//    6. the band's four slimes stand beside the tank, clear of it, and bob to their own part (ADR 0024; dev-vstband for the rest)
 //    7. (ADR 0016) the window opens on vibes: at most 24 controls, all whole, on the screen; every mood sends its scale,
 //       rhythm and wave and lights; the slime drag sends busy and the filter; advanced brings the tabs back and is kept
 //  1-6 are asked of the advanced window (every control). Needs: cargo (vst/), the Playwright the other suites use. Run from the project root: node _dev/dev-vstlook.js
@@ -40,14 +40,14 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   const ctx=await b.newContext({viewport:{width:w,height:h}});const p=await ctx.newPage();
   const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(()=>{window.ipc={postMessage(){}};localStorage.setItem('slime-ui','all');});
-  await p.goto(URL);await p.waitForTimeout(1500);
+  await p.goto(URL);await p.waitForFunction(()=>ST&&ST.p&&FR,null,{timeout:20000});await p.waitForTimeout(600);
   const tabs=await p.$$eval('#tabs button',bs=>bs.filter(b=>b.checkVisibility()).map(b=>b.textContent));
   const cut=[],wrapped=[];
   for(let i=0;i<tabs.length;i++){
    await p.evaluate(i=>[...document.querySelectorAll('#tabs button')].filter(b=>b.checkVisibility())[i].click(),i);
    await p.waitForTimeout(120);
    const r=await p.evaluate(()=>{const cut=[],wrapped=[];
-     for(const e of document.querySelectorAll('button,label,.val,.pill span,select,#left h2,#left h3,#pages h3,.meter,.kn')){
+     for(const e of document.querySelectorAll('button,label,.val,.pill span,select,#left h2,#left h3,#pages h3,.pal span,#tankHint,.kn')){
        if(!e.checkVisibility()||!e.textContent.trim())continue;const r=e.getBoundingClientRect();if(r.width<1)continue;
        // text wider than its box (a menu: its picked option wider than the menu)
        if(e.tagName==='SELECT'){const o=e.options[e.selectedIndex];if(!o)continue;const c=document.createElement('canvas').getContext('2d');const cs=getComputedStyle(e);
@@ -68,17 +68,15 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
       tank:a(t.backgroundColor),tankImg:t.backgroundImage,
       kitsBare:[...document.querySelectorAll('#kits button')].filter(b=>!b.querySelector('img')).map(b=>b.textContent),
       kits:document.querySelectorAll('#kits button').length,
-      minis:[...document.querySelectorAll('#minis img')].filter(i=>i.complete&&i.naturalWidth>0&&i.checkVisibility()).length};});
+      pals:[...document.querySelectorAll('.pal img')].filter(i=>i.complete&&i.naturalWidth>0&&i.checkVisibility()).length};});
   ok(/bg\.webp/.test(look.art)&&look.veil<=0.15&&look.veilImg==='none',`${w}x${h}: the crayon art shows through the page's veil (${Math.round(look.veil*100)}% white)`);
   ok(look.tank===0&&look.tankImg==='none',`${w}x${h}: no card over the art behind the tank`);
   if(w===1440)ok(look.kits>=10&&!look.kitsBare.length,`every rhythm wears a picture (${look.kits} rhythms`+(look.kitsBare.length?', bare: '+look.kitsBare.join(','):'')+')');
   if(w===1440){
-   ok(look.minis>=5,`the mini slimes stand round the tank (${look.minis} loaded)`);
-   // a bar's 1: the frame feed's bar moves on, the minis lift
-   const hop=await p.evaluate(async()=>{FR.playing=1;FR.bar=(FR.bar|0)+7;paintTop();const mi=document.getElementById('minis');const on=mi.classList.contains('hop');
-     let y=1e9;const T=performance.now();while(performance.now()-T<460){await new Promise(r=>requestAnimationFrame(r));y=Math.min(y,mi.firstElementChild.getBoundingClientRect().top);}   /* the top of the hop, whichever frame it is on (one look at 60 ms missed it on a slow frame) */
-     return {on,lift:mi.firstElementChild.getBoundingClientRect().top-y,off:!mi.classList.contains('hop')};});
-   ok(hop.on&&hop.off&&hop.lift>2,`the minis hop on a bar's 1 and land again (lifted ${hop.lift.toFixed(1)} px)`);
+   ok(look.pals===4,`the band's four slimes stand beside the tank (${look.pals} loaded)`);
+   const bob=await p.evaluate(async()=>{const e=[...document.querySelectorAll('.pal img')],h=()=>e.map(i=>i.getBoundingClientRect().height);const f=JSON.parse(JSON.stringify(FR)),feed=l=>{for(let i=0;i<40;i++){FR=Object.assign({},f,{level:l});bandBob();}};
+     feed([0,0,0,0]);const a=h();feed([0,0.4,0,0]);const b=h();return b.map((v,i)=>+(v-a[i]).toFixed(1));});
+   ok(bob[1]>5&&bob.every((v,i)=>i===1||Math.abs(v)<1.5),`loud drums stretch the drums' slime and no other (${bob.join(', ')} px)`);
    await p.screenshot({path:path.join(os.tmpdir(),'vstlook-1440.png')});
   }
   ok(!errs.length,`${w}x${h}: no page errors`+(errs.length?' ('+errs[0]+')':''));
@@ -86,14 +84,14 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
  }
  /* 7. vibes: the default */
  await Promise.all([[1440,900],[960,620]].map(async([w,h])=>{const p=await (await b.newContext({viewport:{width:w,height:h}})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
-  await p.addInitScript(()=>{window.__sent=[];window.ipc={postMessage(m){window.__sent.push(m);}};});await p.goto(URL);await p.waitForTimeout(1500);
+  await p.addInitScript(()=>{window.__sent=[];window.ipc={postMessage(m){window.__sent.push(m);}};});await p.goto(URL);await p.waitForFunction(()=>ST&&ST.p&&FR,null,{timeout:20000});await p.waitForTimeout(600);
   const see=()=>p.evaluate(()=>{const v=[...document.querySelectorAll('button,select,input,[role=slider]')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width>1);
     const bad=v.filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||r.bottom>innerHeight+1||r.left<-1||(e.id!=='vibePad'&&e.scrollWidth>e.clientWidth+1);}).map(e=>e.id||e.textContent.trim());
     return {n:v.length,bad,tabs:document.getElementById('tabs').checkVisibility(),pad:document.getElementById('vibePad').checkVisibility()};});
   let s=await see();ok(s.n<=24&&!s.bad.length&&!s.tabs&&s.pad,`7. ${w}x${h}: opens on vibes, ${s.n} controls, all whole and on the screen`+(s.bad.length?' ('+s.bad.join(' | ')+')':''));
   await p.screenshot({path:path.join(os.tmpdir(),'vstvibes-'+w+'.png')});
   if(w===1440){const re=await p.evaluate(()=>{ST.p[80]=3;__sent=[];const c=n=>document.querySelector('#moods [data-mood='+n+']').click();c('sunny');const hand=!__sent.some(q=>/^p 80 /.test(q));ST.p[80]=0;for(let i=0;i<3;i++)c('surprise');return {hand,left:ST.p[80]};});
-   await p.reload();await p.waitForTimeout(1200);const rb=await p.evaluate(v=>{ST.p[80]=v;ST.p[8]=0;__sent=[];document.querySelector('#moods [data-mood=sunny]').click();return __sent.includes('p 80 0');},re.left);
+   await p.reload();await p.waitForFunction(()=>ST&&ST.p&&FR,null,{timeout:20000});await p.waitForTimeout(400);const rb=await p.evaluate(v=>{ST.p[80]=v;ST.p[8]=0;__sent=[];document.querySelector('#moods [data-mood=sunny]').click();return __sent.includes('p 80 0');},re.left);
    ok(re.hand&&re.left>0&&rb,'7. an impossible shape picked by hand stays through a mood ('+re.hand+'); one the die left goes, even after the window is reopened ('+rb+')');
    const r=await p.evaluate(()=>MOODS.map(m=>{window.__sent=[];document.querySelector('#moods [data-mood='+m.n+']').click();const P={};for(const q of __sent){const x=String(q).match(/^p (\d+) (.+)$/);if(x)P[x[1]]=+x[2];}
      for(const f of extraPainters)f();return {n:m.n,ok:BYID[2].opts[P[2]]===SCALE_WORD[m.scale]&&BYID[42].opts[P[42]]===m.kit&&BYID[20].opts[P[20]]===m.wave&&Math.abs(P[47]-m.x)<.01&&P[28]>.2&&P[40]===1&&P[41]===1&&(!m.space||BYID[8].opts[P[8]]===m.space),lit:[...document.querySelectorAll('#moods .on')].map(b=>b.dataset.mood).join()};}));
@@ -107,7 +105,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
    ok(bk.none&&bk.top&&bk.h>=44&&bk.back&&bk.again&&bk.gone,'7. go back (ADR 0020): the band before the roll, then the roll again '+JSON.stringify(bk));
    const bx=await p.locator('#vibePad').boundingBox();const drag=async(x,y)=>{await p.evaluate(()=>{__sent=[];});await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2);await p.mouse.down();await p.mouse.move(bx.x+bx.width*x,bx.y+bx.height*y,{steps:4});await p.mouse.up();return p.evaluate(()=>({b:ST.p[47],c:ST.p[28],n:__sent.length,l:parseFloat(document.getElementById('vibePuck').style.left)}));};
    const lo=await drag(.1,.85),hi=await drag(.9,.15);ok(lo.b<.05&&hi.b>.95&&hi.c-lo.c>.5&&lo.n>4,`7. the drag: busy ${lo.b.toFixed(2)} to ${hi.b.toFixed(2)}, filter ${lo.c.toFixed(2)} to ${hi.c.toFixed(2)}`);
-   await p.click('#uiSeg [data-ui=all]');await p.reload();await p.waitForTimeout(1200);s=await see();ok(s.tabs&&!s.pad&&s.n>40,'7. advanced: '+s.n+' controls, kept when the window opens again');}
+   await p.click('#uiSeg [data-ui=all]');await p.reload();await p.waitForFunction(()=>ST&&ST.p&&FR,null,{timeout:20000});await p.waitForTimeout(400);s=await see();ok(s.tabs&&!s.pad&&s.n>40,'7. advanced: '+s.n+' controls, kept when the window opens again');}
   ok(!errs.length,`7. ${w}x${h}: no page errors`+(errs.length?' ('+errs[0]+')':''));}));
  await b.close();srv.close();fs.rmSync(dump,{recursive:true,force:true});
  console.log(FAIL.length?`\n${FAIL.length} FAILED`:'\nALL PASS');process.exit(FAIL.length?1:0);
