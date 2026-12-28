@@ -1629,6 +1629,14 @@ impl Tank {
     /// Do up to `budget` drops of it.
     pub fn goo_work(&mut self, budget: usize) { self.goo.work(budget); }
 
+    /// One tick with the DAW stopped, for a hand's own notes: the slime adds none.
+    pub fn tick_by_hand(&mut self, clock: &Clock) -> &[Hit] {
+        let auto = std::mem::replace(&mut self.s.auto_notes, false);
+        self.tick(clock);
+        self.s.auto_notes = auto;
+        &self.hits
+    }
+
     pub fn tick(&mut self, clock: &Clock) -> &[Hit] {
         self.goo.finish(); // the last tick's goo work, if the blocks left any: the balls below read it
         self.hits.clear();

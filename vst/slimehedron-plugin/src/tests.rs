@@ -19,12 +19,16 @@ unsafe extern "C" fn ev_get(l: *const clap_input_events, i: u32) -> *const clap_
         &e.1[i - e.0.len()].header
     }
 }
-struct Out(Vec<(u32, [u8; 3])>);
+struct Out(Vec<(u32, [u8; 3])>, Vec<(u16, u32)>);
 unsafe extern "C" fn out_push(l: *const clap_output_events, e: *const clap_event_header) -> bool {
     let o: &mut Out = &mut *((*l).ctx as *mut Out);
     if (*e).type_ == CLAP_EVENT_MIDI {
         let m = &*(e as *const clap_event_midi);
         o.0.push(((*e).time, m.data));
+    } else if (*e).type_ == CLAP_EVENT_PARAM_VALUE {
+        o.1.push(((*e).type_, (*(e as *const clap_event_param_value)).param_id));
+    } else {
+        o.1.push(((*e).type_, (*(e as *const clap_event_param_gesture)).param_id));
     }
     true
 }
@@ -80,7 +84,7 @@ impl Host {
             let mut l = vec![0f32; N];
             let mut r = vec![0f32; N];
             let mut evs = Events(notes, params);
-            let mut out = Out(vec![]);
+            let mut out = Out(vec![], vec![]);
             let in_ev = clap_input_events { ctx: &mut evs as *mut _ as *mut c_void, size: Some(ev_size), get: Some(ev_get) };
             let out_ev = clap_output_events { ctx: &mut out as *mut _ as *mut c_void, try_push: Some(out_push) };
             let mut ch = [l.as_mut_ptr(), r.as_mut_ptr()];
@@ -252,13 +256,19 @@ fn the_ports_are_what_a_daw_expects() {
     let a: &clap_plugin_audio_ports = h.ext(CLAP_EXT_AUDIO_PORTS);
     let n: &clap_plugin_note_ports = h.ext(CLAP_EXT_NOTE_PORTS);
     unsafe {
-        assert_eq!((a.count.unwrap())(h.p, false), 1);
+        assert_eq!((a.count.unwrap())(h.p, false), 5);
         assert_eq!((a.count.unwrap())(h.p, true), 0);
         assert_eq!((n.count.unwrap())(h.p, true), 1);
         assert_eq!((n.count.unwrap())(h.p, false), 1);
         let mut info: clap_audio_port_info = std::mem::zeroed();
         assert!((a.get.unwrap())(h.p, 0, false, &mut info));
         assert_eq!(info.channel_count, 2);
+        for (k, name) in ["Mix", "Melody", "Drums", "Bass", "Chords"].iter().enumerate() {
+            assert!((a.get.unwrap())(h.p, k as u32, false, &mut info));
+            assert_eq!((CStr::from_ptr(info.name.as_ptr()).to_str().unwrap(), info.id, info.channel_count), (*name, k as u32, 2));
+            assert_eq!(info.flags & CLAP_AUDIO_PORT_IS_MAIN != 0, k == 0);
+        }
+        assert!(!(a.get.unwrap())(h.p, 5, false, &mut info));
         assert!(((*h.p).get_extension.unwrap())(h.p, c"clap.nonsense".as_ptr()).is_null());
     }
 }
@@ -353,4 +363,69 @@ fn mts_esp_master_tunes_the_keys_it_sends() {
     h.block(vec![], vec![param(params::ID_MIDI_TUNE, 0.0)], None);
     unsafe { ((*h.p).on_main_thread.unwrap())(h.p) };
     assert_eq!(mts::STATUS.load(Ordering::Relaxed), 0);
+}
+
+/// plays `secs` with all five outputs connected (`missing`: one the host leaves without buffers); each output's left side, and
+/// what the plugin told the host about its parameters
+fn five(h: &Host, secs: f64, missing: usize) -> ([Vec<f32>; 5], Vec<(u16, u32)>) {
+    let mut got: [Vec<f32>; 5] = Default::default();
+    let mut said = vec![];
+    let mut beat = 0.0;
+    for _ in 0..(secs * SR / N as f64) as usize {
+        unsafe {
+            let mut bufs = vec![[vec![9f32; N], vec![9f32; N]]; 5];
+            let mut ptrs: Vec<[*mut f32; 2]> = bufs.iter_mut().map(|b| [b[0].as_mut_ptr(), b[1].as_mut_ptr()]).collect();
+            let mut abs: Vec<clap_audio_buffer> = ptrs.iter_mut().enumerate().map(|(k, p)| clap_audio_buffer {
+                data32: if k == missing { ptr::null_mut() } else { p.as_mut_ptr() }, data64: ptr::null_mut(), channel_count: 2, latency: 0, constant_mask: 0 }).collect();
+            let mut evs = Events(vec![], vec![]);
+            let mut out = Out(vec![], vec![]);
+            let in_ev = clap_input_events { ctx: &mut evs as *mut _ as *mut c_void, size: Some(ev_size), get: Some(ev_get) };
+            let out_ev = clap_output_events { ctx: &mut out as *mut _ as *mut c_void, try_push: Some(out_push) };
+            let tr = transport(beat, 100.0);
+            let pr = clap_process { steady_time: -1, frames_count: N as u32, transport: &tr, audio_inputs: ptr::null(), audio_outputs: abs.as_mut_ptr(),
+                audio_inputs_count: 0, audio_outputs_count: 5, in_events: &in_ev, out_events: &out_ev };
+            assert_eq!(((*h.p).process.unwrap())(h.p, &pr), CLAP_PROCESS_CONTINUE);
+            for (g, b) in got.iter_mut().zip(&bufs) { g.extend(&b[0]); }
+            said.extend(out.1);
+        }
+        beat += N as f64 / SR * 100.0 / 60.0;
+    }
+    (got, said)
+}
+
+#[test]
+fn separate_parts_leave_on_their_own_outputs() {
+    let loud = |x: &[f32]| (x[48000..].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / (x.len() - 48000) as f64).sqrt();
+    let h = Host::new();
+    let (one, _) = five(&h, 6.0, 9);
+    assert!(loud(&one[0]) > 0.02 && one[1..].iter().all(|p| p.iter().all(|v| *v == 0.0)), "one mix: the parts are not silent");
+    let h = Host::new();
+    h.block(vec![], vec![param(86, 1.0)], None);
+    let (sep, _) = five(&h, 6.0, 3);
+    for k in [1, 2, 4] { assert!(loud(&sep[k]) > 2e-3, "output {k} is silent"); }
+    assert!(sep[3].iter().all(|v| *v == 9.0), "wrote to an output with no buffers");
+    assert!(loud(&sep[0]) < loud(&one[0]) * 0.2, "the parts are still on the main output");
+}
+
+#[test]
+fn a_hand_on_the_window_is_a_touch_the_host_can_record() {
+    let h = Host::new();
+    let sh = unsafe { inst(h.p) }.shared.clone();
+    for v in ["0.2", "0.3"] { gui::command(&sh, &format!("p 51 {v}")); }
+    let (_, said) = five(&h, 1.0, 9);
+    assert_eq!(said, vec![(CLAP_EVENT_PARAM_GESTURE_BEGIN, 51), (CLAP_EVENT_PARAM_VALUE, 51), (CLAP_EVENT_PARAM_GESTURE_END, 51)]);
+}
+
+#[test]
+fn what_was_played_can_be_taken_as_midi() {
+    let h = Host::new();
+    let m = play(&h, 10.0);
+    let sh = unsafe { inst(h.p) }.shared.clone();
+    let t = sh.take.lock().unwrap();
+    // the file's bass is the bass that went out: the same keys in the same order
+    let sent: Vec<u8> = m.iter().map(|e| e.1).filter(|d| d[0] == 0x92 && d[2] > 0).map(|d| d[1]).collect();
+    let file: Vec<u8> = t.notes(3).iter().map(|n| n.2).collect();
+    assert!(file.len() >= 4 && sent.starts_with(&file), "file {file:?} sent {sent:?}");
+    assert_eq!(t.span(), (0.0, 16.0)); // 10 s at 110 bpm: four whole bars
+    for p in ["melody", "drums", "bass", "chords"] { assert!(t.midi(Some(p)).is_some(), "no {p}"); }
 }

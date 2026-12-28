@@ -29,7 +29,8 @@ set(CLAP_WRAPPER_DONT_ADD_TARGETS TRUE)
 FetchContent_Declare(clap-wrapper
     GIT_REPOSITORY https://github.com/free-audio/clap-wrapper.git
     GIT_TAG v0.9.1
-    GIT_SHALLOW TRUE)
+    GIT_SHALLOW TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/patch-wrapper.cmake")   # its MIDI out and extra outputs
 FetchContent_MakeAvailable(clap-wrapper)
 
 # The Rust side: cargo builds slimehedron_plugin.lib every time (it is quick when nothing changed), with the static
@@ -63,6 +64,7 @@ add_executable(slimehedron-vst3-test test-host.cpp ${TEST_HOST_PI}
     "${SDK}/public.sdk/source/vst/hosting/hostclasses.cpp"
     "${SDK}/public.sdk/source/vst/hosting/eventlist.cpp"
     "${SDK}/public.sdk/source/vst/hosting/processdata.cpp"
+    "${SDK}/public.sdk/source/vst/hosting/parameterchanges.cpp"
     "${SDK}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp"
     "${SDK}/public.sdk/source/vst/utility/stringconvert.cpp"
     "${SDK}/public.sdk/source/common/commonstringconvert.cpp"

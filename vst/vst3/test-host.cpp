@@ -11,6 +11,9 @@
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/processdata.h"
+#include "public.sdk/source/vst/hosting/parameterchanges.h"
+#include "public.sdk/source/vst/utility/stringconvert.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
@@ -65,11 +68,16 @@ static int strongestKey(const std::vector<float>& x, size_t from, size_t to)
 struct Render
 {
   std::vector<float> l, r;
+  std::vector<float> part[5];     // every output's left side
+  int ons[16] = {}, bends = 0;    // MIDI out: the notes on each channel, the pitch bends
 };
+// How the DAW treats the four extra outputs: on, left without channels, or not there at all.
+enum Outs { kAll, kNoChannels, kOnlyMain };
 
 // One fresh instance per render, so a note cannot leak from one check into the next.
 static int g_latency = -1, g_params = -1;
-static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid, int key, int noteAt, int blocks, bool playing = false)
+static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid, int key, int noteAt, int blocks, bool playing = false,
+                     std::vector<std::pair<const char*, double>> set = {}, Outs outs = kAll, bool barLine = false)
 {
   Render out;
   HostApplication host;
@@ -80,7 +88,10 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
   ProcessSetup setup{kRealtime, kSample32, BLOCK, SR};
   proc->setupProcessing(setup);
   comp->activateBus(kAudio, kOutput, 0, true);
+  if (outs == kAll)
+    for (int k = 1; k < comp->getBusCount(kAudio, kOutput); ++k) comp->activateBus(kAudio, kOutput, k, true);
   comp->activateBus(kEvent, kInput, 0, true);
+  comp->activateBus(kEvent, kOutput, 0, true);
   comp->setActive(true);
   proc->setProcessing(true);
   g_latency = (int)proc->getLatencySamples();
@@ -92,7 +103,27 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
 
   HostProcessData data;
   data.prepare(*comp, BLOCK, kSample32);
-  EventList events;
+  const int32 nOut = data.numOutputs;
+  if (outs == kOnlyMain) data.numOutputs = 1;
+  std::vector<int32> chans;
+  for (int k = 0; k < nOut; ++k) chans.push_back(data.outputs[k].numChannels);
+  if (outs == kNoChannels)
+    for (int k = 1; k < nOut; ++k) data.outputs[k].numChannels = 0;
+  // parameters by name, in the first block
+  ParameterChanges changes;
+  {
+    FUnknownPtr<IEditController> ec(comp);
+    for (auto& s : set)
+      for (int k = 0; ec && k < ec->getParameterCount(); ++k)
+      {
+        ParameterInfo pi{};
+        ec->getParameterInfo(k, pi);
+        if (VST3::StringConvert::convert(pi.title) != s.first) continue;
+        int32 at = 0;
+        if (auto* q = changes.addParameterData(pi.id, at)) q->addPoint(0, s.second, at);
+      }
+  }
+  EventList events, sent(4096);
   for (int b = 0; b < blocks; ++b)
   {
     events.clear();
@@ -111,6 +142,9 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
     }
     data.numSamples = BLOCK;
     data.inputEvents = &events;
+    sent.clear();
+    data.outputEvents = &sent;
+    data.inputParameterChanges = b == 0 ? &changes : nullptr;
     if (playing)
     {
       ctx.state = ProcessContext::kPlaying | ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kTimeSigValid;
@@ -120,6 +154,11 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
       ctx.sampleRate = SR;
       ctx.projectTimeSamples = start;
       ctx.projectTimeMusic = start / SR * 100.0 / 60.0;
+      if (barLine)
+      {
+        ctx.state |= ProcessContext::kBarPositionValid;
+        ctx.barPositionMusic = std::floor(ctx.projectTimeMusic / 4.0) * 4.0;
+      }
       data.processContext = &ctx;
     }
     else
@@ -130,7 +169,19 @@ static Render render(VST3::Hosting::PluginFactory& factory, const VST3::UID& cid
     float* R = data.outputs[0].channelBuffers32[1];
     out.l.insert(out.l.end(), L, L + BLOCK);
     out.r.insert(out.r.end(), R, R + BLOCK);
+    for (int k = 0; k < 5 && k < data.numOutputs; ++k)
+      if (data.outputs[k].numChannels > 0)
+        out.part[k].insert(out.part[k].end(), data.outputs[k].channelBuffers32[0], data.outputs[k].channelBuffers32[0] + BLOCK);
+    for (int k = 0; k < sent.getEventCount(); ++k)
+    {
+      Event e{};
+      sent.getEvent(k, e);
+      if (e.type == Event::kNoteOnEvent) out.ons[e.noteOn.channel & 15]++;
+      if (e.type == Event::kLegacyMIDICCOutEvent && e.midiCCOut.controlNumber == kPitchBend) out.bends++;
+    }
   }
+  data.numOutputs = nOut;
+  for (int k = 0; k < nOut; ++k) data.outputs[k].numChannels = chans[k];
   proc->setProcessing(false);
   comp->setActive(false);
   comp->terminate();
@@ -234,6 +285,60 @@ int main(int argc, char** argv)
   }
   else
     check(false, "the song rendered");
+  // MIDI out, as a MIDI track after the plugin gets it: every part on its channel (melody 1, drums 2, bass 3, chords 4)
+  check(song.ons[0] > 0 && song.ons[1] > 0 && song.ons[2] > 0 && song.ons[3] > 0,
+        "its notes reach the DAW's MIDI (melody " + std::to_string(song.ons[0]) + ", drums " + std::to_string(song.ons[1]) + ", bass " +
+            std::to_string(song.ons[2]) + ", chords " + std::to_string(song.ons[3]) + ")");
+  // 4.3 s at 100 bpm is seven beats: a band standing on beat 0 hits twice
+  check(song.ons[1] >= 10, "a DAW that sends no bar line still moves the band (" + std::to_string(song.ons[1]) + " drum hits)");
+  auto lined = render(factory, ci.ID(), -1, 0, 400, true, {}, kAll, true);
+  check(lined.ons[1] == song.ons[1] && lined.l == song.l, "with the bar line it plays the very same song (" + std::to_string(lined.ons[1]) + " drum hits)");
+  auto mpe = render(factory, ci.ID(), -1, 0, 400, true, {{"MIDI tuning", 1.0 / 3.0}});
+  check(mpe.bends > 0, "MPE's pitch bends reach it too (" + std::to_string(mpe.bends) + ")");
+
+  // the outputs: the mix, then the parts, each on its own when asked
+  {
+    HostApplication host;
+    auto comp = factory.createInstance<IComponent>(ci.ID());
+    std::string names;
+    int on = 0;
+    if (comp && comp->initialize(&host) == kResultOk)
+    {
+      for (int k = 0; k < comp->getBusCount(kAudio, kOutput); ++k)
+      {
+        BusInfo bi{};
+        comp->getBusInfo(kAudio, kOutput, k, bi);
+        names += (k ? " " : "") + VST3::StringConvert::convert(bi.name);
+        on += (bi.flags & BusInfo::kDefaultActive) ? 1 : 0;
+      }
+      // a DAW's "reset to default" lands where the plugin starts
+      FUnknownPtr<IEditController> ec(comp);
+      std::string off;
+      for (int k = 0; ec && k < ec->getParameterCount(); ++k)
+      {
+        ParameterInfo pi{};
+        ec->getParameterInfo(k, pi);
+        if ((pi.flags & ParameterInfo::kCanAutomate) && !(pi.flags & ParameterInfo::kIsHidden) && k < 90 &&
+            std::fabs(ec->getParamNormalized(pi.id) - pi.defaultNormalizedValue) > 1e-4)
+          off += " " + VST3::StringConvert::convert(pi.title);
+      }
+      check(off.empty(), "every control's default is where it starts" + off);
+      comp->terminate();
+    }
+    check(names == "Mix Melody Drums Bass Chords", "five stereo outputs (" + names + ")");
+    check(on == 1, "only the mix is switched on until the DAW wants more (" + std::to_string(on) + ")");
+    auto loud = [](const std::vector<float>& x) { double s = 0; for (float v : x) s += (double)v * v; return x.empty() ? 0.0 : std::sqrt(s / x.size()); };
+    double one = loud(song.part[0]);
+    check(loud(song.part[1]) + loud(song.part[2]) + loud(song.part[3]) + loud(song.part[4]) == 0.0, "one mix: the other outputs are silent");
+    auto sep = render(factory, ci.ID(), -1, 0, 400, true, {{"outputs", 1.0}});
+    bool all = true;
+    for (int k = 1; k < 5; ++k) all = all && loud(sep.part[k]) > 1e-3;
+    check(all, "separate parts: every part sounds on its own output");
+    check(loud(sep.part[0]) < one * 0.2, "and has left the mix");
+    for (Outs o : {kNoChannels, kOnlyMain})
+      check(loud(render(factory, ci.ID(), -1, 0, 200, true, {}, o).l) > one * 0.5,
+            o == kOnlyMain ? "a DAW with one output still hears it" : "a DAW that leaves the extra outputs off still hears it");
+  }
 
   // the window, the way a VST3 host opens it: createView("editor"), attached to a real window, messages pumped
   {

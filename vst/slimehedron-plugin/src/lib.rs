@@ -5,10 +5,12 @@
 //! Parameters live in `shared` as atomics, so the host's threads, the window and the audio thread never wait on each
 //! other; the audio thread carries changes into the engine at the top of each block.
 
+pub mod drag;
 pub mod gui;
 pub mod mts;
 pub mod params;
 pub mod shared;
+pub mod take;
 
 use std::ffi::{c_char, c_void, CStr};
 use std::ptr;
@@ -86,6 +88,8 @@ pub struct Instance {
     mts: mts::Master,
     mts_asked: std::sync::atomic::AtomicBool,
     mts_tried: bool,
+    /// parameters a hand on the window is moving: blocks left until the host is told it let go (0: still)
+    moving: Vec<u32>,
 }
 
 /// # Safety
@@ -279,6 +283,20 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
                         i.inev.push(InEv::NoteOn { at, key: m.data[1] & 0x7F, vel: m.data[2] as f32 / 127.0 });
                     } else if st == 0x80 || (st == 0x90 && m.data[2] == 0) {
                         i.inev.push(InEv::NoteOff { at, key: m.data[1] & 0x7F });
+                    } else if st == 0xE0 {
+                        let v = ((m.data[2] as i32 & 0x7F) << 7 | (m.data[1] as i32 & 0x7F)) - 8192;
+                        i.inev.push(InEv::Bend((v as f32 / 8191.0).max(-1.0)));
+                    } else if st == 0xB0 {
+                        match m.data[1] {
+                            1 => i.inev.push(InEv::Mod(m.data[2] as f32 / 127.0)),
+                            64 => i.inev.push(InEv::Pedal { at, on: m.data[2] >= 64 }),
+                            // all sound off, all notes off: the keys and the pedal come up
+                            120 | 123 => {
+                                i.inev.push(InEv::Pedal { at, on: false });
+                                for key in 0..128 { i.inev.push(InEv::NoteOff { at, key }); }
+                            }
+                            _ => {}
+                        }
                     }
                 }
             }
@@ -292,7 +310,8 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
     // the window's taps and keys
     let mut taps: [Option<Cmd>; 16] = [None; 16];
     if let Ok(mut c) = i.shared.cmds.try_lock() {
-        for (k, cmd) in c.drain(..).take(16).enumerate() {
+        let n = c.len().min(16); // the rest wait for the next block (a lost key-up would leave its note on)
+        for (k, cmd) in c.drain(..n).enumerate() {
             taps[k] = Some(cmd);
         }
     }
@@ -311,6 +330,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
             Cmd::Seed(x, y) => {
                 st.seed(x, y);
             }
+            Cmd::NoteOff(k) => i.inev.push(InEv::NoteOff { at: 0, key: k }),
             Cmd::Note(k) => {
                 if i.inev.len() < 1024 {
                     i.inev.push(InEv::NoteOn { at: 0, key: k, vel: 0.8 });
@@ -329,12 +349,8 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
         t.beat += done as f64 / i.sr * tr.bpm / 60.0;
         chunk_ev.clear();
         for e in i.inev.iter() {
-            let (at, e2) = match *e {
-                InEv::NoteOn { at, key, vel } => (at, InEv::NoteOn { at: at.saturating_sub(done), key, vel }),
-                InEv::NoteOff { at, key } => (at, InEv::NoteOff { at: at.saturating_sub(done), key }),
-            };
-            if at >= done && at < done + m {
-                chunk_ev.push(e2);
+            if (done..done + m).contains(&e.at()) {
+                chunk_ev.push(e.sooner(done));
             }
         }
         let before = i.outev.len();
@@ -343,6 +359,18 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
             e.at += done;
         }
         silent &= st.asleep();
+        // the parts' own outputs, when the host gave us room for them (silence while "outputs" is on one mix)
+        for (k, part) in st.stems.iter().enumerate() {
+            if k + 1 >= pr.audio_outputs_count as usize { break; }
+            let port = &*pr.audio_outputs.add(k + 1);
+            if port.data32.is_null() { continue; }
+            for c in 0..port.channel_count as usize {
+                let ch = *port.data32.add(c);
+                if ch.is_null() { continue; }
+                let dst = std::slice::from_raw_parts_mut(ch.add(done), m);
+                if c < 2 { dst.copy_from_slice(&part[c][..m]); } else { dst.fill(0.0); }
+            }
+        }
         done += m;
     }
     i.chunk = chunk_ev;
@@ -360,7 +388,14 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
         }
     }
     // asleep (stopped, nothing ringing): tell the host the block is silence, so it can skip what comes after us
-    (*pr.audio_outputs).constant_mask = if silent { u64::MAX } else { 0 };
+    let quiet_parts = silent || !i.settings.split && st.stems.iter().flatten().all(|s| s[..n.min(MAXBLOCK)].iter().all(|v| *v == 0.0));
+    for k in 0..pr.audio_outputs_count as usize {
+        (*pr.audio_outputs.add(k)).constant_mask = if if k == 0 { silent } else { quiet_parts } { u64::MAX } else { 0 };
+    }
+    if let Ok(mut t) = i.shared.take.try_lock() {
+        let (now, bpm, meter) = (st.take, st.bpm(), (st.meter.num, st.meter.den));
+        t.add(st.played.drain(..), now, bpm, meter);
+    }
     for c in 2..out.channel_count as usize {
         let ch = *out.data32.add(c);
         if !ch.is_null() {
@@ -389,14 +424,26 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
             };
             push(oe, &m.header);
         }
+        // a hand on the window: touch, the values, let go a third of a second after the last (how a DAW records automation)
+        let gesture = |type_: u16, id: u32| {
+            let g = clap_event_param_gesture { header: clap_event_header { size: std::mem::size_of::<clap_event_param_gesture>() as u32, time: 0,
+                space_id: CLAP_CORE_EVENT_SPACE_ID, type_, flags: 0 }, param_id: id };
+            push(oe, &g.header);
+        };
+        let hold = (i.sr * 0.3 / n.max(1) as f64).ceil().max(1.0) as u32;
         for (k, p) in table().iter().enumerate() {
             if i.shared.to_host[k].swap(false, Ordering::Relaxed) {
+                if i.moving[k] == 0 { gesture(CLAP_EVENT_PARAM_GESTURE_BEGIN, p.id); }
+                i.moving[k] = hold;
                 let e = clap_event_param_value {
                     header: clap_event_header { size: std::mem::size_of::<clap_event_param_value>() as u32, time: 0,
                         space_id: CLAP_CORE_EVENT_SPACE_ID, type_: CLAP_EVENT_PARAM_VALUE, flags: 0 },
                     param_id: p.id, cookie: ptr::null_mut(), note_id: -1, port_index: -1, channel: -1, key: -1, value: i.shared.get(k),
                 };
                 push(oe, &e.header);
+            } else if i.moving[k] > 0 {
+                i.moving[k] -= 1;
+                if i.moving[k] == 0 { gesture(CLAP_EVENT_PARAM_GESTURE_END, p.id); }
             }
         }
     }
@@ -411,7 +458,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
     CLAP_PROCESS_CONTINUE
 }
 
-// ---- ports: notes in and out, one stereo output ------------------------------------------------
+// ---- ports: notes in and out, the mix and the four parts ------------------------------------------------
 
 fn name_into(dst: &mut [c_char], s: &str) {
     for (d, b) in dst.iter_mut().zip(s.bytes().chain(std::iter::once(0))) {
@@ -419,22 +466,23 @@ fn name_into(dst: &mut [c_char], s: &str) {
     }
 }
 
+/// The outputs, as the DAW lists them. The parts are silent until "outputs" is on separate parts; the first then keeps the echo and the room.
+const PORTS: [&str; 5] = ["Mix", "Melody", "Drums", "Bass", "Chords"];
+
 unsafe extern "C" fn audio_count(_p: *const clap_plugin, is_input: bool) -> u32 {
     if is_input {
         0
     } else {
-        1
+        PORTS.len() as u32
     }
 }
 
 unsafe extern "C" fn audio_get(_p: *const clap_plugin, index: u32, is_input: bool, info: *mut clap_audio_port_info) -> bool {
-    if is_input || index != 0 {
-        return false;
-    }
+    let Some(name) = PORTS.get(index as usize).filter(|_| !is_input) else { return false };
     let info = &mut *info;
-    info.id = 0;
-    name_into(&mut info.name, "Output");
-    info.flags = CLAP_AUDIO_PORT_IS_MAIN;
+    info.id = index;
+    name_into(&mut info.name, name);
+    info.flags = if index == 0 { CLAP_AUDIO_PORT_IS_MAIN } else { 0 };
     info.channel_count = 2;
     info.port_type = CLAP_PORT_STEREO.as_ptr();
     info.in_place_pair = CLAP_INVALID_ID;
@@ -686,6 +734,7 @@ unsafe extern "C" fn factory_create(_f: *const clap_plugin_factory, host: *const
         mts: mts::Master::new(),
         mts_asked: std::sync::atomic::AtomicBool::new(false),
         mts_tried: false,
+        moving: vec![0; table().len()],
     }));
     (*b).clap.plugin_data = b as *mut c_void;
     &(*b).clap

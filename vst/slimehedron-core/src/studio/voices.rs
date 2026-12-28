@@ -68,7 +68,20 @@ pub struct Lead {
     skin: Option<(Arc<Drawing>, usize)>,
     skin_at: f64,
     skin_by: f64,
+    /// a held key (MIDI in, the window's keyboard): the note stays until the key is let go (-1: not a key's)
+    pub key: i16,
+    /// the key is up but the sustain pedal holds it
+    pub pedal: bool,
+    /// cents the pitch wheel and the mod wheel's vibrato ask for, and where the pitch is (it glides there)
+    pub bend: f64,
+    bend_now: f64,
+    detune: f64,
+    att_end: f64,
+    rl: f64,
 }
+
+/// how long a key can be held (a host that loses the note-off does not leave a note on for ever)
+pub const KEY_MAX_S: f64 = 60.0;
 
 impl Lead {
     pub fn start_time(&self) -> f64 {
@@ -77,7 +90,8 @@ impl Lead {
     pub fn idle(sr: f64) -> Lead {
         Lead { on: false, t: 0.0, tr: 0.0, end: 0.0, tick: false, nz_pos: 0, nz_end: 0.0, nz_bp: Biq::new(sr, BqType::Bandpass, 1000.0, 1.1),
             nz_g: Param::new(0.0), o: Osc::new(sr, Wave::Triangle, 440.0), sub: None, sub_g: 0.0,
-            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, skin: None, skin_at: 0.0, skin_by: 0.0 }
+            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, skin: None, skin_at: 0.0, skin_by: 0.0,
+            key: -1, pedal: false, bend: 0.0, bend_now: 0.0, detune: 0.0, att_end: 0.0, rl: 0.1 }
     }
     /// playSynth(freq, vel, imp, hold, firm, at, pan). `ff`: the slime's fill (modLevel), `busy`: voices sounding.
     pub fn start(&mut self, sr: f64, s: &LeadSound, freq: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64,
@@ -114,7 +128,9 @@ impl Lead {
             _ => Wave::Triangle,
         };
         self.o = Osc::new(sr, wave, freq);
-        self.o.detune = r() * 8.0 - 4.0;
+        self.detune = r() * 8.0 - 4.0;
+        self.o.detune = self.detune;
+        (self.key, self.pedal, self.bend, self.bend_now) = (-1, false, 0.0, 0.0);
         self.o.freq.set(freq * 1.02, tr).exp(freq, tr + 0.04);
         self.skin_at = 0.0;
         self.skin_by = freq / BASE * RING_SR / sr * 2f64.powf(self.o.detune / 1200.0);
@@ -147,8 +163,29 @@ impl Lead {
         self.fx = s.fx_on;
         self.t = t;
         self.tr = tr;
+        self.att_end = tr + a;
+        self.rl = rl;
         self.end = rel_start + rl + 0.03;
         self.on = true;
+    }
+    /// This note is a held key's: `let_go` ends it.
+    pub fn hold_key(&mut self, key: u8, bend: f64) {
+        self.key = key as i16;
+        self.bend = bend;
+        self.bend_now = bend;
+    }
+    /// The key came up at `t`: the note fades from where it is, in its own release (after its attack, however short the tap).
+    pub fn let_go(&mut self, t: f64) {
+        self.key = -1;
+        self.pedal = false;
+        let t = t.max(self.att_end + 0.03);
+        if !self.on || t >= self.end - self.rl {
+            return;
+        }
+        let v = self.g.at(t).max(1e-4);
+        self.g.cancel(t);
+        self.g.lin(v, t).exp(0.0001, t + self.rl);
+        self.end = t + self.rl + 0.03;
     }
     pub fn sounding(&self, now: f64) -> bool {
         self.on && now < self.end
@@ -170,12 +207,18 @@ impl Lead {
             tick = self.nz_bp.tick(x, now) * self.nz_g.at(now);
         }
         let mut ring = 0.0;
+        if self.bend != self.bend_now {
+            self.bend_now += (self.bend - self.bend_now) * 0.002;
+            if (self.bend - self.bend_now).abs() < 0.01 { self.bend_now = self.bend; }
+            self.o.detune = self.detune + self.bend_now;
+            if let Some(s) = self.sub.as_mut() { s.detune = self.bend_now; }
+        }
         if now >= self.tr {
             let mut m = match &self.skin {
                 Some((d, i)) => {
                     let (b, k) = (&d.rings[*i], self.skin_at as usize);
                     let f = self.skin_at - k as f64;
-                    self.skin_at += self.skin_by;
+                    self.skin_at += if self.bend_now == 0.0 { self.skin_by } else { self.skin_by * (self.bend_now / 1200.0).exp2() };
                     if k + 1 < b.len() { b[k] as f64 * (1.0 - f) + b[k + 1] as f64 * f } else { 0.0 }
                 }
                 None => self.o.tick(now),

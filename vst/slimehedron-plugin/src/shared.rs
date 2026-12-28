@@ -41,8 +41,9 @@ impl Extra {
 pub enum Cmd {
     Tap(f64, f64),
     Clear,
-    /// play a note now, as a hand (a key on the window's keyboard)
+    /// a key on the window's keyboard goes down, or comes up
     Note(u8),
+    NoteOff(u8),
     /// a stroke across the walls, from one point to the next (tank pixels)
     Strum(f64, f64, f64, f64),
     /// a flick: spin momentum, radians a tick
@@ -68,6 +69,10 @@ pub struct Shared {
     drawings: Mutex<Vec<Arc<Drawing>>>,
     /// bumped when the drawing changes: the page reads /draw again
     pub draw_gen: AtomicU64,
+    /// what was just played, for the MIDI a person drags out
+    pub take: Mutex<crate::take::Take>,
+    /// the plugin's window (0: none), for a drag to start from
+    pub hwnd: std::sync::atomic::AtomicIsize,
 }
 
 impl Shared {
@@ -84,6 +89,8 @@ impl Shared {
             page_polls: AtomicU64::new(0),
             drawings: Mutex::new(Vec::new()),
             draw_gen: AtomicU64::new(1),
+            take: Mutex::new(crate::take::Take::default()),
+            hwnd: std::sync::atomic::AtomicIsize::new(0),
         }
     }
     pub fn get(&self, i: usize) -> f64 {

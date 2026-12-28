@@ -196,7 +196,8 @@ fn write_view(o: &mut String, sh: &Shared) {
         }
         let _ = write!(o, "],\"fill\":{:.3},\"rot\":{:.4},\"root\":{},\"chord\":{},\"next\":{},\"pc\":{},\"minor\":{},\"npc\":{},\"bar\":{},\"step\":{},\"playing\":{},\"burst\":{:.3},\"lit\":{},\"level\":[{:.4},{:.4},{:.4},{:.4}]",
             v.fill, v.rot, v.root, v.chord, v.next, v.chord_pc, v.chord_minor, v.next_pc, v.bar, v.step, v.playing, v.burst, v.seq_lit, v.level[0], v.level[1], v.level[2], v.level[3]);
-        let _ = write!(o, ",\"inbar\":{},\"spb\":{},\"meter\":[{},{}],\"bpm\":{:.2},\"asleep\":{}", v.in_bar, v.spb, v.meter[0], v.meter[1], v.bpm, v.asleep);
+        let _ = write!(o, ",\"inbar\":{},\"spb\":{},\"meter\":[{},{}],\"bpm\":{:.2},\"asleep\":{},\"free\":{},\"keys\":[{},{},{},{}]", v.in_bar, v.spb, v.meter[0], v.meter[1], v.bpm, v.asleep, v.free,
+            v.keys[0] as u32, (v.keys[0] >> 32) as u32, v.keys[1] as u32, (v.keys[1] >> 32) as u32);
     }
 }
 
@@ -348,6 +349,24 @@ pub fn command(sh: &Shared, line: &str) {
                 }
             }
         }
+        ["noteoff", k] => {
+            if let Ok(k) = k.parse::<u8>() {
+                if let Ok(mut c) = sh.cmds.lock() {
+                    // never dropped for a full queue: a lost one would leave the note on
+                    if k < 128 { c.push(Cmd::NoteOff(k)); }
+                }
+            }
+        }
+        // the last bars as MIDI: dragged into the DAW, or shown in Explorer ("band": all four parts)
+        [how @ ("drag" | "midifile"), part] => {
+            let part = (*part != "band").then_some(*part);
+            let file = data_dir().and_then(|d| sh.take.lock().ok()?.write(part, &d.with_file_name("MIDI")));
+            match (file, *how) {
+                (Some(f), "drag") => crate::drag::start(f, sh.hwnd.load(Ordering::Relaxed)),
+                (Some(f), _) => crate::drag::show(&f),
+                _ => {}
+            }
+        }
         ["seq", row, k, on, deg, vel, dr] => {
             if let (Ok(k), Ok(on), Ok(deg), Ok(vel), Ok(dr)) = (k.parse::<usize>(), on.parse::<u8>(), deg.parse::<i32>(), vel.parse::<f64>(), dr.parse::<u8>()) {
                 if k < 8 && vel.is_finite() {
@@ -481,6 +500,7 @@ unsafe extern "C" fn create(p: *const clap_plugin, api: *const c_char, floating:
     true
 }
 unsafe extern "C" fn destroy(p: *const clap_plugin) {
+    crate::inst(p).shared.hwnd.store(0, Ordering::Relaxed);
     crate::inst(p).gui = None;
 }
 unsafe extern "C" fn set_scale(p: *const clap_plugin, scale: f64) -> bool {
@@ -540,6 +560,7 @@ unsafe extern "C" fn set_parent(p: *const clap_plugin, win: *const clap_window) 
         return false;
     }
     let hwnd = (*win).specific.win32 as isize;
+    sh.hwnd.store(hwnd, Ordering::Relaxed);
     if g.ctx.is_none() {
         g.ctx = Some(WebContext::new(data_dir()));
     }

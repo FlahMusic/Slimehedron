@@ -211,7 +211,7 @@ fn stopped_engine_sleeps_after_its_tail_and_a_note_wakes_it() {
     let tail = &l[l.len() - 48000..];
     assert_eq!(peak(tail), 0.0);
     // a key wakes it at once and sounds
-    let (l, _, _) = render(&mut st, 0.2, false, 100.0, &mut beat, &[(0, InEv::NoteOn { at: 0, key: 60, vel: 0.8 })]);
+    let (l, _, _) = render(&mut st, 0.2, false, 100.0, &mut beat, &[(0, InEv::NoteOn { at: 0, key: 60, vel: 0.8 }), (9, InEv::NoteOff { at: 0, key: 60 })]);
     assert!(!st.asleep());
     assert!(peak(&l) > 1e-3, "a note while asleep made no sound: {}", peak(&l));
     // and play wakes it
@@ -807,4 +807,116 @@ fn only_a_drawing_that_plays_holds_the_shape() {
     st.s.walls = if st.s.walls == 7 { 8 } else { 7 };
     go(&mut st);
     assert!(st.shape_pinned, "a shape picked by hand");
+}
+
+fn song(split: bool, set: impl Fn(&mut Studio), secs: f64) -> (Vec<f32>, [Vec<f32>; 4], Studio) {
+    let mut st = Studio::new(SR, 7);
+    st.s.split = split;
+    set(&mut st);
+    st.changed();
+    let (mut l, mut r, mut out) = (vec![0f32; BLOCK], vec![0f32; BLOCK], vec![]);
+    let (mut main, mut parts, mut beat) = (vec![], [vec![], vec![], vec![], vec![]], 0.0);
+    for _ in 0..(secs * SR) as usize / BLOCK {
+        out.clear();
+        st.process(&Transport { playing: true, bpm: 100.0, beat, ..Transport::default() }, &[], &mut l, &mut r, &mut out);
+        beat += BLOCK as f64 / SR * 100.0 / 60.0;
+        main.extend_from_slice(&l);
+        for (p, s) in parts.iter_mut().zip(&st.stems) { p.extend_from_slice(&s[0][..BLOCK]); }
+    }
+    (main, parts, st)
+}
+fn db(a: f64) -> f64 { 20.0 * a.max(1e-12).log10() }
+
+#[test]
+fn the_parts_alone_add_up_to_the_mix() {
+    let (mix, none, _) = song(false, |_| {}, 24.0);
+    assert!(none.iter().all(|p| p.iter().all(|v| *v == 0.0)), "one mix, and a part left on its own output");
+    let (main, parts, _) = song(true, |_| {}, 24.0);
+    let sum: Vec<f32> = (0..mix.len()).map(|i| main[i] + parts.iter().map(|p| p[i]).sum::<f32>()).collect();
+    // lined up: the best match between the two is at no shift at all
+    let corr = |d: i64| -> f64 { (48000..mix.len() as i64 - 48000).step_by(3).map(|i| mix[i as usize] as f64 * sum[(i + d) as usize] as f64).sum() };
+    let best = (-24i64..=24).max_by(|a, b| corr(*a).partial_cmp(&corr(*b)).unwrap()).unwrap();
+    let c = corr(0) / (rms(&mix) * rms(&sum) * ((mix.len() - 96000) / 3) as f64);
+    println!("mix {:.1} dB, sum {:.1} dB, main left {:.1} dB, parts {:?}, like the mix {:.3}, best shift {}", db(rms(&mix)), db(rms(&sum)), db(rms(&main)),
+        parts.iter().map(|p| ((db(rms(p)) * 10.0).round() / 10.0, p.iter().fold(0f32, |m, v| m.max(v.abs())))).collect::<Vec<_>>(), c, best);
+    assert!(parts.iter().all(|p| rms(p) > 1e-3 && p.iter().all(|v| v.abs() < 1.0)), "a part is silent or over full scale");
+    assert!((db(rms(&mix)) - db(rms(&sum)) - 3.0).abs() < 2.0, "the parts are not 3 dB under the mix");
+    assert!(best.abs() <= 4, "the parts are {best} samples off the mix");
+    assert!(c > 0.95, "the parts together are not the mix ({c:.3})");
+}
+
+#[test]
+fn a_part_out_carries_that_part_and_nothing_else() {
+    // solo one part: only its own output sounds
+    for k in 0..4 {
+        let (_, parts, _) = song(true, |s| s.s.mix[k].s = true, 6.0);
+        for (j, p) in parts.iter().enumerate() {
+            let loud = rms(&p[96000..]);
+            assert!(if j == k { loud > 1e-3 } else { loud < 1e-5 }, "part {k} alone: output {j} is at {loud}");
+        }
+    }
+}
+
+#[test]
+fn a_held_key_rings_until_it_is_let_go_and_the_pedal_holds_it() {
+    let mut st = Studio::new(SR, 7);
+    st.s.slime = false;
+    st.s.lead.sus = 0.6;
+    st.changed();
+    let mut beat = 0.0;
+    let on = |at: usize| (0, InEv::NoteOn { at, key: 69, vel: 0.9 });
+    let late = |st: &mut Studio, ev: &[(usize, InEv)], beat: &mut f64| { let (l, _, _) = render(st, 3.0, false, 100.0, beat, ev); rms(&l[l.len() - 24000..]) };
+    let half = (SR * 1.5) as usize / BLOCK;
+    assert!(late(&mut st, &[on(0)], &mut beat) > 0.01, "a held key died");
+    assert!(late(&mut st, &[(half, InEv::NoteOff { at: 7, key: 69 })], &mut beat) < 0.001, "a key let go rang on");
+    assert!(late(&mut st, &[(0, InEv::Pedal { at: 0, on: true }), on(0), (half, InEv::NoteOff { at: 0, key: 69 })], &mut beat) > 0.01, "the pedal let it go");
+    assert!(late(&mut st, &[(half, InEv::Pedal { at: 0, on: false })], &mut beat) < 0.001, "the pedal up, and it rang on");
+    // letting go is smooth: no step bigger than the wave's own
+    let (l, _, _) = render(&mut st, 1.0, false, 100.0, &mut beat, &[on(0), (40, InEv::NoteOff { at: 100, key: 69 })]);
+    let step = |a: &[f32]| a.windows(2).fold(0f32, |m, w| m.max((w[1] - w[0]).abs()));
+    let i = 40 * BLOCK + 100;
+    assert!(step(&l[i..i + 4000]) <= step(&l[i - 8000..i]) * 1.1, "a click where the key came up");
+}
+
+#[test]
+fn the_pitch_wheel_bends_two_semitones() {
+    let mut st = Studio::new(SR, 7);
+    st.s.slime = false;
+    st.s.lead.sus = 0.8;
+    st.changed();
+    let mut beat = 0.0;
+    let (l, _, _) = render(&mut st, 2.0, false, 100.0, &mut beat, &[(0, InEv::NoteOn { at: 0, key: 69, vel: 0.9 }), (60, InEv::Bend(1.0))]);
+    let cross = |x: &[f32]| x.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count() as f64 / (x.len() as f64 / SR);
+    let (a, b) = (cross(&l[12000..28000]), cross(&l[l.len() - 24000..]));
+    assert!((a - 440.0).abs() < 5.0 && (b - 493.9).abs() < 5.0, "{a} Hz, bent {b} Hz");
+}
+
+#[test]
+fn a_touch_with_the_daw_stopped_plays_for_a_while_and_then_sleeps() {
+    let mut st = Studio::new(SR, 7);
+    let mut beat = 0.0;
+    render(&mut st, 0.5, false, 100.0, &mut beat, &[]);
+    assert!(st.tap(CX, CY));
+    let (l, _, m) = render(&mut st, 8.0, false, 100.0, &mut beat, &[]);
+    let notes = m.iter().filter(|e| e.1.on).count();
+    assert!(rms(&l) > 1e-3 && notes >= 2, "{notes} notes from a tap");
+    assert!(m.iter().all(|e| e.1.ch == CH_MEL), "the band played with the DAW stopped");
+    assert!(st.tank.balls().len() <= 1, "the slime added notes of its own");
+    render(&mut st, 12.0, false, 100.0, &mut beat, &[]);
+    assert!(st.asleep() && st.tank.balls().is_empty(), "still going long after the last touch");
+}
+
+#[test]
+fn a_loop_in_the_daw_keeps_the_notes_in_order_and_in_the_bar() {
+    let mut st = Studio::new(SR, 7);
+    let mut beat = 0.0;
+    render(&mut st, 6.0, true, 120.0, &mut beat, &[]);
+    let a: Vec<Played> = st.played.drain(..).collect();
+    let at = st.take;
+    beat = 5.0; // the DAW loops back into bar 2
+    render(&mut st, 3.0, true, 120.0, &mut beat, &[]);
+    let b: Vec<Played> = st.played.drain(..).collect();
+    assert!(a.len() > 20 && b.len() > 10);
+    assert!(b[0].take >= at - 1e-6 && st.take > at, "the take went back in time");
+    assert!(((st.take - beat) / 4.0 - ((st.take - beat) / 4.0).round()).abs() < 1e-6, "the take lost its place in the bar");
 }

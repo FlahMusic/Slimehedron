@@ -31,6 +31,8 @@ pub struct P {
 
 /// MIDI out's tuning (rounded, MPE, MTS-ESP)
 pub const ID_MIDI_TUNE: u32 = 82;
+/// one mix, or each part on an output of its own (ADR 0024)
+pub const OUTS: &[&str] = &["one mix", "separate parts"];
 pub const WAVES: &[&str] = &["sine", "triangle", "sawtooth", "square", "random"];
 pub const FILTS: &[&str] = &["lowpass", "highpass", "bandpass", "notch"];
 pub const ROWS: &[&str] = &["A", "A then B", "A and B in turn"];
@@ -168,6 +170,8 @@ pub fn table() -> &'static [P] {
             // ---- MIDI out
             p!(ID_MIDI_TUNE, "MIDI tuning", "midi", 0.0, 2.0, 0.0, Kind::Enum(&midiout::MODES), 0, |s| s.midi_tune as f64, |s, v| s.midi_tune = v.round() as u8),
             p!(83, "MPE bend range", "midi", 1.0, 96.0, 48.0, Kind::Int, 0, |s| s.mpe_range as f64, |s, v| s.mpe_range = v.round() as u8),
+            // ---- the outputs
+            p!(86, "outputs", "outputs", 0.0, 1.0, 0.0, Kind::Enum(OUTS), 0, |s| f(s.split), |s, v| s.split = b(v)),
         ]
     })
 }

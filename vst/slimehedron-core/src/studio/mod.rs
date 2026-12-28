@@ -146,6 +146,8 @@ pub struct Settings {
     pub drawing: Option<Arc<Drawing>>,
     pub draw_on: bool,
     pub draw_own: bool,
+    /// separate outs: each part leaves on an output of its own (`Studio::stems`), the main output keeps the echo and the room
+    pub split: bool,
 }
 
 impl Settings {
@@ -216,6 +218,7 @@ impl Default for Settings {
             drawing: None,
             draw_on: false,
             draw_own: false,
+            split: false,
         }
     }
 }
@@ -249,7 +252,41 @@ impl Default for Transport {
 pub enum InEv {
     NoteOn { at: usize, key: u8, vel: f32 },
     NoteOff { at: usize, key: u8 },
+    /// the sustain pedal, the pitch wheel (-1..1: two semitones each way), the mod wheel (0..1: vibrato)
+    Pedal { at: usize, on: bool },
+    Bend(f32),
+    Mod(f32),
 }
+impl InEv {
+    /// Its sample in the block (a wheel moves at the block's start; the pitch glides there).
+    pub fn at(&self) -> usize {
+        match *self { InEv::NoteOn { at, .. } | InEv::NoteOff { at, .. } | InEv::Pedal { at, .. } => at, _ => 0 }
+    }
+    /// The same event, `by` samples earlier (a long host block rendered in pieces).
+    pub fn sooner(self, by: usize) -> InEv {
+        match self {
+            InEv::NoteOn { at, key, vel } => InEv::NoteOn { at: at.saturating_sub(by), key, vel },
+            InEv::NoteOff { at, key } => InEv::NoteOff { at: at.saturating_sub(by), key },
+            InEv::Pedal { at, on } => InEv::Pedal { at: at.saturating_sub(by), on },
+            e => e,
+        }
+    }
+}
+
+/// A note as it was played, for the MIDI a person drags out of the window: `take` is the engine's own beat count, which only
+/// moves forward and keeps its place in the bar when the DAW loops.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Played {
+    pub take: f64,
+    /// the part (CH_MEL, CH_DRUM, CH_BASS, CH_CHORD)
+    pub part: u8,
+    pub key: f64,
+    pub vel: u8,
+    pub on: bool,
+}
+
+/// How long the tank goes on by itself after a hand touched it while the DAW is stopped.
+pub const FREE_S: f64 = 12.0;
 
 /// A message for the host's MIDI out: a note (each part on its own channel: melody 1, drums 2, bass 3, chords 4; in MPE
 /// the pitched notes on member channels 2..15, the drums on 16), or with `raw` set any other message (a pitch bend, a
@@ -316,6 +353,9 @@ pub struct View {
     pub bpm: f32,
     /// the engine skipped its last block as silence (stopped, nothing ringing)
     pub asleep: bool,
+    /// the keys sounding now (a bit a MIDI key), and whether the tank is playing by itself with the DAW stopped
+    pub keys: [u64; 2],
+    pub free: bool,
 }
 
 struct Stereo {
@@ -537,7 +577,32 @@ pub struct Studio {
     quiet: usize,
     asleep: bool,
     bus: [Vec<f64>; 7],
+    /// the parts alone (melody, drums, bass, chords; left, right), written when `Settings::split` is on
+    pub stems: [[Vec<f32>; 2]; 4],
+    stem_fx: [[Stereo; 4]; 4],
+    /// the stems wait as long as the main output's look-ahead takes, so all five line up
+    stem_wait: Vec<[f32; 8]>,
+    stem_at: usize,
+    g_split: Glide,
+    /// the wheels and the pedal (MIDI in)
+    wheel: f64,
+    modw: f64,
+    pedal: bool,
+    /// a hand touched the tank while the DAW is stopped: it plays on by itself until then
+    free_until: f64,
+    free_was: bool,
+    /// every note as it was played (the plugin takes them after each block), and the beats played so far
+    pub played: Vec<Played>,
+    pub take: f64,
+    /// the keys sounding now, melody and hands (a bit a MIDI key: the window's keyboard)
+    keys_now: [u64; 2],
 }
+
+/// The stems' level: what the master chain gives a whole song (its makeup less its squeeze, measured 4.73), less 3 dB so no part
+/// alone goes over full scale (`the_parts_alone_add_up_to_the_mix`). The echo and the room left alone on the main output are
+/// quiet, so the chain would lift them by its whole makeup (11.5): SPLIT_FX puts them back where they sit in the mix.
+const STEM_GAIN: f64 = 3.35;
+const SPLIT_FX: f64 = 3.35 / 11.5;
 
 impl Studio {
     pub fn new(sr: f64, seed: u64) -> Studio {
@@ -643,8 +708,23 @@ impl Studio {
             quiet: 0,
             asleep: false,
             bus: [vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK]],
+            stems: std::array::from_fn(|_| [vec![0.0; MAXBLOCK], vec![0.0; MAXBLOCK]]),
+            stem_fx: std::array::from_fn(|_| [Stereo::new(sr, BqType::Lowpass, 14000.0, 0.5, 0.0), Stereo::new(sr, BqType::Highpass, 20.0, 0.6, 0.0),
+                Stereo::new(sr, BqType::Highshelf, 3800.0, 1.0, 0.0), Stereo::new(sr, BqType::Lowpass, 18000.0, 0.7, 0.0)]),
+            stem_wait: Vec::new(),
+            stem_at: 0,
+            g_split: Glide::new(if s.split { 1.0 } else { 0.0 }, 0.02, sr),
+            wheel: 0.0,
+            modw: 0.0,
+            pedal: false,
+            free_until: -1.0,
+            free_was: false,
+            played: Vec::with_capacity(1024),
+            take: 0.0,
+            keys_now: [0; 2],
             s,
         };
+        st.stem_wait = vec![[0.0; 8]; st.latency().max(1)];
         st.apply_settings(true);
         st.tank.set_goo_deferred(true); // the goo's work spread over the blocks (process)
         st
@@ -1294,6 +1374,11 @@ impl Studio {
                 self.mo.configure(0, midi_out);
             }
             if jumped {
+                // the take goes on at the same place in the bar (a loop's second time round is the next bars of it)
+                let len = (self.meter.num as f64 * 4.0 / self.meter.den as f64).max(0.25);
+                let from = if tr.bar_beat.is_finite() && self.s.meter == 0 { tr.bar_beat } else { 0.0 };
+                let at = (tr.beat - from).rem_euclid(len);
+                self.take = ((self.take - at) / len - 1e-6).ceil().max(0.0) * len + at;
                 self.playing = true;
                 self.relocate(tr.beat);
             }
@@ -1325,27 +1410,57 @@ impl Studio {
                     let busy = self.leads.iter().filter(|v| v.sounding(t0)).count();
                     let sound = self.lead_eff;
                     let skin = self.tank.drawn().map(|d| (d.clone(), d.belly));
-                    self.leads[i].start(sr, &sound, f, v, 0.5, None, true, t, 0.0, ff, busy, &mut self.rng, nl, skin);
+                    self.leads[i].start(sr, &sound, f, v, 0.5, Some(voices::KEY_MAX_S), true, t, 0.0, ff, busy, &mut self.rng, nl, skin);
+                    let bend = self.bend_cents();
+                    self.leads[i].hold_key(key, bend);
                     let _ = cents;
+                    self.light(key as f64, true);
                     self.held.push((key, t));
                     if self.hand.len() < 32 {
                         self.hand.push((key, t));
                     }
                 }
-                InEv::NoteOff { key, .. } => {
+                InEv::NoteOff { at, key } => {
                     self.held.retain(|(k, _)| *k != key);
+                    self.light(key as f64, false);
+                    let t = t0 + at.min(n) as f64 / sr;
+                    for v in self.leads.iter_mut().filter(|v| v.on && v.key == key as i16) {
+                        if self.pedal { v.pedal = true; } else { v.let_go(t); }
+                    }
                 }
+                InEv::Pedal { at, on } => {
+                    self.pedal = on;
+                    if !on {
+                        let t = t0 + at.min(n) as f64 / sr;
+                        for v in self.leads.iter_mut().filter(|v| v.on && v.pedal) { v.let_go(t); }
+                    }
+                }
+                InEv::Bend(b) => self.wheel = (b as f64).clamp(-1.0, 1.0),
+                InEv::Mod(m) => self.modw = (m as f64).clamp(0.0, 1.0),
             }
         }
+        let bend = self.bend_cents();
+        for v in self.leads.iter_mut().filter(|v| v.on && v.key >= 0) { v.bend = bend; }
+        // THE TANK WITHOUT THE DAW: a touch while it is stopped plays, for a while; then the notes in the air go, gently
+        let free = !self.playing && t0 < self.free_until;
+        if free && !self.free_was {
+            self.bpm = bpm;
+            self.tank.relocate(t0 * 1000.0);
+            self.next_tick = t0;
+        } else if self.free_was && !free && !self.playing {
+            self.tank.clear();
+        }
+        self.free_was = free;
         // asleep: stopped, no notes, nothing ringing for half a second (the room's tail, the echo, all under -120 dB):
         // the block is silence and costs nothing. Any note, a start or a ringing voice wakes it.
         let ringing = self.leads.iter().any(|v| v.on) || self.basses.iter().any(|v| v.on) || self.plucks.iter().any(|v| v.on) || self.drums.iter().any(|v| v.on);
-        if !self.playing && input.is_empty() && !ringing && self.midi_q.is_empty() && self.quiet as f64 >= 0.5 * sr {
+        if !self.playing && !free && input.is_empty() && !ringing && self.midi_q.is_empty() && self.quiet as f64 >= 0.5 * sr {
             l[..n].fill(0.0);
             r[..n].fill(0.0);
             for v in self.level.iter_mut() {
                 *v *= 0.8;
             }
+            for s in self.stems.iter_mut().flatten() { s[..n].fill(0.0); }
             self.asleep = true;
             self.now = t1;
             return;
@@ -1362,12 +1477,14 @@ impl Studio {
                 self.conduct(self.next_step, tk);
                 self.next_step += 1;
             }
+        }
+        if self.playing || free {
             // the tank, a 60 Hz tick at a time
             while self.next_tick < t1 {
                 let clock = Clock { now_ms: self.next_tick * 1000.0, bpm: self.bpm, playing: true };
                 self.hit_buf.clear();
                 {
-                    let hits = self.tank.tick(&clock);
+                    let hits = if free { self.tank.tick_by_hand(&clock) } else { self.tank.tick(&clock) };
                     for h in hits {
                         if self.hit_buf.len() < self.hit_buf.capacity() {
                             self.hit_buf.push((*h, 0.0));
@@ -1501,6 +1618,18 @@ impl Studio {
         }
         self.prof[1] += pt1.elapsed().as_secs_f64();
         let pt2 = std::time::Instant::now();
+        // SEPARATE OUTS: each part's own copy of the master chain's filters (none of its squeezing: that is the mixer's job)
+        let split = self.s.split;
+        let tg_split = if split { 1.0 } else { 0.0 };
+        let stems_on = split || self.g_split.v > 1e-4;
+        if stems_on {
+            for f in self.stem_fx.iter_mut() {
+                for (k, hz) in [(0, self.wash_lp), (3, tone)] {
+                    f[k].l.freq.value(hz);
+                    f[k].r.freq.value(hz);
+                }
+            }
+        }
         // pass 2: the buses and the effects
         for i in 0..n.min(MAXBLOCK) {
             let now = t0 + i as f64 / sr;
@@ -1540,14 +1669,16 @@ impl Studio {
             let (rl, rr) = self.rvb_pre.tick(sl, srr, now);
             let (vl, vr) = self.room.tick(rl, rr);
             // master
-            let ms_l = (ml + b + p) * VOL_REF + wl + vl * 0.85;
-            let ms_r = (mr + b + p) * VOL_REF + wr + vr * 0.85;
+            let sp = if stems_on { self.g_split.to(tg_split) } else { 0.0 };
+            let part = (1.0 - sp) * VOL_REF;
+            let ms_l = (ml + b + p) * part + wl + vl * 0.85;
+            let ms_r = (mr + b + p) * part + wr + vr * 0.85;
             let (fl, fr) = self.master_filt.tick(ms_l, ms_r, now);
             let (hl, hr) = self.master_hp.tick(fl, fr, now);
             let seq_g = self.g_seq_eq.to(tg_seq);
             self.slime_eq.l.set_gain(seq_g);
             self.slime_eq.r.set_gain(seq_g);
-            let (ql, qr) = self.slime_eq.tick(hl + dl, hr + dr, now);
+            let (ql, qr) = self.slime_eq.tick(hl + dl * (1.0 - sp), hr + dr * (1.0 - sp), now);
             self.slime_comp.threshold = self.g_seq.to(tg_sthr) as f32;
             self.slime_comp.ratio = self.g_sratio.to(tg_sratio) as f32;
             let (xl, xr) = self.slime_comp.tick(ql as f32, qr as f32);
@@ -1560,14 +1691,42 @@ impl Studio {
             let hz = self.hiss_lp.tick(noise1.at(self.hiss_pos), now) * self.g_hiss.to(tg_hiss);
             self.hiss_pos = self.hiss_pos.wrapping_add(1);
             let go = self.g_out.to(tg_out);
-            let (zl, zr) = self.lim.tick(((ol + hz) * go) as f32, ((or + hz) * go) as f32);
+            let fxg = 1.0 - sp * (1.0 - SPLIT_FX);
+            if stems_on {
+                let k = sp * go * STEM_GAIN;
+                let raw = [(ml * VOL_REF, mr * VOL_REF), (dl, dr), (b * VOL_REF, b * VOL_REF), (p * VOL_REF, p * VOL_REF)];
+                let mut w = [0f32; 8];
+                for (j, (x, y)) in raw.into_iter().enumerate() {
+                    let f = &mut self.stem_fx[j];
+                    // the drums join the mix after the slime's low-pass, as on the main output
+                    let (x, y) = if j == DRUMS { (x, y) } else { let q = f[0].tick(x, y, now); f[1].tick(q.0, q.1, now) };
+                    f[2].l.set_gain(seq_g);
+                    f[2].r.set_gain(seq_g);
+                    let q = f[2].tick(x, y, now);
+                    let q = f[3].tick(q.0, q.1, now);
+                    (w[2 * j], w[2 * j + 1]) = ((q.0 * k) as f32, (q.1 * k) as f32);
+                }
+                let o = std::mem::replace(&mut self.stem_wait[self.stem_at], w);
+                self.stem_at = (self.stem_at + 1) % self.stem_wait.len();
+                for j in 0..4 {
+                    for c in 0..2 {
+                        let v = o[2 * j + c];
+                        self.stems[j][c][i] = if v.is_finite() { v } else { 0.0 };
+                    }
+                }
+            }
+            let (zl, zr) = self.lim.tick(((ol + hz) * go * fxg) as f32, ((or + hz) * go * fxg) as f32);
             let out_l = self.clip[0].tick(zl);
             let out_r = self.clip[1].tick(zr);
             l[i] = if out_l.is_finite() { out_l } else { 0.0 };
             r[i] = if out_r.is_finite() { out_r } else { 0.0 };
         }
         self.prof[2] += pt2.elapsed().as_secs_f64();
-        let pk = l[..n].iter().chain(r[..n].iter()).fold(0f32, |m, x| m.max(x.abs()));
+        if !stems_on {
+            for s in self.stems.iter_mut().flatten() { s[..n].fill(0.0); }
+        }
+        let pk = self.stems.iter().flatten().flat_map(|s| s[..n].iter()).fold(0f32, |m, x| m.max(x.abs()));
+        let pk = pk + l[..n].iter().chain(r[..n].iter()).fold(0f32, |m, x| m.max(x.abs()));
         self.quiet = if pk < 1e-6 { self.quiet + n } else { 0 };
         self.noise1 = noise1;
         self.noise2 = noise2;
@@ -1582,18 +1741,35 @@ impl Studio {
             if e.0 < t1 {
                 let at = (((e.0 - t0) * sr).floor().max(0.0) as usize).min(n.saturating_sub(1));
                 self.mo.note(at, e.1, e.2, e.3, e.4, midi_out);
+                if e.1 == CH_MEL { self.light(e.2, e.4); }
+                if (self.playing || free) && self.played.len() < self.played.capacity() {
+                    self.played.push(Played { take: self.take + (e.0 - t0).max(0.0) * self.bpm / 60.0, part: e.1, key: e.2, vel: e.3, on: e.4 });
+                }
             } else {
                 self.midi_q[keep] = e;
                 keep += 1;
             }
         }
         self.midi_q.truncate(keep);
+        if self.playing || free { self.take += (t1 - t0) * self.bpm / 60.0; }
         self.now = t1;
     }
 
     /// The last block was skipped as silence (stopped, nothing ringing): the host may be told the output is silent.
     pub fn asleep(&self) -> bool {
         self.asleep
+    }
+
+    fn bend_cents(&self) -> f64 {
+        self.wheel * 200.0 + self.modw * 35.0 * (self.now * 5.4 * std::f64::consts::TAU).sin()
+    }
+    fn light(&mut self, key: f64, on: bool) {
+        let k = key.round().clamp(0.0, 127.0) as usize;
+        if on { self.keys_now[k / 64] |= 1 << (k % 64); } else { self.keys_now[k / 64] &= !(1 << (k % 64)); }
+    }
+    /// A hand touched the tank: with the DAW stopped it plays by itself for a while.
+    fn touched(&mut self) {
+        if !self.playing { self.free_until = self.now + FREE_S; }
     }
 
     /// The window's picture of the engine now.
@@ -1684,10 +1860,13 @@ impl Studio {
         v.meter = [self.meter.num, self.meter.den];
         v.bpm = self.bpm as f32;
         v.asleep = self.asleep;
+        v.keys = self.keys_now;
+        v.free = self.free_was;
     }
 
     /// A hand strums across the walls: each wall it crosses rings now, firm (a hand's note), from its side of the stage.
     pub fn strum(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) -> usize {
+        self.touched();
         let mut out = [(0usize, 0.0f64); 16];
         let n = self.tank.strum(x0, y0, x1, y1, &mut out);
         let now = self.now;
@@ -1728,10 +1907,12 @@ impl Studio {
     }
     /// A hand flicks the shape round (radians a tick).
     pub fn flick(&mut self, w: f64) {
+        self.touched();
         self.tank.flick(w);
     }
     /// A hand drops a ball into the tank (the window's tap), in the tank's own pixels.
     pub fn tap(&mut self, x: f64, y: f64) -> bool {
+        self.touched();
         self.tank.drop_ball(x, y)
     }
     pub fn clear_tank(&mut self) {
