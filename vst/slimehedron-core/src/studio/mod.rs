@@ -24,7 +24,8 @@ pub mod voices;
 use crate::band::{self, tables::NKITS, Band, BandBar};
 use crate::music::scales::{Scale, SCALES};
 use crate::rng::Rng;
-use crate::tank::{Clock, Tank, TankSettings, CX, CY, FIXED, R};
+use crate::tank::{drawn::Drawing, sing::Chord, Clock, Tank, TankSettings, CX, CY, DRAWN, FIXED, R};
+use std::sync::Arc;
 use crate::web::fx::{Compressor, Convolver, DelayLine, Shaper};
 use crate::web::{db_gain, pan_gains, BqType, Biq, NoiseBuf};
 use seq::Seq;
@@ -141,6 +142,23 @@ pub struct Settings {
     pub groove: u8,
     pub pad_x: f64,
     pub pad_y: f64,
+    /// what a person drew (ADR 0023), whether it is the tank now, and whether the scale is its own notes
+    pub drawing: Option<Arc<Drawing>>,
+    pub draw_on: bool,
+    pub draw_own: bool,
+}
+
+impl Settings {
+    /// The drawing, when it is the tank.
+    pub fn drawn(&self) -> Option<&Arc<Drawing>> { self.drawing.as_ref().filter(|_| self.draw_on) }
+    pub fn scale_now(&self) -> &'static Scale {
+        match self.drawn() {
+            Some(d) if self.draw_own => d.scale,
+            _ => &SCALES[self.scale.min(SCALES.len() - 1)],
+        }
+    }
+    /// (solid, impossible shape) as picked: a drawing stands in for both
+    fn shape_now(&self) -> (u8, u8) { if self.drawn().is_some() { (0, DRAWN) } else { (self.solid, self.imp.min(4)) } }
 }
 
 impl Default for Settings {
@@ -195,6 +213,9 @@ impl Default for Settings {
             groove: 0,
             pad_x: 0.5,
             pad_y: 0.5,
+            drawing: None,
+            draw_on: false,
+            draw_own: false,
         }
     }
 }
@@ -487,6 +508,8 @@ pub struct Studio {
     cur_space: u8,
     /// the impossible shape the tank has now (0 none)
     cur_imp: u8,
+    /// the wall the next melody note is struck on (a drawn tank's walls each have their own ring)
+    wall_hit: Option<usize>,
     /// the meter's steps a bar (16 for 4/4) and the grid the conductor counts in (triplets, speed)
     meter_spb: i64,
     pub meter: meter::Meter,
@@ -598,9 +621,10 @@ impl Studio {
             seq_lit: -1,
             seeds: Vec::with_capacity(8),
             cur_walls: s.walls,
-            cur_solid: s.solid,
+            cur_solid: s.shape_now().0,
             cur_space: Self::space_of(s.space),
-            cur_imp: s.imp,
+            cur_imp: s.shape_now().1,
+            wall_hit: None,
             meter_spb: 16,
             meter: meter::Meter::new(4, 4),
             anchor_step: 0,
@@ -667,7 +691,7 @@ impl Studio {
         self.root_now
     }
     pub fn scale(&self) -> &'static Scale {
-        &SCALES[self.s.scale.min(SCALES.len() - 1)]
+        self.s.scale_now()
     }
     /// A key picked by hand: it stays (the journey stops until the slime is switched off and on again).
     pub fn pin_key(&mut self, root: f64) {
@@ -679,7 +703,7 @@ impl Studio {
     /// `space`: 1 normal, 2 portal, 3 curved (a solid too: its holes on its faces, or the hyperbolic ball)
     fn tank_settings(s: &Settings, walls: usize, solid: u8, imp: u8, space: u8, swing: f64, chaos: f64) -> TankSettings {
         // an impossible shape is its own space and no solid; a solid is no impossible shape
-        let (imp, solid) = if imp > 0 && solid == 0 { (imp.min(4), 0) } else { (0, solid) };
+        let (imp, solid) = if imp > 0 && solid == 0 { (imp.min(DRAWN), 0) } else { (0, solid) };
         let space = if imp > 0 { 1 } else { space };
         TankSettings {
             imp,
@@ -687,7 +711,7 @@ impl Studio {
             portal: space == 2,
             curved: space == 3,
             walls,
-            scale: &SCALES[s.scale.min(SCALES.len() - 1)],
+            scale: s.scale_now(),
             octs: s.octs.clamp(1, 4),
             div: s.div,
             swing,
@@ -717,30 +741,35 @@ impl Studio {
             self.shape_pinned = false;
         }
         self.slime_was = s.slime;
-        if !force && (s.walls != a.walls || s.solid != a.solid || s.imp != a.imp) {
+        if !force && (s.walls != a.walls || s.solid != a.solid || s.imp != a.imp || (s.drawn().is_some() && s.drawn() != a.drawn())) {
             // a shape picked by hand stays through every burst, until the slime is switched on again
             self.shape_pinned = true;
             self.cur_walls = s.walls;
-            self.cur_solid = s.solid;
-            self.cur_imp = s.imp;
+            (self.cur_solid, self.cur_imp) = s.shape_now();
             self.burst_at = None;
+        }
+        else if !force && s.drawn().is_none() && a.drawn().is_some() {
+            // back to shapes: they move on by themselves again
+            self.shape_pinned = false;
+            self.cur_walls = s.walls;
+            (self.cur_solid, self.cur_imp) = s.shape_now();
         }
         if force {
             self.cur_walls = s.walls;
-            self.cur_solid = s.solid;
-            self.cur_imp = s.imp;
+            (self.cur_solid, self.cur_imp) = s.shape_now();
         }
         if force || s.space != a.space {
             self.cur_space = Self::space_of(s.space);
         }
         let ts = Self::tank_settings(&s, self.cur_walls, self.cur_solid, self.cur_imp, self.cur_space, self.swing_eff, self.chaos_eff);
+        self.tank.set_drawing(s.drawing.clone());
         self.tank.set_settings(ts);
         if force || s.kit != a.kit {
             self.band.set_kit(s.kit % NKITS);
         }
         self.band.chord_bars = s.chord_bars.clamp(1, 8);
         self.band.human = s.human;
-        if force || s.chart != a.chart || s.scale != a.scale {
+        if force || s.chart != a.chart || !std::ptr::eq(s.scale_now(), a.scale_now()) {
             if s.chart >= 0 {
                 let sc = self.scale();
                 let k = band::chart_for(sc, s.chart);
@@ -810,6 +839,7 @@ impl Studio {
 
     /// playSynth for a note the tank, the sequencer or a hand made
     pub fn play_lead(&mut self, cents: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64) {
+        let wall = self.wall_hit.take();
         let busy = self.leads.iter().filter(|v| v.sounding(self.now)).count();
         if busy > 32 {
             return;
@@ -819,7 +849,9 @@ impl Studio {
         let ff = self.mod_level();
         let nl = self.noise1.d.len();
         let sound = self.lead_eff;
-        self.leads[i].start(self.sr, &sound, f, vel, imp, hold, firm, at, pan, ff, busy, &mut self.rng, nl);
+        // a drawn tank rings with its own sound, whoever plays it: the wall that was struck, or its longest
+        let skin = self.tank.drawn().map(|d| (d.clone(), wall.unwrap_or(d.belly)));
+        self.leads[i].start(self.sr, &sound, f, vel, imp, hold, firm, at, pan, ff, busy, &mut self.rng, nl, skin);
         self.midi_at(at, CH_MEL, self.root_now + cents / 100.0, vel, hold.unwrap_or(0.18).max(0.1));
     }
 
@@ -899,8 +931,9 @@ impl Studio {
                 }
                 self.root_now = nr;
             }
-            self.tank.set_root_deg(self.plan.chord);
-            self.tank.on_bar();
+            let ear = |next: bool, d: i32| match self.band.chart_tones(next) { Some((c, n)) => Chord::exact(c, n), None => Chord::of(sc, d) };
+            let (now, next) = (ear(false, self.plan.chord), ear(true, self.plan.next));
+            self.tank.bar_ahead(t * 1000.0, spb as f64 / self.steps_per_beat(), self.plan.chord, now, next);
             if self.s.slime && self.burst_at.is_none() {
                 self.slime_bars += 1;
                 if self.slime_bars % 128 == 0 {
@@ -1021,6 +1054,7 @@ impl Studio {
                     if best.1 != usize::MAX {
                         let w = walls[best.1];
                         let pan = (((w.ax + w.bx) / 2.0 - CX) / R).clamp(-1.0, 1.0);
+                        self.wall_hit = Some(best.1);
                         self.play_lead(w.cents, 0.7 * 127.0, 0.5, None, true, t, pan);
                     }
                     self.tank.drop_ball(x, y);
@@ -1100,7 +1134,7 @@ impl Studio {
     }
     fn reform(&mut self) {
         // the next shape: a new one from the pool (never the same twice running), or the one picked by hand
-        if self.s.slime && !self.shape_pinned {
+        if self.s.slime && !self.shape_pinned && self.s.drawn().is_none() {
             // shapes as codes: 3..12 a flat shape, 100 + i a solid, 200 + i an impossible shape (the site's studio pool in
             // 3D: the polygons, the five seeds and the impossible shapes)
             let code = |w: usize, so: u8, im: u8| if im > 0 { 200 + im as usize } else if so > 0 { 100 + so as usize } else { w };
@@ -1199,10 +1233,10 @@ impl Studio {
             self.pressure = 0;
             self.slime_ear = 0.0;
             self.slime_bars = 0;
-            self.cur_solid = self.s.solid;
-            self.cur_imp = self.s.imp;
+            (self.cur_solid, self.cur_imp) = self.s.shape_now();
             self.cur_space = Self::space_of(self.s.space);
             self.tank = Tank::new(Self::tank_settings(&self.s, self.cur_walls, self.cur_solid, self.cur_imp, self.cur_space, self.s.swing, self.s.chaos), seed);
+            self.tank.set_drawing(self.s.drawing.clone());
             self.tank.set_goo_deferred(true);
             self.lead_eff = self.s.lead;
             self.chaos_eff = self.s.chaos;
@@ -1290,7 +1324,8 @@ impl Studio {
                     let nl = self.noise1.d.len();
                     let busy = self.leads.iter().filter(|v| v.sounding(t0)).count();
                     let sound = self.lead_eff;
-                    self.leads[i].start(sr, &sound, f, v, 0.5, None, true, t, 0.0, ff, busy, &mut self.rng, nl);
+                    let skin = self.tank.drawn().map(|d| (d.clone(), d.belly));
+                    self.leads[i].start(sr, &sound, f, v, 0.5, None, true, t, 0.0, ff, busy, &mut self.rng, nl, skin);
                     let _ = cents;
                     self.held.push((key, t));
                     if self.hand.len() < 32 {
@@ -1360,6 +1395,7 @@ impl Studio {
                             self.play_lead(c, v, h.imp, None, false, at, pan);
                         }
                     } else {
+                        self.wall_hit = h.wall;
                         self.play_lead(h.cents, h.vel as f64, h.imp, None, false, at, pan);
                     }
                 }
@@ -1659,6 +1695,7 @@ impl Studio {
             let w = self.tank.walls()[i];
             let pan = (((w.ax + w.bx) / 2.0 - CX) / R).clamp(-1.0, 1.0);
             // a strum's notes follow each other by 12 ms, like a finger crossing strings
+            self.wall_hit = Some(i);
             self.play_lead(cents, 96.0, 0.6, None, true, now + k as f64 * 0.012, pan);
             if self.hand.len() < 32 {
                 let key = (self.root_now + cents / 100.0).round().clamp(0.0, 127.0) as u8;

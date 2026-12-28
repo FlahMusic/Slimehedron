@@ -354,6 +354,11 @@ static int cm_tones(const sh_band *b, int i, double *out) {
   for (int k = 0; k < 5 && SH_CQ_IV[b->cm_qual[i] % SH_NCQ][k] != 255; k++) out[n++] = (double)(((b->cm_root[i] % 12) + 12) % 12 + SH_CQ_IV[b->cm_qual[i] % SH_NCQ][k]) * 100.0;
   return n;
 }
+/* the same as pitch classes, for the tank's ear: the chord sounding or the next; 0 = no progression */
+int sh_band_chart_tones(const sh_band *b, int next, double out[5]) {
+  int i = next ? b->cm_next : b->cm_cur, n; if (i < 0) return 0;
+  n = cm_tones(b, i, out); for (int k = 0; k < n; k++) while (out[k] >= 1200.0) out[k] -= 1200.0;
+  return n; }
 static double cm_root_cents(const sh_band *b, int i) { return (double)(((b->cm_root[i] % 12) + 12) % 12) * 100.0; }
 
 static void push_c(sh_band_bar *o, int step, double cents, double a, int len) {

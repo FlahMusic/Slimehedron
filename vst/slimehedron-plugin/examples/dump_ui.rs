@@ -19,6 +19,14 @@ fn main() {
         st.s.imp = k;
         st.changed();
     }
+    // DUMP_DRAW: a file with a drawing's line (doodle.js's sums, `poly/ratios/modes/scale/ink`)
+    if let Some(d) = std::env::var("DUMP_DRAW").ok().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| sh.take_drawing(t.trim())) {
+        sh.extra.lock().unwrap().drawing = Some(d.clone());
+        sh.set(slimehedron_plugin::params::by_id(84).unwrap().0, 1.0);
+        st.s.drawing = Some(d);
+        st.s.draw_on = true;
+        st.changed();
+    }
     let (mut l, mut r) = (vec![0f32; 512], vec![0f32; 512]);
     let mut out = vec![];
     let mut beat = 0.0;

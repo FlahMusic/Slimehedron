@@ -762,3 +762,49 @@ fn the_mobius_seam_mirrors_and_the_torus_does_not() {
         assert!(b.vx > 0.0, "it keeps going right");
     }
 }
+
+/// THE TANK SINGS through the whole engine: the ear's beats are the song's beats at any tempo and drum speed (the
+/// conductor plans 60 ms ahead, and that is more than the ear's "on the beat" from 130 BPM up).
+#[test]
+fn the_ear_counts_the_songs_own_beats() {
+    for (bpm, feel, beats) in [(80.0, 0, 4.0), (140.0, 0, 4.0), (174.0, 0, 4.0), (120.0, 1, 2.0), (120.0, 2, 8.0)] {
+        let mut st = Studio::new(SR, 4);
+        st.s.feel = feel;
+        st.changed();
+        let (mut beat, mut lead) = (0.0, None);
+        for _ in 0..40 {
+            render(&mut st, 0.25, true, bpm, &mut beat, &[]);
+            if beat < beats + 1.0 { continue; }
+            let t = st.now * 1000.0;
+            let (abs, at) = st.tank.sing().beat(t, bpm);
+            let l: f64 = *lead.get_or_insert(abs - beat);
+            assert!((abs - beat - l).abs() < 0.02, "{bpm} BPM, feel {feel}: the ear's bars are not the song's length");
+            let off = (at - beat).rem_euclid(beats);
+            assert!(off.min(beats - off) < 0.02, "{bpm} BPM, feel {feel}: the ear is at beat {at:.3}, the song at {:.3}", beat.rem_euclid(beats));
+        }
+    }
+}
+
+/// A drawing that only sits in the project holds no shape still; one that plays does; back to shapes, they move on again.
+#[test]
+fn only_a_drawing_that_plays_holds_the_shape() {
+    let line = include_str!("../tank/drawn_golden.txt").split("\n\n").next().unwrap().lines().nth(1).unwrap().to_string();
+    let d = Arc::new(Drawing::parse(&line).expect("the golden drawing"));
+    let mut st = Studio::new(SR, 4);
+    let mut beat = 0.0;
+    let mut go = |st: &mut Studio| { st.changed(); render(st, 0.1, true, 100.0, &mut beat, &[]); };
+    go(&mut st);
+    assert!(!st.shape_pinned);
+    st.s.drawing = Some(d);
+    go(&mut st);
+    assert!(!st.shape_pinned, "a drawing switched off holds the shape");
+    st.s.draw_on = true;
+    go(&mut st);
+    assert!(st.shape_pinned && st.tank.drawn().is_some());
+    st.s.draw_on = false;
+    go(&mut st);
+    assert!(!st.shape_pinned && st.tank.drawn().is_none(), "back to shapes, but they stand still");
+    st.s.walls = if st.s.walls == 7 { 8 } else { 7 };
+    go(&mut st);
+    assert!(st.shape_pinned, "a shape picked by hand");
+}

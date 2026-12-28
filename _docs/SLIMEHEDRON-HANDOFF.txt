@@ -2154,6 +2154,23 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       -6 in one run, march's loudest hit at its 3 LU limit in the other).
     * NOT DONE: the plugin and the FM-1 (see the ADR). Nobody has heard it: levels are measured, taste is not.
 
+  - 2026-12-28: THE TANK SINGS, AND A DRAWING IN THE PLUGIN (ADR 0022, 0023; Flah: "tend to pull toward more melodic and pleasant
+    strings of melodic notes and chords ... subtle", and "yes" to drawing in the plugin). sw v194. FM-1 build 2026-12-28.
+    * THE LEAN, THE OCTAVE, THE GHOST: the same ear in index.html (SING), tank/sing.rs, fm1/core/sing*.h. A bounce turns at most 12
+      degrees toward the wall that carries the line on; it rings its wall's note in the octave nearest the line (a tap, a lesson, a
+      seed and the Penrose stairs stay exact); what fits is louder. The octave is a change of rule: Flah has been told.
+    * NUMBERS (dev-sing, off -> on): a move 898 -> 608 cents, loud notes leaping a fifth or more 51% -> 19%, strong beats in the chord
+      66% -> 87%, level +0.2 dB. Old bug found on the way: the melody's hook never came back.
+    * THE DRAWING IN THE PLUGIN: params 84 (on) and 85 (its own notes), the site's doodle.js in the window, tank/drawn.rs in the engine.
+    * THE REVIEW (11 bugs, all handled): the plugin's ear had its bar line 60 ms early (nothing was "on the beat" from 130 BPM) and thought
+      every bar was 4 beats; a ball's own old forecast counted against it; any control wiped the next chord; a chart's sevenths were
+      heard as wrong notes; a drawing switched off froze the shape; a mood left the drawing's own notes on.
+    * CHECKS: core 139, plugin 11, clap host 26. dev-sing and dev-vstdraw are new, each proven to go red. FM-1: check-host has the
+      two old "slime muffle" fails; stress 49 fps at worst, 83% of the audio time.
+    * SITE, STILL RED OR CLOSE: dev-slimeflow 1 [2d 6] sits on its limit (new 4 fails of 7, the last version 1 of 7: the drop is 0.03 and
+      the limit is 0.03); dev-harmony [play] red in the sweep, green twice on its own; dev-mix samba's drums at -6.0 against -6.
+    * NOT DONE: nobody has listened to it. The FM-1 has no drawing.
+
 ================================================================
 8. GIT STATE AS OF THIS WRITING
 ================================================================

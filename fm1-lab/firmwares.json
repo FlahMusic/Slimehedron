@@ -1,8 +1,26 @@
 {
   "schema": 1,
   "note": "THE REGISTRY. One entry per firmware build, newest first. The page (index.html) reads it; tools/fm1lab.mjs adds to it and writes emu/firmwares.json from it. Do not edit emu/firmwares.json by hand. Fields: id (unique, lowercase, a-z0-9-), family (groups builds of one firmware), name, version, date (YYYY-MM-DD), file (under firmwares/), sha256, bytes, base (what it is built on), flash (the flash parts it saves on), author, license, status (test | stable | retired), summary (one line), changes (what is new, plain words), source (where its code lives).",
-  "default": "slimehedron-2026-12-24c",
+  "default": "slimehedron-2026-12-28",
   "firmwares": [
+    {
+      "id": "slimehedron-2026-12-28",
+      "family": "slimehedron",
+      "name": "Slimehedron",
+      "version": "round 10",
+      "date": "2026-12-28",
+      "file": "firmwares/slimehedron-2026-12-28.fwsc",
+      "sha256": "682fd7974f1fe93c0d6511b1f1613ae70d91a5fe540027b9a837ab636d56ac79",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The bounces make a tune: small steps, the chord on the beat, wrong notes whispered.",
+      "changes": ["Each bounce leans a hair toward the wall that sounds best next", "A bounce may play its wall's note in another octave", "Notes that do not fit the chord are quieter"],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
     {
       "id": "slimehedron-2026-12-24c",
       "family": "slimehedron",

@@ -1,7 +1,14 @@
 Slimehedron for the FM-1: which build is which. slimehedron-fm1.fwsc in this folder is always the newest; the git
 history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm1.fwsc). Check a file: its sha256 below.
 
-2026-12-24  latest: surprise gives your shape back
+2026-12-28  latest: the bounces make a tune
+  sha256 682fd7974f1fe93c0d6511b1f1613ae70d91a5fe540027b9a837ab636d56ac79
+  - each bounce leans a hair toward the wall that sounds best next, so notes move in small steps instead of big jumps
+  - a wall still plays its own note, but a bounce can play it an octave up or down
+  - notes that fit the chord sing out, the ones that don't are quieter
+  - the melody's hook really comes back now, and the SH HARP sound is 2 dB louder
+
+2026-12-24 (third): surprise gives your shape back
   sha256 b7d0342d286a2a3167e40507960c2d8668e478ccdc54977f10eef11e6463c80a
   - turning back from a weird surprise brings back the shape you had (it was always a hexagon)
   - a shape you pick with KNOB 4 over the weird one stays

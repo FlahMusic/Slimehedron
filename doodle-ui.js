@@ -9,7 +9,7 @@ const doodU=()=>R*DOOD.K;
 function doodSD(x,y){const P=DOOD.px,n=P.length;let d=1e9;for(let i=0;i<n;i++)d=Math.min(d,DOODLE.segD(x,y,P[i],P[(i+1)%n]));return DOODLE.inside(x,y,P)?d:-d;}   // how far inside (below 0: outside)
 // the same, read off a grid made once: the goo asks for it a thousand times a tick
 function doodAt(x,y){const G=DOOD.sd,n=DOOD.sn,s=(n-1)/(2*doodU()),u=Math.max(0,Math.min(n-1.001,(x-CX)*s+(n-1)/2)),v=Math.max(0,Math.min(n-1.001,(y-CY)*s+(n-1)/2)),i=u|0,j=v|0,a=u-i,b=v-j;
-  return (G[j*n+i]*(1-a)+G[j*n+i+1]*a)*(1-b)+(G[(j+1)*n+i]*(1-a)+G[(j+1)*n+i+1]*a)*b;}
+  return (G[j*n+i]*(1-a)+G[j*n+i+1]*a)*(1-b)+(G[(j+1)*n+i]*(1-a)+G[(j+1)*n+i+1]*a)*b-Math.max(0,Math.abs(x-CX)-doodU(),Math.abs(y-CY)-doodU());}   // a drawing touches the grid's own edge: past it, how far past counts too
 function doodGrad(x,y){const h=4,gx=doodAt(x+h,y)-doodAt(x-h,y),gy=doodAt(x,y+h)-doodAt(x,y-h),l=Math.hypot(gx,gy);
   if(l>1e-6)return [gx/l,gy/l];const dx=DOOD.core[0]-x,dy=DOOD.core[1]-y,m=Math.hypot(dx,dy)||1;return [dx/m,dy/m];}
 function doodHold(o){const d=doodAt(o.x,o.y);if(d>=o.r)return;const [nx,ny]=doodGrad(o.x,o.y);o.x+=(o.r-d)*nx;o.y+=(o.r-d)*ny;const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.7*vn*nx;o.vy-=1.7*vn*ny;}}
@@ -31,7 +31,7 @@ function doodStep(b,ts){let bi=-1,bd=BR,cx=0,cy=0;const into=DOODLE.inside(b.x,b
     _hitPan=(b.x-CX)/stageHalfW();DOOD.wall=bi;doodShake(cx+nx*18,cy+ny*18,imp*(1-goo*0.5));trigger(e.cents,imp*(1-goo*0.45),goo);}}
   splash(b.x,b.y,nx,ny,e.hue);}
 function doodTicks(b){let best=Infinity;for(const e of edges){const d=(b.x-e.ax)*e.nx+(b.y-e.ay)*e.ny,vn=b.vx*e.nx+b.vy*e.ny;if(vn>=-1e-6||d<BR)continue;const t=(d-BR)/-vn;if(t>=best)continue;
-    const ex=e.bx-e.ax,ey=e.by-e.ay,u=((b.x+b.vx*t-e.ax)*ex+(b.y+b.vy*t-e.ay)*ey)/(ex*ex+ey*ey||1);if(u>=-0.05&&u<=1.05)best=t;}return best;}
+    const ex=e.bx-e.ax,ey=e.by-e.ay,u=((b.x+b.vx*t-e.ax)*ex+(b.y+b.vy*t-e.ay)*ey)/(ex*ex+ey*ey||1);if(u>=-0.05&&u<=1.05){best=t;_hw=e.cents;}}return best;}
 // ---- the sound ----
 function doodVoice(){const D=DOOD.rings;if(!D||!D.length||!AC)return null;const i=DOOD.wall>=0&&DOOD.wall<D.length?DOOD.wall:DOOD.belly;let q=DOOD.buf[i];
   if(!q||q.ac!==AC){const a=AC.createBuffer(1,D[i].length,44100);a.copyToChannel(D[i],0);q=DOOD.buf[i]={ac:AC,a};}return q.a;}
@@ -94,7 +94,7 @@ function doodPack(st){let left=700;const all=st.flatMap(s=>s.p);if(!all.length)r
 function doodClean(o){if(!o||typeof o!=='object'||!Array.isArray(o.s)||o.s.length>24)return null;let n=0;const s=[];for(const r of o.s){if(!Array.isArray(r)||r.length<3||r.length>321||r.length%2===0||!r.every(v=>Number.isInteger(v)&&Math.abs(v)<=1001))return null;n+=r.length;if(r[0]<0||r[0]>=CRAYONS.length)return null;s.push(r.slice());}
   return s.length&&n<1500?{s,own:o.own===true}:null;}
 // the notes changed under the same name: what was worked out from the old ones (the walls' notes, the home chord) goes
-function doodScale(c){SCALES.doodle={n:'your drawing',c};DOOD.dk='';delete _CHORDC.doodle;}
+function doodScale(c){SCALES.doodle={n:'your drawing',c};DOOD.dk='';delete _CHORDC.doodle;SING.key='';}
 const doodRead=s=>s.map(r=>({c:r[0],p:Array.from({length:(r.length-1)/2},(_,i)=>[r[1+2*i],r[2+2*i]])}));
 function doodTake(o,done){o=doodClean(o);if(!o)return false;const key=JSON.stringify(o);if(key===DOOD.key&&DOOD.poly){if(done)DOOD.D?done():DOOD.wait.push(done);return true;}
   const st=doodRead(o.s),G=DOODLE.outline(st.map(s=>s.p));if(!G)return false;const U=doodU();

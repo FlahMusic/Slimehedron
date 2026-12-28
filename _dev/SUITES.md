@@ -41,6 +41,8 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | go back after a roll, keep the last 30 seconds (ADR 0020) | dev-keep (~50 s; four screens, play and studio); plugin: dev-vstlook 7 |
 | the 2026-12-24 review's bugs: the keep ring, the pad's portals, play's button on a kept band, the die and hand-picked shapes, lessons in a hidden tab and by keyboard | dev-kept (~70 s) |
 | the drawn tank (`doodle.js`, `doodle-ui.js`, the paper, a drawing in a song or a link, its sound and its own notes) | dev-doodle (node only, ~10 s: the sums against the textbook), dev-doodletank (~45 s, three pages at a time; `ONLY=1,4` runs just those jobs) |
+| the drawn tank in the plugin (`tank/drawn.rs`, `ui/draw.js`) | `cargo test -p slimehedron-core drawn`, `cargo test -p slimehedron-plugin drawing`, dev-vstdraw (the window, ~30 s). After changing `doodle.js`: `node _dev/drawn-golden.js` first |
+| how the bounces make a tune (`SING`, `sing.rs`, `fm1/core/sing*.h`) | dev-sing (off against on, same seeds; `BARS=48` ~40 s), core `the_tank_sings`; the FM-1: `make tank`, levels.sh |
 | what a hands-on critic found: every mood shows through the front door, phone studio has its moods out, the wild edge, the play button, the beat and note lessons | dev-critic (~60 s; opens vibes) |
 | the look of the controls (aero glass, ADR 0019), the die that goes deeper | dev-vibes (9: `VIBES_ONLY=dice`), dev-topbar, dev-a11y, dev-polish, dev-crowding, dev-surface; plugin: dev-vstlook 7; FM-1: vibes-check.sh 2, text-check.sh |
 | the front door | dev-frontdoor (~20 s; alone: it opens ten pages and times out beside others; 7 screens, each door's move, the slimes' sound, keys, reduced motion; SAB=samedoor / mute / tall), dev-entry, dev-polish |

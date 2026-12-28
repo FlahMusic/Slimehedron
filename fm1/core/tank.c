@@ -13,6 +13,7 @@ static double rnd_cb(void *ctx) { return sh_rng_f((sh_rng *)ctx); }
 static double fmin2(double a, double b) { return a < b ? a : b; }
 static double fmax2(double a, double b) { return a > b ? a : b; }
 static double fclamp(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
+#include "sing_impl.h"
 
 sh_tank_settings sh_tank_defaults(void) {
   sh_tank_settings s = { 6, sh_scale_by_id("major"), 2, 0.0625, 0.15, 1, 0.0, 0.12, 1, 100, 12, 94, 1, SH_SPACE_NORMAL, 1, 0, 0, 1.0, 0, 0, 0 };   /* (worm_pop 0, guard 0, worm_max 0, shard 0, wall_hp 0) */
@@ -106,6 +107,7 @@ void sh_tank_init(sh_tank *t, sh_tank_settings s, uint64_t seed) {
   t->n = 0; t->rot = 0.0; t->rot_v = 0.0; t->nb = 0; t->nh = 0;
   t->bpm = 80.0; t->playing = 1; t->now = 0.0; t->last_tick = 0.0; t->tick_count = 0;
   t->broken_n = 0; t->wall_bars = 0; t->last_break = -INFINITY; t->home_root_deg = 0; t->walls_broke = t->fell = 0;
+  sing_init(&t->sing); sh_tank_set_chord(t, 0, 0);
   sh_melody_init(&t->melody); t->has_mel_next = 0; t->mel_next = 0.0; t->mel_step_n = 0; t->aim_deg = -1;
   t->phi = 0.0; t->next_id = 1; t->thrown = t->melted = 0;
   t->mo_k = 1.0; t->mo_n = 0; t->mo_shard = 0; t->liq = 0.0;
@@ -126,6 +128,13 @@ void sh_tank_init(sh_tank *t, sh_tank_settings s, uint64_t seed) {
   sh_goo_init(&t->goo, area, room);
 }
 
+void sh_tank_set_chord(sh_tank *t, int now, int next) {
+  t->home_root_deg = now; t->sing.now_n = sh_sing_tones(t->s.scale, now, t->sing.now_c); t->sing.next_n = sh_sing_tones(t->s.scale, next, t->sing.next_c); t->sing.drone = sing_narrow(t->s.scale); }
+/* a progression's chords are not the scale's triads: their own tones (pitch classes), after sh_tank_set_chord */
+void sh_tank_set_tones(sh_tank *t, const double *now, int n, const double *next, int m) {
+  for (int i = 0; i < n && i < 5; i++) t->sing.now_c[i] = now[i];
+  for (int i = 0; i < m && i < 5; i++) t->sing.next_c[i] = next[i];
+  t->sing.now_n = n; t->sing.next_n = m; }
 void sh_tank_start(sh_tank *t, double now_ms) { t->last_tick = now_ms; t->now = now_ms; t->has_mel_next = 0; }
 
 int sh_tank_inside(const sh_tank *t, double x, double y) {
@@ -181,7 +190,7 @@ static void partners(const double *ax, const double *ay, int m, const double *bx
 void sh_tank_reshape(sh_tank *t, int walls, uint32_t shard, const sh_scale *scale) {
   if (walls < 3) walls = 3;
   if (walls > SH_MAXWALLS) walls = SH_MAXWALLS;
-  if (scale) t->s.scale = scale;
+  if (scale) { t->s.scale = scale; sh_tank_set_chord(t, t->home_root_deg, t->home_root_deg); }
   int target = t->mo_k < 1.0 && t->mo_n ? t->mo_n : t->s.walls; uint32_t tsh = t->mo_k < 1.0 && t->mo_n ? t->mo_shard : t->s.shard;
   if (walls == target && shard == tsh) { if (scale) rebuild(t, 1); return; }   /* (a new scale alone: new notes, same walls) */
   double ox[SH_MAXWALLS], oy[SH_MAXWALLS], nx[SH_MAXWALLS], ny[SH_MAXWALLS], c = cos(t->rot), s = sin(t->rot);
@@ -220,7 +229,7 @@ int sh_tank_add_ball_at(sh_tank *t, double x, double y, double z, double vx, dou
   sh_ball *b = &t->balls[t->nb++];
   b->x = x; b->y = y; b->z = z; b->vx = vx; b->vy = vy; b->vz = vz; b->tq = 1.0; b->tg = 0.0; b->bl = 0; b->wb = -1;
   b->last_hit = -INFINITY; b->last_pane = -INFINITY; b->pane_n = 0; b->visc = 0.0; b->warp = 0; b->spit = -INFINITY;
-  b->id = t->next_id++; b->rat_n = 0; b->still = 0; b->sw_wall = -1; b->sw_t = -INFINITY; b->autob = 0; b->gone = 0;
+  b->id = t->next_id++; b->rat_n = 0; b->still = 0; b->sw_wall = -1; b->sw_t = -INFINITY; b->autob = 0; b->gone = 0; b->ln = 0; b->st = 0.0; b->sc = 0.0;
   return 1;
 }
 
@@ -293,6 +302,10 @@ int sh_tank_open_wall(sh_tank *t, int wi, double now, double beats) {
   return 1;
 }
 void sh_tank_on_bar(sh_tank *t) {
+  t->sing.bars += 1.0; t->sing.bar_t = t->now;
+  /* the tank plans ahead of the speaker: until the band gets here and says its chord, it is the one that was next */
+  for (int i = 0; i < 5; i++) t->sing.now_c[i] = t->sing.next_c[i];
+  t->sing.now_n = t->sing.next_n;
   t->wall_bars++;
   if (t->s.guard) room_bar(t);
   if (t->s.wall_hp) return;                                /* (the walls break by their hits instead) */
@@ -305,10 +318,24 @@ static double vel_for_hit(sh_tank *t) {
   return (double)t->s.vel_fix;
 }
 
+static int sing_around(const sh_tank *t, int me, double from, double *ot, double *oc);
 /* the level, and whether quantize holds the note for the next grid line */
 static void trigger(sh_tank *t, double cents, double imp, double goo, int pane, int wall, double now, uint32_t ball) {
   double vel = round(vel_for_hit(t) * (1.0 - goo * 0.3));
   if (pane) vel = fmax2(round(vel * 0.62), 1.0);
+  if (t->sing.on) {   /* its octave, then how loud: a bit more than half is how well it fits the line, the rest is luck */
+    double r0 = rnd(t), r1 = rnd(t); cents = sing_octave(&t->sing, cents, now, t->s.octs, pane, r0, r1);
+    double lo = t->s.vel_min, hi = t->s.vel_max;
+    if (t->s.vel_rand) {
+      double ot[SH_BALLCAP], oc[SH_BALLCAP]; int me = -1, k; for (int i = 0; i < t->nb; i++) if (t->balls[i].id == ball) me = i;   /* (its own old forecast is not another ball's note) */
+      k = sing_around(t, me, now + SH_FIXED, ot, oc);
+      double cost = sing_cost(&t->sing, cents, now, t->bpm, ot, oc, k), fit = 1.0 - fclamp(cost / 2.4, 0.0, 1.0), ab, at;
+      sing_beat(&t->sing, now, t->bpm, &ab, &at);
+      int end = sing_rem(floor(ab / 4.0), 4.0) == 3.0 && at >= 2.0;   /* the last half of every fourth bar is a breath */
+      vel = fmax2(round((lo + fmin2(0.04 + 0.45 * rnd(t) + 0.55 * fit, 1.0) * (hi - lo)) * (1.0 - goo * 0.3) * (pane ? 0.62 : 1.0) * (end && fit < 0.7 ? 0.75 : 1.0)), 1.0);
+    }
+    sing_heard(&t->sing, cents, now, t->bpm, !t->s.vel_rand || vel >= lo + 0.42 * (hi - lo));
+  }
   double ti = tick_interval(t, t->tick_count), prev = t->last_tick, next = t->last_tick + ti;
   int held = t->s.quantize && goo == 0.0 && now - prev > SH_QLATE && next - now <= SH_QWAIT;
   double sound = held ? next : now;
@@ -332,6 +359,7 @@ static void trigger(sh_tank *t, double cents, double imp, double goo, int pane, 
 
 /* knock a bouncing ball a little off its angle; its speed stays */
 static void jitter(sh_tank *t, sh_ball *b) {
+  b->ln = 1;   /* every bounce comes through here */
   if (t->s.chaos <= 0.0) return;
   double sp = sqrt(b->vx * b->vx + b->vy * b->vy);
   double a = atan2(b->vy, b->vx) + (rnd(t) - 0.5) * t->s.chaos * 2.2;
@@ -347,13 +375,14 @@ static void gravity(const sh_tank *t, double gv[3]) {
 }
 
 /* the front and back panes: the back plays the chord's root, the front a chord tone an octave up */
+static double pane_note(const sh_tank *t, int back, uint32_t k) {
+  int rd = t->home_root_deg; return back ? cents_for_degree(t, rd) : cents_for_degree(t, rd + (k % 2 == 1 ? 2 : 4)) + 1200.0; }
 static void hit_pane(sh_tank *t, sh_ball *b, int back, double now) {
   if (now - b->last_pane < 140.0) return;
   b->last_pane = now;
   if (!sh_tank_inside(t, b->x, b->y)) return;
-  int rd = t->home_root_deg; double c;
-  if (back) c = cents_for_degree(t, rd);
-  else { b->pane_n++; c = cents_for_degree(t, rd + (b->pane_n % 2 == 1 ? 2 : 4)) + 1200.0; }
+  if (!back) b->pane_n++;
+  double c = pane_note(t, back, b->pane_n);
   trigger(t, c, 0.35, 0.0, 1, -1, now, b->id);
   sh_goo_splash(&t->goo, b->x, b->y, back ? 0.97 : 0.03, 0.0, -1.0, &t->rng);
 }
@@ -543,20 +572,20 @@ static double room_at(const double q[3], double x0, double y0, const sh_ball *b,
   return q[2] - (q[0] * (x * ca - y * sa) + q[1] * (x * sa + y * ca));
 }
 
-/* ticks until this ball next makes a note, flying straight; a spinning shape is walked in its turning frame */
-static double hit_ticks(const sh_tank *t, const sh_ball *b) {
+/* ticks until this ball next makes a note, flying straight; a spinning shape is walked in its turning frame. *note: which */
+static double hit_ticks(const sh_tank *t, const sh_ball *b, double *note) {
   double best = INFINITY;
   if (b->vz != 0.0) {
     double tt = b->vz < 0.0 ? b->z / (-b->vz * b->tq) : (1.0 - b->z) / (b->vz * b->tq);
-    if (tt >= 0.0) best = tt;
+    if (tt >= 0.0) { best = tt; *note = pane_note(t, b->vz > 0.0, b->pane_n + 1); }
   }
   double x0 = b->x - SH_TCX, y0 = b->y - SH_TCY;
-  double q[SH_MAXWALLS][3]; int m = 0;
+  double q[SH_MAXWALLS][3], cs[SH_MAXWALLS]; int m = 0;
   for (int i = 0; i < t->n; i++) {
     const sh_wall *e = &t->walls[i];
     if (e->broken && e->reform < 0.55) continue;
     q[m][0] = -e->nx; q[m][1] = -e->ny; q[m][2] = -((e->ax - SH_TCX) * e->nx + (e->ay - SH_TCY) * e->ny) - SH_BR;
-    m++;
+    cs[m] = e->cents; m++;
   }
   double w = t->rot_v;
   if (fabs(w) < 1e-6) {
@@ -564,7 +593,7 @@ static double hit_ticks(const sh_tank *t, const sh_ball *b) {
       double vn = q[k][0] * b->vx + q[k][1] * b->vy;
       if (vn <= 1e-6) continue;
       double tt = (q[k][2] - (q[k][0] * x0 + q[k][1] * y0)) / vn;
-      if (tt >= 0.0 && tt < best) best = tt;
+      if (tt >= 0.0 && tt < best) { best = tt; *note = cs[k]; }
     }
     return best;
   }
@@ -579,7 +608,7 @@ static double hit_ticks(const sh_tank *t, const sh_ball *b) {
       double x = x0 + b->vx * tt, y = y0 + b->vy * tt, rx = x * ca - y * sa, ry = x * sa + y * ca;
       for (int k = 0; k < m; k++) {
         double r = q[k][2] - (q[k][0] * rx + q[k][1] * ry);
-        if (prev[k] > 0.0 && r <= 0.0) { double hit = tt - DT * r / (r - prev[k]); if (hit < best) best = hit; }
+        if (prev[k] > 0.0 && r <= 0.0) { double hit = tt - DT * r / (r - prev[k]); if (hit < best) { best = hit; *note = cs[k]; } }
         prev[k] = r;
       }
     }
@@ -588,11 +617,38 @@ static double hit_ticks(const sh_tank *t, const sh_ball *b) {
   for (double tt = DT; tt <= fmin2(best, 320.0); tt += DT) {
     for (int k = 0; k < m; k++) {
       double r = room_at(q[k], x0, y0, b, w, tt);
-      if (prev[k] > 0.0 && r <= 0.0) { double hit = tt - DT * r / (r - prev[k]); if (hit < best) best = hit; }
+      if (prev[k] > 0.0 && r <= 0.0) { double hit = tt - DT * r / (r - prev[k]); if (hit < best) { best = hit; *note = cs[k]; } }
       prev[k] = r;
     }
   }
   return best;
+}
+
+/* the notes the other balls are about to ring, after `from` */
+static int sing_around(const sh_tank *t, int me, double from, double *ot, double *oc) {
+  int k = 0; for (int i = 0; i < t->nb; i++) { const sh_ball *o = &t->balls[i]; if (i != me && !o->warp && o->st > from) { ot[k] = o->st; oc[k] = o->sc; k++; } }
+  return k; }
+/* THE TANK SINGS: in the tick after a bounce, turn the ball by at most SH_LEAN toward the wall in reach whose note sits best
+ * in the line, given what the other balls are about to ring (the web's singLean) */
+static void sing_lean(sh_tank *t, sh_ball *b, int me, double now) {
+  double c0 = 0.0, n0 = hit_ticks(t, b, &c0);
+  b->ln = 0; b->st = 0.0;
+  if (n0 < 1e5) { b->st = now + n0 * SH_FIXED; b->sc = c0; }
+  if (!t->sing.on) return;
+  double ot[SH_BALLCAP], oc[SH_BALLCAP]; int k = sing_around(t, me, now, ot, oc), na = t->s.guard ? 5 : 7;
+  const double *A = t->s.guard ? SH_ANGLES5 : SH_ANGLES;
+  double luck = t->nb < 3 ? 0.55 : t->nb < 5 ? 0.35 : 0.2, vx = b->vx, vy = b->vy, bv = INFINITY, ba = 0.0, bt = b->st, bc = b->sc;
+  for (int i = 0; i < na; i++) {
+    double a = A[i], c = cos(a * SH_LEAN), s = sin(a * SH_LEAN), note = c0;
+    b->vx = vx * c - vy * s; b->vy = vx * s + vy * c;
+    double n = a == 0.0 ? n0 : hit_ticks(t, b, &note);
+    if (!(n < 1e5) || n < 6.0) continue;   /* under 6 ticks: a corner, not a flight */
+    double tt = now + n * SH_FIXED, v = sing_cost(&t->sing, note, tt, t->bpm, ot, oc, k) + fabs(a) * 0.15 + rnd(t) * luck;
+    if (v < bv) { bv = v; ba = a * SH_LEAN; bt = tt; bc = note; }
+  }
+  double c = cos(ba), s = sin(ba);
+  b->vx = vx * c - vy * s; b->vy = vx * s + vy * c; b->st = bt; b->sc = bc;
+  t->sing.leans++; t->sing.widest = fmax2(t->sing.widest, fabs(ba));
 }
 
 /* BEAT LOCK: steer a ball's speed a little (never more than about a fifth) so its next note lands on a grid line */
@@ -601,7 +657,7 @@ static void beat_lock(const sh_tank *t, sh_ball *b, double now) {
   if (!t->s.quantize || !t->playing || goo_here > 0.3) { b->tq += (1.0 - b->tq) * 0.2; b->tg = 0.0; return; }
   b->bl++;
   if (b->bl % 2 == 1) return;   /* every other tick is plenty (every tick on the FM-1 put the 16-ball tank's physics level with its drawing) */
-  double tq = b->tq, n = hit_ticks(t, b);
+  double tq = b->tq, nt, n = hit_ticks(t, b, &nt);
   if (!(n < 1e5)) { b->tq = tq + (1.0 - tq) * 0.2; b->tg = 0.0; return; }
   if (n < 4.0) return;          /* too close to steer smoothly: hold course */
   double left = n * SH_FIXED, t_hit = now + left;
@@ -630,8 +686,8 @@ static void beat_lock(const sh_tank *t, sh_ball *b, double now) {
 
 /* a gentle, floaty ball, leaned toward the wall that plays the melody's next note (the web's autoMelodyNote) */
 static void auto_melody_note(sh_tank *t, int strong) {
-  int len = t->s.scale->n, root = t->home_root_deg;
-  int deg = sh_melody_next(&t->melody, strong, len, root, rnd_cb, &t->rng);
+  int len = t->s.scale->n, root = t->home_root_deg, t3, t5; sh_sing_thirds(t->s.scale, &t3, &t5);
+  int deg = sh_melody_next(&t->melody, strong, len, root, t3, t5, rnd_cb, &t->rng);
   double cents = cents_for_degree(t, deg);
   int td = total_degrees(t);
   int oct = (int)floor(cents / 1200.0), top = (int)ceil((double)td / (double)len) - 1;
@@ -838,6 +894,7 @@ static void step(sh_tank *t, double now) {
     }
     /* steady tempo speed, give or take beat lock's little steer onto the grid */
     worm_pull(t, &b, ts);
+    if (b.ln && !b.gone) sing_lean(t, &b, bi, now);
     beat_lock(t, &b, now);
     double tsb = ts * b.tq;
     double sp = sqrt(b.vx * b.vx + b.vy * b.vy); if (sp == 0.0) sp = 1.0;

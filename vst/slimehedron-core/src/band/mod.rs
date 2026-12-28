@@ -927,6 +927,15 @@ impl Band {
         }
         n
     }
+    /// A chart's chord as the ear needs it (pitch classes): the one sounding, or the next. None without a chart.
+    pub fn chart_tones(&self, next: bool) -> Option<([f64; 5], usize)> {
+        let i = if next { self.cm_next } else { self.cm_cur };
+        if i < 0 { return None; }
+        let mut c = [0.0; 5];
+        let n = self.cm_tones(i as usize, &mut c);
+        for x in c[..n].iter_mut() { *x = x.rem_euclid(1200.0); }
+        Some((c, n))
+    }
     fn cm_root_cents(&self, i: usize) -> f64 {
         ((self.cm_root[i] as i32).rem_euclid(12)) as f64 * 100.0
     }

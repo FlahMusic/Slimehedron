@@ -54,13 +54,15 @@ impl Melody {
         d
     }
 
-    /// The next note, as a scale degree across all octaves. `n` is the scale's length, `root` the chord's root degree.
-    pub fn next_deg(&mut self, strong: bool, n: i32, root: i32, rand: &mut impl FnMut() -> f64) -> i32 {
+    /// The next note, as a scale degree across all octaves. `n` is the scale's length, `root` the chord's root degree,
+    /// `t3` and `t5` the scale steps from it to its third and fifth (`sing::thirds`).
+    pub fn next_deg(&mut self, strong: bool, n: i32, root: i32, (t3, t5): (i32, i32), rand: &mut impl FnMut() -> f64) -> i32 {
+        let from = self.deg;
         self.deg.get_or_insert(n + root); // start in the middle octave, on the tonic
         let center = n + root;
         let lo = center - js_round(n as f64 * 0.8);
         let hi = center + js_round(n as f64 * 0.9);
-        let chord = [root, (root + 2) % n, (root + 4) % n];
+        let chord = [root, (root + t3) % n, (root + t5) % n];
         let pos = (self.step16 % 32) as i32;
         let phrase = (self.step16 / 32) % 2; // 0 = question, 1 = answer
         self.step16 += 1;
@@ -131,7 +133,7 @@ impl Melody {
         let d = self.deg.unwrap();
         if phrase == 0 {
             if self.motif_n == 8 { self.motif.copy_within(1..8, 0); self.motif_n = 7; }
-            self.motif[self.motif_n] = d - center;
+            self.motif[self.motif_n] = d - from.unwrap_or(d); // the move, so the answer can echo the shape
             self.motif_n += 1;
         }
         self.no_drone(d, lo, hi, center)
@@ -168,7 +170,7 @@ mod tests {
             let mut rand = || *it.next().expect("the port asked for more random numbers than the web did");
             let mut m = Melody::new();
             for (i, (&s, &w)) in strong.iter().zip(&want).enumerate() {
-                let got = m.next_deg(s, n, root, &mut rand);
+                let got = m.next_deg(s, n, root, (2, 4), &mut rand);
                 assert_eq!(got, w, "{}: note {} is degree {}, the web sang {}", set[0], i, got, w);
             }
             assert!(it.next().is_none(), "{}: the port used fewer random numbers than the web", set[0]);
@@ -181,7 +183,7 @@ mod tests {
         let mut m = Melody::new();
         let mut rand = rng_stream(3);
         for i in 0..1000 {
-            let d = m.next_deg(i % 2 == 0, MAJOR, 0, &mut rand);
+            let d = m.next_deg(i % 2 == 0, MAJOR, 0, (2, 4), &mut rand);
             assert!((1..=13).contains(&d), "note {} is degree {}, outside 1..13", i, d);
         }
     }
@@ -190,7 +192,7 @@ mod tests {
     fn no_note_sounds_three_times_in_a_row() {
         let mut m = Melody::new();
         let mut rand = rng_stream(4);
-        let d: Vec<i32> = (0..10_000).map(|i| m.next_deg(i % 2 == 0, MAJOR, 0, &mut rand)).collect();
+        let d: Vec<i32> = (0..10_000).map(|i| m.next_deg(i % 2 == 0, MAJOR, 0, (2, 4), &mut rand)).collect();
         for w in d.windows(3) { assert!(!(w[0] == w[1] && w[1] == w[2]), "a drone: {:?}", w); }
     }
 
@@ -202,7 +204,7 @@ mod tests {
         let mut rand = rng_stream(5);
         let (mut q5, mut a1, mut q5n, mut a1n, mut q_near, mut a_near) = (0, 0, 0, 0, 0, 0);
         for _ in 0..500 {
-            let d: Vec<i32> = (0..64).map(|i| m.next_deg(i % 2 == 0, MAJOR, 0, &mut rand)).collect();
+            let d: Vec<i32> = (0..64).map(|i| m.next_deg(i % 2 == 0, MAJOR, 0, (2, 4), &mut rand)).collect();
             if d[31] == 11 { q5 += 1; }
             if d[63] == 7 { a1 += 1; }
             if (d[31] - 11).abs() <= 1 { q_near += 1; }

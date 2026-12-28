@@ -20,6 +20,6 @@ typedef double (*sh_rand_fn)(void *ctx);   /* 0 <= r < 1 */
 
 void sh_melody_init(sh_melody *m);
 /* The next note, as a scale degree across all octaves. n = the scale's length, root = the chord's root degree. */
-int  sh_melody_next(sh_melody *m, int strong, int n, int root, sh_rand_fn rnd, void *ctx);
+int  sh_melody_next(sh_melody *m, int strong, int n, int root, int t3, int t5, sh_rand_fn rnd, void *ctx);
 
 #endif

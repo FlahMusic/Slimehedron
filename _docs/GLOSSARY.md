@@ -53,9 +53,9 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   with the textbook arrows; 3D draws the real surface on the canvas (the GPU tank stands down). The Klein bottle's and
   the torus's notes are **floating bars** (struck from either side). The Penrose stairs' steps are **Shepard tones** (one
   pitch class in every octave under a fixed bell), so a lap of whole octaves climbs for ever.
-- **Drawn tank** / **drawing** (site, ADR 0021, `DOOD`, `doodle.js`, `doodle-ui.js`): the tank made of what a person drew. Its **skin** is a drum skin of that
+- **Drawn tank** / **drawing** (site and plugin, ADR 0021, `DOOD`, `doodle.js`, `doodle-ui.js`): the tank made of what a person drew. Its **skin** is a drum skin of that
   shape; its **modes** (how the skin can shake) are the sound of every wall and the picture of the **shake**. **Its own notes**: the scale made of those
-  same pitches (`SCALES.doodle`, there only once something is drawn). The **paper** (`#doodSheet`): where it is drawn. Not an impossible shape.
+  same pitches (`SCALES.doodle`, there only once something is drawn). The **paper** (`#doodSheet`): where it is drawn. Not an impossible shape. In the plugin too (ADR 0023, `drawn.rs`, `ui/draw.js`).
 - **View**: 3D (default) or 2D, a look, not a speed setting. The tank has one render look, glass (ADR 0012); the page's crayon art is
   not a tank look.
 - **Ball / note**: a bouncing note. It plays when it hits a wall. **Shot** balls (`mute:1`) don't re-play their first hit.
@@ -66,6 +66,8 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   glide of the level that every sound reads.
 - **Pane**: the front and back glass in 3D. Pane hits play soft chord tones and never feed the chord brain.
 - **Spin**: the shape turning on its own axis (`rot`). Base spin is tempo-locked in play; a **flick** adds momentum (`SPINU`).
+- **The line** (ADR 0022, `SING`, `sing.rs`, `sing.h`): the tune the bounces make together. **Lean**: the turn (at most 12 degrees) a ball gets
+  just after a bounce, toward the note that carries the line on. **Ghost note**: one that fits badly, so it is quiet.
 - **Seed**: hold-to-loop marker. Rings its spot once a bar. Does not feed the chord follower.
 - **Strum**: a drag that starts on the rim and rings each wall it passes.
 - **Chord jackpot**: the player's own taps/strums in one bar are exactly the sounding chord's tones -> reward.

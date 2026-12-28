@@ -183,6 +183,15 @@ button:active{transform:scale(.95)}button.on{background:var(--aqua);color:#0d3a5
 .cell{background:rgba(60,120,180,.13)}.cell.beat{background:rgba(60,120,180,.24)}.cell.on,.dot.on{background:linear-gradient(180deg,#8edcf8,#3fa9dc)}
 #pad i{background:#4fc0ee}.meter i b{background:linear-gradient(0deg,#9adf57,#4fc0ee)}
 .wk{background:linear-gradient(180deg,#fff,#e6f2fb)}.wk.dn,.bk.dn{background:var(--aqua)}.bk{background:linear-gradient(180deg,#5a7196 0%,#33476b 48%,#1f3050 50%,#2d4468 100%)}
+/* the drawn tank: its button and its paper (draw.js) */
+#drawBtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:12px;font-weight:700;font-size:14px}
+#paper{position:fixed;inset:0;z-index:80;display:flex;justify-content:center;gap:22px;padding:18px;background:linear-gradient(180deg,#f8fdff,#dcedfb)}#paper[hidden]{display:none}
+#paper .pSheet{position:relative;height:100%;aspect-ratio:1;border-radius:26px;overflow:hidden;background:#fffdf6;box-shadow:var(--depth)}#paper canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#paper .pSheet p{position:absolute;inset:auto 0 46%;margin:0;text-align:center;font-weight:700;font-size:20px;color:#6b6190;pointer-events:none}
+#paper .pSide{display:flex;flex-direction:column;justify-content:center;gap:14px;width:230px;flex:none}#paper .pSide b{font-size:23px;font-weight:800;color:var(--ink)}#paper .pSide button{min-height:46px;font-size:16px}
+.pPens{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#paper .pPens button{min-height:52px;background:var(--c);border:3px solid #fff}#paper .pPens button[aria-pressed=true]{box-shadow:0 0 0 4px #2f9fd8}
+.pRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}#paper label{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;color:var(--ink);cursor:pointer}#pOwn{width:22px;height:22px;accent-color:#5b46a8}
+#paper .pPlay{background:var(--lime);color:#1d3d10;font-weight:800;font-size:18px;min-height:54px}#paper .pPlay:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -216,6 +225,7 @@ button:active{transform:scale(.95)}button.on{background:var(--aqua);color:#0d3a5
   </div>
   <div id="keys" class="card"></div>
 </div>
+<script src="/doodle.js"></script><script src="/draw.js"></script>
 <script>
 'use strict';
 // ---- talking to the plugin ----------------------------------------------------------------------------------------
@@ -226,7 +236,9 @@ let META=[],BYID={},KITS=null,SCALES=[],ST=null,FR=null,RAW=null,PREV=null,FRT=0
 const NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const held={};               // params being dragged: the poll does not move them back under a finger
 let paramsSoon=0;
-function setP(id,v){if(ST)ST.p[id]=v;send('p '+id+' '+v);paintParam(id,true);paramsSoon=performance.now()+120;}
+function setP(id,v){if((id===80||id===9||id===10)&&ST&&ST.p[84]>=0.5)setP(84,0);   /* a shape picked by hand takes the drawing out of the tank */
+  if(id===2&&ST&&ST.p[85]>=0.5)setP(85,0);   /* ...and a scale (a mood's too) takes its own notes */
+  if(ST)ST.p[id]=v;send('p '+id+' '+v);paintParam(id,true);paramsSoon=performance.now()+120;}
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
 // the next frame is asked for as soon as one arrives, while the page waits for the screen (2026-12-17: one after the
 // other, a full tank's round trip plus the wait for the screen let only 37 of 60 a second through)
@@ -245,7 +257,7 @@ async function paramsLoop(){
     try{const r=await fetch('/params',{cache:'no-store'});const s=await r.json();
       for(const id in held)if(held[id])s.p[id]=held[id].v;
       if(!ST)ST=Object.assign({},FR||{});
-      ST.p=s.p;ST.seq=s.seq;ST.grid=s.grid;ST.pat=s.pat;
+      ST.p=s.p;drawRead(s.draw);ST.seq=s.seq;ST.grid=s.grid;ST.pat=s.pat;
       paintAll();}catch(e){}
     const until=performance.now()+180;
     while(performance.now()<until&&!(paramsSoon&&performance.now()>=paramsSoon))await new Promise(r=>setTimeout(r,30));
@@ -269,7 +281,8 @@ function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width
   const s=Math.min(cv.width,cv.height)/760;VIEW={s,ox:(cv.width-720*s)/2,oy:(cv.height-720*s)/2};}
 new ResizeObserver(fit).observe(cv);
 // depth: the back pane sits smaller and higher (the site's prism, seen from a little above)
-const P=(x,y,z)=>{const k=1-0.26*z;return [VIEW.ox+(360+(x-360)*k)*VIEW.s,VIEW.oy+(360+(y-360)*k-z*34)*VIEW.s];};
+let FLAT=null;   /* a drawn tank lies on its own drum skin (draw.js) */
+const P=(x,y,z)=>{if(FLAT)return FLAT(x,y);const k=1-0.26*z;return [VIEW.ox+(360+(x-360)*k)*VIEW.s,VIEW.oy+(360+(y-360)*k-z*34)*VIEW.s];};
 // THE WHOLE TANK GLIDES between two pictures of the engine (it moves at 60 Hz; the pictures come once a frame). Only the balls
 // did: they slid against walls, faces and slime that stepped (2026-12-22). FR is the picture to draw now, mixed from the
 // last two (PREV, RAW); a thing that jumped further than it can fly in a tick is a different thing, and is not mixed.
@@ -459,9 +472,10 @@ function draw(){  requestAnimationFrame(draw);
   mixFrame();if(!FR)return;
   const s=VIEW.s,walls=FR.walls,n=walls.length;if(!n)return;
   const hue=chordHue(FR.pc);
-  const ib=FR.imp>=1&&FR.imp<=4;if(impBtn.style.display!==(ib?'block':'none'))impBtn.style.display=ib?'block':'none';
-  const it=IMP3D?'chart':'3D';if(impBtn.textContent!==it)impBtn.textContent=it;
+  const ib=FR.imp>=1&&FR.imp<=4||drawnOn();if(impBtn.style.display!==(ib?'block':'none'))impBtn.style.display=ib?'block':'none';
+  const it=IMP3D?FR.imp===5?'flat':'chart':'3D';if(impBtn.textContent!==it)impBtn.textContent=it;
   if(imp3dOn()){drawImp3D();drawSeeds();return;}
+  if(drawnOn()){drawDrum(IMP3D);return;}
   // a burst: the slime bursts out in a flash of its colour, which fades over the wreckage
   if(FR.burst>0){const k=Math.max(0,1-FR.burst*3),[bx,by]=P(360,360,0.5);const g=cx.createRadialGradient(bx,by,0,bx,by,420*s);
     g.addColorStop(0,`hsla(${hue},85%,80%,${0.55*k})`);g.addColorStop(1,`hsla(${hue},85%,80%,0)`);cx.fillStyle=g;cx.fillRect(0,0,W,H);}
@@ -515,11 +529,11 @@ function draw(){  requestAnimationFrame(draw);
 }
 // THE HANDS (the site's): a tap drops a note; a drag that starts at the edge strums the walls it crosses; a drag inside
 // flicks the shape round (its speed when the finger lets go is the spin)
-const tpt=e=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,x=((e.clientX-r.left)*d-VIEW.ox)/VIEW.s,y=((e.clientY-r.top)*d-VIEW.oy)/VIEW.s;return imp3dOn()?impPick(x,y):[x,y];};
+const tpt=e=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,x=((e.clientX-r.left)*d-VIEW.ox)/VIEW.s,y=((e.clientY-r.top)*d-VIEW.oy)/VIEW.s;return imp3dOn()?impPick(x,y):drawnOn()?drumPick(x,y):[x,y];};
 let G=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const [x,y]=tpt(e),rr=Math.hypot(x-360,y-360);
   document.getElementById('tankHint').style.opacity='0.35';
-  G={x0:x,y0:y,x,y,moved:0,strum:rr>230,hist:[[performance.now(),Math.atan2(y-360,x-360)]],held:false};
+  G={x0:x,y0:y,x,y,moved:0,strum:drawnOn()?drumRim(x,y):rr>230,hist:[[performance.now(),Math.atan2(y-360,x-360)]],held:false};
   // HOLD TO LOOP: half a second without moving plants a seed (a tap on a seed takes it away)
   const g0=G;setTimeout(()=>{if(G===g0&&G.moved<8&&!G.strum){G.held=true;send('seed '+x.toFixed(1)+' '+y.toFixed(1));}},500);});
 cv.addEventListener('pointermove',e=>{if(!G)return;const [x,y]=tpt(e);G.moved+=Math.hypot(x-G.x,y-G.y);
@@ -531,7 +545,7 @@ const gEnd=()=>{if(!G)return;
   if(G.held){}
   else if(G.moved<8)send((onSeed?'seed ':'tap ')+G.x0.toFixed(1)+' '+G.y0.toFixed(1));
   else if(!G.strum&&G.hist.length>1){const a=G.hist[0],b=G.hist[G.hist.length-1];let da=b[1]-a[1];if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
-    const dt=Math.max(16,b[0]-a[0]);send('flick '+(da/dt*1000/60).toFixed(4));}
+    const dt=Math.max(16,b[0]-a[0]);const w=da/dt*1000/60;if(drawnOn())drumFlick(w);else send('flick '+w.toFixed(4));}
   G=null;};
 cv.addEventListener('pointerup',gEnd);cv.addEventListener('lostpointercapture',gEnd);
 document.getElementById('clearBtn').onclick=()=>send('clear');
@@ -542,7 +556,7 @@ function txt(id,t){if(TXT[id]!==t){TXT[id]=t;document.getElementById(id).textCon
 const MTS_SAY=['','the link is on','another tuning master is running: close it, then pick MTS-ESP again','MTS-ESP is not installed: copy the MTS-ESP folder from the zip into C:\\Program Files\\Common Files'];
 function paintTop(){
   if(!FR)return;
-  const root=Math.round(FR.root),sc=ST&&BYID[2]?BYID[2].opts[Math.round(ST.p[2])]:'';
+  const root=Math.round(FR.root),sc=ST&&BYID[2]?ST.p[84]>=0.5&&ST.p[85]>=0.5&&DR.ink?'your drawing':BYID[2].opts[Math.round(ST.p[2])]:'';
   txt('keyText',NOTE[((root%12)+12)%12]+' '+(sc||'').toLowerCase().replace(/\s*\(.*\)/,''));
   const dot=document.getElementById('chordDot'),bg=`hsl(${Math.round(chordHue(FR.pc))},72%,62%)`;if(TXT.dot!==bg){TXT.dot=bg;dot.style.background=bg;}
   txt('chordText','chord '+NOTE[FR.pc]+(FR.minor?'m':'')+'  →  '+NOTE[FR.npc]);
@@ -776,21 +790,21 @@ function vibesWidget(){
   // wild: the shape and space the die set (s) and what they were before it (was), kept while the window is closed. Changed by hand since: not the die's any more
   let deep=0,wild=null;try{const w=JSON.parse(localStorage.getItem('slime-wild')||'null');if(w&&[w.s,w.was].every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)))wild=w;}catch(e){}
   const setWild=w=>{wild=w;try{w?localStorage.setItem('slime-wild',JSON.stringify(w)):localStorage.removeItem('slime-wild');}catch(e){}};
-  const isWild=()=>!!wild&&Math.round(ST.p[80])===wild.s[0]&&Math.round(ST.p[8])===wild.s[1];
+  const isWild=()=>!!wild&&!(ST.p[84]>=0.5)&&Math.round(ST.p[80])===wild.s[0]&&Math.round(ST.p[8])===wild.s[1];
   const FAR=BYID[2].opts.slice(BYID[2].opts.indexOf('Maqam Rast \u00bc-tone'));
   // A roll is never lost (ADR 0020, the site's): the band before it is one click away, and the roll again after that.
-  const BAND=[2,42,20,8,80,40,41,47,12,28,30,25],band=()=>({p:BAND.map(i=>ST.p[i]),deep,wild:isWild()?wild:null});
+  const BAND=[2,42,20,8,80,40,41,47,12,28,30,25,84,85],band=()=>({p:BAND.map(i=>ST.p[i]),deep,wild:isWild()?wild:null});
   const die=()=>{const d=g.querySelector('[data-mood=surprise]');d.dataset.deep=deep;d.querySelector('span').textContent=deep?'weirder':'surprise';};
   const pill=document.createElement('button');pill.id='offer';pill.type='button';pill.hidden=true;pill.textContent='\u21b6 go back';document.body.appendChild(pill);let pillT=0;
   const offer=b=>{clearTimeout(pillT);pill.hidden=!b;if(!b)return;pillT=setTimeout(()=>{pill.hidden=true;},12000);
     pill.onclick=()=>{const here=band();BAND.forEach((id,i)=>{if(ST.p[id]!==b.p[i])setP(id,b.p[i]);});deep=b.deep;setWild(b.wild);die();offer(here);};};
   const mood=m=>{const was=m.scale?null:band();const any=k=>MOODS[Math.floor(Math.random()*MOODS.length)][k];
-    if(m.scale){deep=0;if(isWild()){setP(80,wild.was[0]);setP(8,wild.was[1]);}setWild(null);}
-    else{const before=isWild()?wild.was:[Math.round(ST.p[80]),Math.round(ST.p[8])];deep=Math.min(5,deep+1);const pick=a=>a[Math.floor(Math.random()*a.length)];
+    if(m.scale){deep=0;if(isWild()){setP(80,wild.was[0]);setP(8,wild.was[1]);if(wild.drew&&DR.ink)setP(84,1);}setWild(null);}
+    else{const before=isWild()?wild.was:[Math.round(ST.p[80]),Math.round(ST.p[8])];const drew=isWild()?!!wild.drew:ST.p[84]>=0.5;deep=Math.min(5,deep+1);const pick=a=>a[Math.floor(Math.random()*a.length)];
       m={scale:any('scale'),kit:any('kit'),wave:any('wave'),x:deep>1?Math.min(1,.3+.12*deep+.2*Math.random()):Math.random(),y:.25+.6*Math.random()};
       if(deep>1)m.far=pick(FAR.filter(w=>opt(2,w)!==Math.round(ST.p[2])));
-      if(deep===2){m.space='portal';setWild({s:[before[0],opt(8,'portal')],was:before});}
-      if(deep>2){const v=pick([1,2,3,4].filter(i=>i!==Math.round(ST.p[80])));setP(8,0);setP(80,v);setWild({s:[v,0],was:before});}}
+      if(deep===2){m.space='portal';setWild({s:[before[0],opt(8,'portal')],was:before,drew});if(drew)setP(84,0);}
+      if(deep>2){const v=pick([1,2,3,4].filter(i=>i!==Math.round(ST.p[80])));setP(8,0);setP(80,v);setWild({s:[v,0],was:before,drew});}}
     die();offer(was);
     setP(2,opt(2,m.far||SCALE_WORD[m.scale]));setP(42,opt(42,m.kit));setP(20,opt(20,m.wave));
     if(m.space)setP(8,opt(8,m.space));else if(MOODS.some(q=>q.space&&hit0===q.n))setP(8,0);   /* only a space a mood set is taken back */
@@ -813,8 +827,8 @@ function vibesWidget(){
   const auto=document.createElement('div');auto.className='chips';auto.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
   [[40,'drums'],[41,'band'],[7,'auto notes']].forEach(([id,t])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>setP(id,ST.p[id]>=.5?0:1);auto.appendChild(b);
     extraPainters.push(()=>b.classList.toggle('on',ST.p[id]>=.5));});
-  host.appendChild(auto);
-  const seg=document.getElementById('uiSeg'),ui=(v,keep)=>{document.body.classList.toggle('vibes',v!=='all');[...seg.children].forEach(b=>{const on=(b.dataset.ui==='all')===(v==='all');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  host.appendChild(auto);const pen=paperWidget();
+  const seg=document.getElementById('uiSeg'),ui=(v,keep)=>{document.body.classList.toggle('vibes',v!=='all');if(v==='all')document.getElementById('tankPage').prepend(pen);else host.appendChild(pen);[...seg.children].forEach(b=>{const on=(b.dataset.ui==='all')===(v==='all');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
     if(keep)try{localStorage.setItem('slime-ui',v);}catch(e){}fit();fitSegs();if(ST)for(const f of extraPainters)f();};
   [...seg.children].forEach(b=>b.onclick=()=>ui(b.dataset.ui,true));
   let v='vibes';try{if(localStorage.getItem('slime-ui')==='all')v='all';}catch(e){}ui(v);}
@@ -830,7 +844,7 @@ async function build(){
   const pageOf={},btnOf={};
   const show=mod=>{for(const m in pageOf){pageOf[m].classList.toggle('on',m===mod);btnOf[m].classList.toggle('on',m===mod);}fitSegs();try{localStorage.setItem('slime-tab',mod);}catch(e){}};
   TABS.forEach(([mod,label,wideOnly])=>{const b=document.createElement('button');b.textContent=label;if(wideOnly)b.className='wideOnly';tabs.appendChild(b);
-    const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;btnOf[mod]=b;b.onclick=()=>show(mod);});
+    const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;btnOf[mod]=b;if(mod==='tank')pg.id='tankPage';b.onclick=()=>show(mod);});
   const order={song:[1,2,5,4,3,7],tank:[80,9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,21,22,23,24,25,26,27,28,29,30,31],
     band:[81,46,39,45],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79],grid:[44],midi:[82,83]};
   // the two sections that live on the left when there is room

@@ -15,9 +15,14 @@ use crate::music::scales::{by_id, Scale};
 use crate::Rng;
 use goo::{Gap, Goo};
 use melody::Melody;
+use drawn::Drawing;
+use sing::Sing;
+use std::sync::Arc;
 
+pub mod drawn;
 pub mod goo;
 pub mod melody;
+pub mod sing;
 pub mod solid;
 
 #[cfg(test)]
@@ -74,6 +79,8 @@ pub struct TankSettings {
     /// an impossible shape instead (0 none, else IMPS[i - 1]): its own space, a flat chart with glued sides
     pub imp: u8,
 }
+/// `TankSettings::imp` for a drawing ([`Tank::set_drawing`]): it rides the impossible shapes' road, flat and its own space.
+pub const DRAWN: u8 = 5;
 
 /// The curved space's disk on screen (the web's HYP): its radius, and how far out the corners sit in it
 pub const HYP_RD: f64 = R * 1.18;
@@ -298,6 +305,10 @@ pub struct Ball {
     wt2: [f64; 3],
     wv: [f64; 3],
     wspd: f64,
+    /// THE TANK SINGS: it just bounced (lean it), and the note it is about to ring: when (0 = unknown) and which
+    ln: bool,
+    st: f64,
+    sc: f64,
 }
 
 pub struct Tank {
@@ -354,6 +365,14 @@ pub struct Tank {
     worm_beat: i64,
     worm_open: f64,
     worm: [Worm; 2],
+    /// the ball being stepped: its own old forecast is not another ball's note
+    singer: usize,
+    /// the ear that turns bounces into a line (sing.rs)
+    sing: Sing,
+    /// what a person drew: the tank when `imp` is [`DRAWN`]
+    drawing: Option<Arc<Drawing>>,
+    /// how many notes a bar a drawing is ringing (a thin one rings a ball over and over)
+    rang: f64,
 }
 
 impl Tank {
@@ -365,7 +384,8 @@ impl Tank {
             melody: Melody::new(), mel_next: None, mel_step_n: 0, aim_deg: -1,
             goo: Goo::new(0.0, 0.0), goo_deferred: false, phi: 0.0, spin_u: 0.0,
             seams: [Seam::default(); 4], nseams: 0, imp_box: [0.0; 4],
-            worm_on: false, worm_key: -1, worm_beat: 0, worm_open: 0.0, worm: [Worm::default(); 2] };
+            worm_on: false, worm_key: -1, worm_beat: 0, worm_open: 0.0, worm: [Worm::default(); 2], singer: usize::MAX, sing: Sing::new(), drawing: None, rang: 0.0 };
+        t.set_root_deg(0);
         t.s.walls = t.s.walls.clamp(3, MAX_WALLS);
         t.make_solid();
         t.rebuild(false);
@@ -383,11 +403,24 @@ impl Tank {
     pub fn rot(&self) -> f64 { self.rot }
     /// The band's chord root (a scale degree): the auto-notes melody leans on it (the web's curRootDeg), and the wall
     /// it sits on is the one that never opens.
-    pub fn set_root_deg(&mut self, d: i32) { self.home_root_deg = d; }
+    pub fn set_root_deg(&mut self, d: i32) { self.set_chord(d, d); }
+    /// The drawing, when the tank is one.
+    pub fn drawn(&self) -> Option<&Arc<Drawing>> { if self.s.imp == DRAWN { self.drawing.as_ref() } else { None } }
+    /// A new drawing (the same one again changes nothing). The balls in the old one go: its walls are somewhere else.
+    pub fn set_drawing(&mut self, d: Option<Arc<Drawing>>) {
+        if match (&d, &self.drawing) { (Some(a), Some(b)) => Arc::ptr_eq(a, b), (None, None) => true, _ => false } { return; }
+        self.drawing = d;
+        if self.s.imp == DRAWN { self.balls.clear(); self.rebuild(false); self.goo = self.new_goo(); }
+    }
+    /// ...and the chord after the next bar line, for the notes that land past it.
+    pub fn set_chord(&mut self, d: i32, next: i32) { self.home_root_deg = d; self.sing.set_chord(self.s.scale, d, next); }
+    /// The ear, for tests.
+    pub fn sing(&mut self) -> &mut Sing { &mut self.sing }
     /// New settings, live (studio's controls). A new shape, scale or range rebuilds the walls (the web's `rebuild()`);
     /// the balls keep flying.
     pub fn set_settings(&mut self, s: TankSettings) {
         let shape = s.walls.clamp(3, MAX_WALLS) != self.s.walls || !std::ptr::eq(s.scale, self.s.scale) || s.octs != self.s.octs || s.solid != self.s.solid || s.curved != self.s.curved || s.imp != self.s.imp;
+        if !std::ptr::eq(s.scale, self.s.scale) { self.sing.retune(s.scale); }
         let walls_changed = s.walls.clamp(3, MAX_WALLS) != self.s.walls || s.solid != self.s.solid || s.curved != self.s.curved || s.imp != self.s.imp;
         self.s = s;
         self.s.walls = self.s.walls.clamp(3, MAX_WALLS);
@@ -414,6 +447,7 @@ impl Tank {
     fn new_goo(&self) -> Goo {
         if self.s.imp > 0 {
             let b = self.imp_box;
+            if let Some(d) = self.drawn() { return Goo::drawn(b, d.clone()); }
             return Goo::flat(b, if self.s.imp == 4 { (b[2] - b[0]) / 2.0 * PEN_IN } else { 0.0 });
         }
         if !self.planes.is_empty() {
@@ -925,6 +959,7 @@ impl Tank {
     /// Klein / torus: a ring of 8 floating bars, both pairs of sides glued (Klein: top and bottom flipped).
     /// Penrose: the stairs, each step a piece of the outer wall and the stairwell's, a whole number of octaves a lap.
     fn rebuild_imp(&mut self, keep_flash: bool) {
+        if self.s.imp == DRAWN { self.rebuild_drawn(keep_flash); return; }
         let name = IMPS[(self.s.imp as usize - 1).min(3)];
         let h = match name { "mobius" => R * 0.4, "penrose" => R * 0.95, _ => R * 0.8 };
         let w = if name == "mobius" { R * 1.02 } else { h };
@@ -1019,6 +1054,50 @@ impl Tank {
         self.verts[2] = (x1, y1);
         self.verts[3] = (x0, y1);
         self.broken_n = 0;
+    }
+
+    /// The drawing's walls: long ones low, short ones high, like the bars of a xylophone (the web's doodEdges).
+    fn rebuild_drawn(&mut self, keep_flash: bool) {
+        self.imp_box = [CX - R, CY - R, CX + R, CY + R];
+        self.nseams = 0;
+        self.broken_n = 0;
+        let Some(d) = self.drawing.clone() else { self.n = 0; return };
+        let n = d.px.len();
+        let mut degs = [0i32; MAX_WALLS];
+        self.wall_degrees(n, self.total_degrees().max(1), &mut degs);
+        degs[..n].sort_unstable();
+        for i in 0..n {
+            let ((ax, ay), (bx, by)) = (d.px[i], d.px[(i + 1) % n]);
+            let l = (bx - ax).hypot(by - ay).max(1e-9);
+            let deg = degs[d.rank[i]];
+            let flash = if keep_flash && i < self.n { self.walls[i].flash } else { 0.0 };
+            self.walls[i] = Wall { ax, ay, bx, by, nx: -(by - ay) / l, ny: (bx - ax) / l, deg, cents: self.cents_for_degree(deg), flash, broken: false, reform: 0.0,
+                hn: [0.0; 3], mx: (ax + bx) / 2.0, my: (ay + by) / 2.0, two: false, shep: false };
+        }
+        self.n = n;
+    }
+    /// One little step of a ball in a drawing (the web's doodStep): off the nearest wall, or off a corner that pokes in.
+    fn drawn_step(&mut self, d: &Drawing, b: &mut Ball, ts: f64, now: f64) {
+        let Some((i, nx, ny, cx, cy)) = d.touch(b.x, b.y) else { return };
+        if self.walls[i].broken { return; } // the burst
+        let vn = b.vx * nx + b.vy * ny;
+        b.x = cx + nx * (BR + 0.01);
+        b.y = cy + ny * (BR + 0.01);
+        if vn >= 0.0 { return; }
+        b.vx -= 2.0 * vn * nx;
+        b.vy -= 2.0 * vn * ny;
+        self.jitter(b);
+        Self::off_wall(b, -nx, -ny, 0.0);
+        self.walls[i].flash = 1.0;
+        if now - b.last_hit > 60.0 {
+            b.last_hit = now;
+            let gd = self.goo.density(b.x, b.y, b.z);
+            let goo = if gd > 0.3 { (0.35 + 0.65 * ((gd - 0.3) / 0.6).min(1.0)).min(1.0) } else { 0.0 };
+            let imp = (vn.abs() / if ts == 0.0 { 1.0 } else { ts }).min(1.0) * (1.0 - goo * 0.45);
+            self.rang += 1.0;
+            self.trigger(self.walls[i].cents, imp, goo, false, Some(i), now);
+            self.goo.splash(b.x, b.y, b.z, nx, ny, &mut self.rng);
+        }
     }
 
     /// a ball out through a seam comes in through its partner: the same place along it (mirrored when the glue flips),
@@ -1437,6 +1516,7 @@ impl Tank {
 
     /// Is a point inside the shape? (ray casting, the web's `inPoly`)
     pub fn inside(&self, x: f64, y: f64) -> bool {
+        if let Some(d) = self.drawn() { return drawn::inside(x, y, &d.px); }
         if self.s.imp > 0 {
             let b = self.imp_box;
             return x > b[0] && x < b[2] && y > b[1] && y < b[3];
@@ -1456,7 +1536,8 @@ impl Tank {
     /// A new ball where the web's `zInit` puts one: at the front glass, drifting back.
     pub fn add_ball_at(&mut self, x: f64, y: f64, z: f64, vx: f64, vy: f64, vz: f64) -> bool {
         if self.balls.len() >= self.balls.capacity() { return false; }
-        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false, warp: false, wa: 0, wb: 1, wt0: 0.0, wdur: 0.0, wc: [0.0; 3], wn: [0.0; 3], wt1: [0.0; 3], wt2: [0.0; 3], wv: [0.0; 3], wspd: 0.0 });
+        let (x, y) = self.drawn().map_or((x, y), |d| d.fit(x, y));
+        self.balls.push(Ball { x, y, z, vx, vy, vz, tq: 1.0, tg: 0.0, bl: 0, last_hit: f64::NEG_INFINITY, last_pane: f64::NEG_INFINITY, pane_n: 0, visc: 0.0, s3: false, warp: false, wa: 0, wb: 1, wt0: 0.0, wdur: 0.0, wc: [0.0; 3], wn: [0.0; 3], wt1: [0.0; 3], wt2: [0.0; 3], wv: [0.0; 3], wspd: 0.0, ln: false, st: 0.0, sc: 0.0 });
         true
     }
 
@@ -1483,6 +1564,16 @@ impl Tank {
     /// One bar has passed (the host's bar line). A wall opens every 8 bars and the oldest gap heals every 24, so the
     /// oldest notes drift out and the tank never jams (the web's `advanceHarmony`, slime on).
     pub fn on_bar(&mut self) {
+        self.sing.on_bar(self.now);
+        self.bar_walls();
+    }
+    /// The conductor's bar line, `at` ms, planned before the tank gets there: the ear takes it when it does.
+    pub fn bar_ahead(&mut self, at: f64, beats: f64, deg: i32, now: sing::Chord, next: sing::Chord) {
+        self.home_root_deg = deg;
+        self.sing.bar_ahead(at, beats, now, next);
+        self.bar_walls();
+    }
+    fn bar_walls(&mut self) {
         if self.s.imp > 0 { return; } // its own space: nothing opens
         self.wall_bars += 1;
         if self.wall_bars % 8 == 0 { self.break_wall(); }
@@ -1546,6 +1637,7 @@ impl Tank {
         self.bpm = clock.bpm.max(1.0);
         let now = clock.now_ms;
         self.now = now;
+        self.sing.advance(now);
         // the grid (the web's transport): drift-free, re-anchors if it fell far behind
         let ti = self.tick_interval(self.tick_count);
         if now - self.last_tick >= ti {
@@ -1601,7 +1693,7 @@ impl Tank {
     fn auto_melody_note(&mut self, strong: bool) {
         let len = self.s.scale.degrees() as i32;
         let root = self.home_root_deg;
-        let deg = { let rng = &mut self.rng; self.melody.next_deg(strong, len, root, &mut || rng.next_f32() as f64) };
+        let deg = { let rng = &mut self.rng; self.melody.next_deg(strong, len, root, sing::thirds(self.s.scale), &mut || rng.next_f32() as f64) };
         let cents = self.cents_for_degree(deg);
         let td = self.total_degrees();
         let oct = ((cents / 1200.0).floor() as i32).min((td as f64 / len as f64).ceil() as i32 - 1).max(0);
@@ -1620,14 +1712,21 @@ impl Tank {
         self.balls.retain(|b| b.x.is_finite() && b.y.is_finite() && b.vx.is_finite() && b.vy.is_finite());
         if self.s.imp > 1 && self.balls.len() > 9 { self.balls.remove(0); } // a closed impossible shape has no gap: the oldest melts
         if self.s.imp == 0 && self.balls.len() > MAXBALLS && !self.walls[..self.n].iter().any(|e| e.broken) { self.break_wall(); }
+        if self.s.imp == DRAWN {
+            // over 12 notes a bar the oldest ball melts, at most one every quarter bar or so, and never the last
+            self.rang *= (-FIXED / (240_000.0 / self.bpm)).exp();
+            if self.rang > 12.0 && self.balls.len() > 1 { self.balls.remove(0); self.rang -= 3.0; }
+        }
         // AUTO gravity: a whisper, just enough drift that a full tank feels a touch heavier, never a fall
         let g = self.goo.settle() * 0.09;
         let ts = self.ball_speed();
         let gy = g * 0.55;
+        let drawing = self.drawn().cloned();
         let mut bi = self.balls.len();
         while bi > 0 {
             bi -= 1;
             let mut b = self.balls[bi];
+            self.singer = bi;
             if b.warp {
                 // in the other dimension: no physics until the far hole spits it out
                 if !self.worm_on || now - b.wt0 >= b.wdur {
@@ -1654,6 +1753,7 @@ impl Tank {
                 if b.warp { self.balls[bi] = b; continue; }
                 self.worm_pull(&mut b, ts);
                 b.vz = b.vz.clamp(-0.02, 0.02);
+                if b.ln { self.sing_lean(&mut b, bi, now); }
                 self.beat_lock(&mut b, now);
                 let tsb = ts * b.tq;
                 let sp = { let s = (b.vx * b.vx + b.vy * b.vy + (b.vz * BOXD).powi(2)).sqrt(); if s == 0.0 { 1.0 } else { s } };
@@ -1682,7 +1782,8 @@ impl Tank {
                 b.x += b.vx * isub;
                 b.y += b.vy * isub;
                 let mut hit_wall = false;
-                for wi in 0..self.n {
+                if let Some(d) = &drawing { self.drawn_step(d, &mut b, ts, now); }
+                for wi in 0..if drawing.is_some() { 0 } else { self.n } {
                     let e = self.walls[wi];
                     if e.broken && e.reform < 0.55 { continue; }
                     // a floating bar (an impossible shape's) is struck from either side
@@ -1755,6 +1856,7 @@ impl Tank {
             }
             // steady tempo speed, give or take beat lock's little steer onto the grid
             self.worm_pull(&mut b, ts);
+            if b.ln { self.sing_lean(&mut b, bi, now); }
             self.beat_lock(&mut b, now);
             let tsb = ts * b.tq;
             let sp = { let s = (b.vx * b.vx + b.vy * b.vy).sqrt(); if s == 0.0 { 1.0 } else { s } };
@@ -1778,15 +1880,17 @@ impl Tank {
     }
 
     /// The front and back panes: the back plays the chord's root, the front a chord tone an octave up.
+    fn pane_note(&self, back: bool, k: u32) -> f64 {
+        let rd = self.home_root_deg;
+        if back { self.cents_for_degree(rd) } else { self.cents_for_degree(rd + if k % 2 == 1 { 2 } else { 4 }) + 1200.0 }
+    }
+
     fn hit_pane(&mut self, b: &mut Ball, back: bool, now: f64) {
         if now - b.last_pane < 140.0 { return; }
         b.last_pane = now;
         if !self.inside(b.x, b.y) { return; }
-        let rd = self.home_root_deg;
-        let c = if back { self.cents_for_degree(rd) } else {
-            b.pane_n += 1;
-            self.cents_for_degree(rd + if b.pane_n % 2 == 1 { 2 } else { 4 }) + 1200.0
-        };
+        if !back { b.pane_n += 1; }
+        let c = self.pane_note(back, b.pane_n);
         self.trigger(c, 0.35, 0.0, true, None, now);
         self.goo.splash(b.x, b.y, if back { 0.97 } else { 0.03 }, 0.0, -1.0, &mut self.rng);
     }
@@ -1820,6 +1924,7 @@ impl Tank {
     }
 
     fn jitter(&mut self, b: &mut Ball) {
+        b.ln = true; // every bounce comes through here
         if self.s.chaos <= 0.0 { return; }
         let sp = (b.vx * b.vx + b.vy * b.vy).sqrt();
         let a = b.vy.atan2(b.vx) + (self.rand() - 0.5) * self.s.chaos * 2.2;
@@ -1838,6 +1943,24 @@ impl Tank {
     fn trigger(&mut self, cents: f64, imp: f64, goo: f64, pane: bool, wall: Option<usize>, now: f64) {
         let mut vel = (self.vel_for_hit() * (1.0 - goo * 0.3)).round();
         if pane { vel = (vel * 0.62).round().max(1.0); }
+        let mut cents = cents;
+        if self.sing.on {
+            // its octave (not the Penrose stairs: a step there is every octave at once), then how loud: a bit more than half
+            // is how well it fits the line, the rest is luck. A fixed velocity stays fixed.
+            if self.s.imp != 4 { let r = [self.rand(), self.rand()]; cents = self.sing.octave(cents, now, self.s.octs, pane, r); }
+            let (lo, hi) = (self.s.vel_min as f64, self.s.vel_max as f64);
+            if self.s.vel_rand {
+                let mut around = [(0.0, 0.0); MAXBALLS + 8];
+                let mut k = 0;
+                for (i, o) in self.balls.iter().enumerate() { if i != self.singer && !o.warp && o.st > now + FIXED && k < around.len() { around[k] = (o.st, o.sc); k += 1; } }
+                let cost = self.sing.cost(cents, now, self.bpm, &around[..k]);
+                let fit = 1.0 - (cost / 2.4).clamp(0.0, 1.0);
+                let end = self.sing.breath(now, self.bpm);
+                vel = ((lo + (0.04 + 0.45 * self.rand() + 0.55 * fit).min(1.0) * (hi - lo)) * (1.0 - goo * 0.3) * if pane { 0.62 } else { 1.0 }
+                    * if end && fit < 0.7 { 0.75 } else { 1.0 }).round().max(1.0);
+            }
+            self.sing.heard(cents, now, self.bpm, !self.s.vel_rand || vel >= lo + 0.42 * (hi - lo));
+        }
         let ti = self.tick_interval(self.tick_count);
         let (prev, next) = (self.last_tick, self.last_tick + ti);
         let held = self.s.quantize && goo == 0.0 && now - prev > QLATE && next - now <= QWAIT;
@@ -1851,25 +1974,25 @@ impl Tank {
 
     /// The curved tanks keep time too (the web's hypHitTicks): the ball flies P cosh s + V sinh s, so its distance to a wall
     /// is a cosh s + b sinh s, and it touches where a quadratic in e^s says. The walls turn with the shape: three rounds.
-    fn hyp_hit_ticks(&self, b: &Ball) -> f64 {
+    fn hyp_hit_ticks(&self, b: &Ball) -> (f64, f64) {
         let (rb, solid) = (HYP_RD, !self.planes.is_empty());
         let u = [(b.x - CX) / rb, (b.y - CY) / rb, if solid { (b.z - 0.5) * BOXD / rb } else { 0.0 }];
         let vz = if solid { b.vz * BOXD } else { 0.0 };
         let r2 = u[0] * u[0] + u[1] * u[1] + u[2] * u[2];
         let sp = b.vx.hypot(b.vy).hypot(vz);
-        if !(r2 < 0.99) || sp < 1e-6 { return f64::INFINITY; }
+        if !(r2 < 0.99) || sp < 1e-6 { return (f64::INFINITY, 0.0); }
         let d = 1.0 - r2;
         let w = [b.vx / sp, b.vy / sp, vz / sp];
         let uw = u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
         let p = [(1.0 + r2) / d, 2.0 * u[0] / d, 2.0 * u[1] / d, 2.0 * u[2] / d];
         let v = [2.0 * uw / d, w[0] + 2.0 * u[0] * uw / d, w[1] + 2.0 * u[1] * uw / d, w[2] + 2.0 * u[2] * uw / d];
         let (ds, sr) = (2.0 * sp / rb, (2.0 * BR / rb).sinh());
-        let mut best = f64::INFINITY;
+        let (mut best, mut note) = (f64::INFINITY, 0.0);
         if !solid && b.vz != 0.0 {
             let t = if b.vz < 0.0 { b.z / (-b.vz * b.tq) } else { (1.0 - b.z) / (b.vz * b.tq) }; // the panes
-            if t >= 0.0 { best = t; }
+            if t >= 0.0 { best = t; note = self.pane_note(b.vz > 0.0, b.pane_n + 1); }
         }
-        let mut wall = |n: [f64; 4]| {
+        let mut wall = |n: [f64; 4], cents: f64| {
             let mut t = 0.0f64;
             for _ in 0..3 {
                 let (s, c) = (self.rot_v * t).sin_cos();
@@ -1885,7 +2008,7 @@ impl Tank {
                 if !z.is_finite() || z <= 0.0 { return; }
                 t = z.ln() / ds;
             }
-            if t >= 0.0 && t < best { best = t; }
+            if t >= 0.0 && t < best { best = t; note = cents; }
         };
         if solid {
             let (c, s) = (self.rot.cos(), self.rot.sin());
@@ -1893,22 +2016,22 @@ impl Tank {
                 if self.face_open(k) { continue; }
                 let q = pl.d / hkr();
                 let l = (1.0 - q * q).max(1e-12).sqrt();
-                wall([-q / l, -(pl.n[0] * c - pl.n[1] * s) / l, -(pl.n[0] * s + pl.n[1] * c) / l, -pl.n[2] / l]);
+                wall([-q / l, -(pl.n[0] * c - pl.n[1] * s) / l, -(pl.n[0] * s + pl.n[1] * c) / l, -pl.n[2] / l], self.cents_for_degree(self.face_deg[k]));
             }
         } else {
             for e in &self.walls[..self.n] {
                 if e.broken && e.reform < 0.55 { continue; }
-                wall([e.hn[0], e.hn[1], e.hn[2], 0.0]);
+                wall([e.hn[0], e.hn[1], e.hn[2], 0.0], e.cents);
             }
         }
-        best
+        (best, note)
     }
 
     /// Ticks until a ball on an impossible shape next rings a wall, across one seam at most (the web's impHitTicks).
-    fn imp_hit_ticks(&self, b: &Ball) -> f64 {
+    fn imp_hit_ticks(&self, b: &Ball) -> (f64, f64) {
         let (mut q, mut acc) = (*b, 0.0);
         for _ in 0..2 {
-            let (mut best, mut st, mut sm) = (f64::INFINITY, f64::INFINITY, None);
+            let (mut best, mut st, mut sm, mut note) = (f64::INFINITY, f64::INFINITY, None, 0.0);
             for e in &self.walls[..self.n] {
                 if e.broken && e.reform < 0.55 { continue; }
                 let d = (q.x - e.ax) * e.nx + (q.y - e.ay) * e.ny;
@@ -1919,7 +2042,7 @@ impl Tank {
                 if t >= best { continue; }
                 let (ex, ey) = (e.bx - e.ax, e.by - e.ay);
                 let u = ((q.x + q.vx * t - e.ax) * ex + (q.y + q.vy * t - e.ay) * ey) / (ex * ex + ey * ey).max(1e-9);
-                if (-0.05..=1.05).contains(&u) { best = t; }
+                if (-0.05..=1.05).contains(&u) { best = t; note = e.cents; }
             }
             for s in &self.seams[..self.nseams] {
                 let vn = q.vx * s.nx + q.vy * s.ny;
@@ -1927,20 +2050,21 @@ impl Tank {
                 let t = ((q.x - s.ax) * s.nx + (q.y - s.ay) * s.ny) / -vn;
                 if t >= 0.0 && t < st { st = t; sm = Some(*s); }
             }
-            if best <= st { return acc + best; }
-            let Some(s) = sm else { return f64::INFINITY };
+            if best <= st { return (acc + best, note); }
+            let Some(s) = sm else { return (f64::INFINITY, 0.0) };
             q.x += q.vx * st - s.nx * 0.01; // just across, as the ball will go
             q.y += q.vy * st - s.ny * 0.01;
-            if !self.imp_seam(&mut q) { return f64::INFINITY; }
+            if !self.imp_seam(&mut q) { return (f64::INFINITY, 0.0); }
             acc += st;
         }
-        f64::INFINITY
+        (f64::INFINITY, 0.0)
     }
 
     /// Ticks until this ball next makes a note (a wall or a pane), flying straight at its current speed. A spinning
     /// shape turns its walls into the ball's path, so then the flight is walked forward in the shape's turning frame.
-    fn hit_ticks(&self, b: &Ball) -> f64 {
-        let mut best = f64::INFINITY;
+    /// ...and the note it makes, in cents.
+    fn hit_ticks(&self, b: &Ball) -> (f64, f64) {
+        let (mut best, mut note) = (f64::INFINITY, 0.0);
         if self.s.imp > 0 { return self.imp_hit_ticks(b); }
         if self.s.curved { return self.hyp_hit_ticks(b); }
         if !self.planes.is_empty() {
@@ -1954,31 +2078,33 @@ impl Tank {
                 let vn = nx * vx + ny * vy + nz * vz;
                 if vn <= 1e-6 { continue; }
                 let t = (p.d - BR - (nx * x + ny * y + nz * z)) / vn;
-                if t >= 0.0 && t < best { best = t; }
+                if t >= 0.0 && t < best { best = t; note = self.cents_for_degree(self.face_deg[k]); }
             }
-            return best / b.tq.max(0.1);
+            return (best / b.tq.max(0.1), note);
         }
         if b.vz != 0.0 {
             let t = if b.vz < 0.0 { b.z / (-b.vz * b.tq) } else { (1.0 - b.z) / (b.vz * b.tq) };
-            if t >= 0.0 { best = t; }
+            if t >= 0.0 { best = t; note = self.pane_note(b.vz > 0.0, b.pane_n + 1); }
         }
         let (x0, y0) = (b.x - CX, b.y - CY);
         let mut q = [[0f64; 3]; MAX_WALLS];
+        let mut cs = [0f64; MAX_WALLS];
         let mut m = 0;
         for e in &self.walls[..self.n] {
             if e.broken && e.reform < 0.55 { continue; }
             q[m] = [-e.nx, -e.ny, -((e.ax - CX) * e.nx + (e.ay - CY) * e.ny) - BR];
+            cs[m] = e.cents;
             m += 1;
         }
         let w = self.rot_v;
         if w.abs() < 1e-6 {
-            for qq in &q[..m] {
+            for (k, qq) in q[..m].iter().enumerate() {
                 let vn = qq[0] * b.vx + qq[1] * b.vy;
                 if vn <= 1e-6 { continue; }
                 let t = (qq[2] - (qq[0] * x0 + qq[1] * y0)) / vn;
-                if t >= 0.0 && t < best { best = t; }
+                if t >= 0.0 && t < best { best = t; note = cs[k]; }
             }
-            return best;
+            return (best, note);
         }
         let room = |t: f64, k: usize| {
             let (x, y) = (x0 + b.vx * t, y0 + b.vy * t);
@@ -1993,12 +2119,46 @@ impl Tank {
         while t <= best.min(320.0) {
             for k in 0..m {
                 let r = room(t, k);
-                if prev[k] > 0.0 && r <= 0.0 { let hit = t - DT * r / (r - prev[k]); if hit < best { best = hit; } }
+                if prev[k] > 0.0 && r <= 0.0 { let hit = t - DT * r / (r - prev[k]); if hit < best { best = hit; note = cs[k]; } }
                 prev[k] = r;
             }
             t += DT;
         }
-        best
+        (best, note)
+    }
+
+    /// THE TANK SINGS (the web's `singLean`): in the tick after a bounce, turn the ball by at most `sing::LEAN` toward the
+    /// wall in reach whose note sits best in the line, given what the other balls are about to ring.
+    fn sing_lean(&mut self, b: &mut Ball, me: usize, now: f64) {
+        b.ln = false;
+        b.st = 0.0;
+        let (n0, c0) = self.hit_ticks(b);
+        if n0 < 1e5 { b.st = now + n0 * FIXED; b.sc = c0; }
+        if !self.sing.on { return; }
+        let mut around = [(0.0, 0.0); MAXBALLS + 8];
+        let mut k = 0;
+        for (i, o) in self.balls.iter().enumerate() {
+            if i != me && !o.warp && o.st > now && k < around.len() { around[k] = (o.st, o.sc); k += 1; }
+        }
+        let luck = if self.balls.len() < 3 { 0.55 } else if self.balls.len() < 5 { 0.35 } else { 0.2 };
+        let (vx, vy) = (b.vx, b.vy);
+        let (mut bv, mut ba, mut bs) = (f64::INFINITY, 0.0, (b.st, b.sc));
+        for a in sing::ANGLES {
+            let (s, c) = (a * sing::LEAN).sin_cos();
+            b.vx = vx * c - vy * s;
+            b.vy = vx * s + vy * c;
+            let (n, note) = if a == 0.0 { (n0, c0) } else { self.hit_ticks(b) };
+            if !(n < 1e5) || n < 6.0 { continue; } // under 6 ticks: a corner, not a flight
+            let t = now + n * FIXED;
+            let v = self.sing.cost(note, t, self.bpm, &around[..k]) + a.abs() * 0.15 + self.rand() * luck;
+            if v < bv { bv = v; ba = a * sing::LEAN; bs = (t, note); }
+        }
+        let (s, c) = f64::sin_cos(ba);
+        b.vx = vx * c - vy * s;
+        b.vy = vx * s + vy * c;
+        (b.st, b.sc) = bs;
+        self.sing.leans += 1;
+        self.sing.widest = self.sing.widest.max(ba.abs());
     }
 
     /// BEAT LOCK: steer a ball's speed a little (never more than about a fifth) so its next note lands on a grid line.
@@ -2012,7 +2172,7 @@ impl Tank {
         b.bl += 1;
         if b.bl % 2 == 1 { return; } // every other tick is plenty
         let tq = b.tq;
-        let n = self.hit_ticks(b);
+        let n = self.hit_ticks(b).0;
         if !(n < 1e5) { b.tq = tq + (1.0 - tq) * 0.2; b.tg = 0.0; return; }
         if n < 4.0 { return; } // too close to steer smoothly: hold course
         let left = n * FIXED;

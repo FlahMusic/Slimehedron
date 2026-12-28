@@ -7,7 +7,8 @@ use slimehedron_core::band::{Grid, NGRID};
 use slimehedron_core::studio::seq::Step;
 use slimehedron_core::studio::{Settings, View};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
+use slimehedron_core::tank::drawn::Drawing;
+use std::sync::{Arc, Mutex};
 
 /// The song's parts that are not parameters.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,10 +18,12 @@ pub struct Extra {
     pub pat: [u16; 8],
     /// the step grid (its on/off is the "my drum grid" parameter)
     pub grid: Grid,
+    /// what a person drew (ADR 0023)
+    pub drawing: Option<Arc<Drawing>>,
 }
 impl Extra {
     pub fn from(s: &Settings) -> Extra {
-        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat, grid: s.grid.clone() }
+        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat, grid: s.grid.clone(), drawing: s.drawing.clone() }
     }
     pub fn apply_to(&self, s: &mut Settings) {
         s.seq.a = self.a;
@@ -29,6 +32,7 @@ impl Extra {
         let on = s.grid.on;
         s.grid = self.grid.clone();
         s.grid.on = on;
+        s.drawing = self.drawing.clone();
     }
 }
 
@@ -59,6 +63,11 @@ pub struct Shared {
     pub cmds: Mutex<Vec<Cmd>>,
     /// the page has loaded and is asking for the engine's picture (how many times: a test reads it)
     pub page_polls: AtomicU64,
+    /// every drawing something may still hold: the audio thread only ever lets go of a copy, so the memory (megabytes of
+    /// ring) is freed here, never in the middle of a block
+    drawings: Mutex<Vec<Arc<Drawing>>>,
+    /// bumped when the drawing changes: the page reads /draw again
+    pub draw_gen: AtomicU64,
 }
 
 impl Shared {
@@ -73,6 +82,8 @@ impl Shared {
             view: Mutex::new(View::default()),
             cmds: Mutex::new(Vec::with_capacity(64)),
             page_polls: AtomicU64::new(0),
+            drawings: Mutex::new(Vec::new()),
+            draw_gen: AtomicU64::new(1),
         }
     }
     pub fn get(&self, i: usize) -> f64 {
@@ -88,6 +99,16 @@ impl Shared {
         self.set(i, v);
         self.to_host[i].store(true, Ordering::Relaxed);
         self.gen.fetch_add(1, Ordering::Release);
+    }
+
+    /// A drawing from the window or a song (the main thread). None: it was no drawing.
+    pub fn take_drawing(&self, text: &str) -> Option<Arc<Drawing>> {
+        let d = Arc::new(Drawing::parse(text)?);
+        if let Ok(mut k) = self.drawings.lock() {
+            k.retain(|q| Arc::strong_count(q) > 1);
+            k.push(d.clone());
+        }
+        Some(d)
     }
 
     /// The song as text: one parameter a line, then the steps and the pattern. Old songs load (missing lines keep
@@ -118,6 +139,9 @@ impl Shared {
                 }
             }
         }
+        if let Some(d) = &e.drawing {
+            o.push_str(&format!("draw {}\n", d.text));
+        }
         o
     }
     pub fn load(&self, text: &str) -> bool {
@@ -126,6 +150,7 @@ impl Shared {
             return false;
         }
         let mut e = self.extra.lock().map(|e| e.clone()).unwrap_or_else(|e| e.into_inner().clone());
+        e.drawing = None;
         // every parameter back to its default first: a song saved before a parameter existed opens as it sounded
         for (i, p) in table().iter().enumerate() {
             self.set(i, p.def);
@@ -159,6 +184,11 @@ impl Shared {
                         }
                     }
                 }
+                ["draw", t] => {
+                    if let Some(d) = self.take_drawing(t) {
+                        e.drawing = Some(d);
+                    }
+                }
                 [kind @ ("grid" | "gridvel" | "gridprob" | "gridbars"), rest @ ..] => {
                     let line = format!("{} {}", kind, rest.join(" "));
                     grid_line(&mut e.grid, &line);
@@ -169,6 +199,7 @@ impl Shared {
         if let Ok(mut g) = self.extra.lock() {
             *g = e;
         }
+        self.draw_gen.fetch_add(1, Ordering::Release);
         self.extra_gen.fetch_add(1, Ordering::Release);
         self.gen.fetch_add(1, Ordering::Release);
         true
@@ -217,5 +248,70 @@ pub fn grid_line(g: &mut Grid, line: &str) -> bool {
 impl Default for Shared {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slimehedron_core::studio::{Studio, Transport};
+
+    fn golden(k: usize) -> &'static str {
+        include_str!("../../slimehedron-core/src/tank/drawn_golden.txt").split("\n\n").nth(k).unwrap().trim().lines().nth(1).unwrap()
+    }
+
+    #[test]
+    fn a_drawing_is_kept_with_the_song() {
+        let sh = Shared::new();
+        crate::gui::command(&sh, "draw not/a/drawing");
+        assert!(sh.extra.lock().unwrap().drawing.is_none());
+        crate::gui::command(&sh, &format!("draw {}", golden(0)));
+        crate::gui::command(&sh, "p 84 1");
+        let song = sh.save();
+        let two = Shared::new();
+        assert!(two.load(&song));
+        assert_eq!(two.extra.lock().unwrap().drawing.as_ref().unwrap().text, golden(0));
+        assert_eq!(two.get(crate::params::by_id(84).unwrap().0), 1.0);
+        // an old song has none, and takes this one's away
+        let old: String = song.lines().filter(|l| !l.starts_with("draw ")).map(|l| format!("{l}\n")).collect();
+        assert!(two.load(&old));
+        assert!(two.extra.lock().unwrap().drawing.is_none());
+        // what nothing holds any more is freed when the next one comes
+        for k in 0..6 { crate::gui::command(&sh, &format!("draw {}", golden(k % 2))); }
+        assert!(sh.drawings.lock().unwrap().len() <= 2, "{} kept", sh.drawings.lock().unwrap().len());
+    }
+
+    /// The whole engine: the drawing is the tank, sounds unlike the plain wave, keeps its own notes, and stays through a burst.
+    #[test]
+    fn the_studio_plays_a_drawing() {
+        let sh = Shared::new();
+        let run = |draw: bool, own: bool, secs: f64| {
+            let mut st = Studio::new(48000.0, 5);
+            if draw {
+                st.s.drawing = sh.take_drawing(golden(0));
+                st.s.draw_on = true;
+                st.s.draw_own = own;
+                st.changed();
+            }
+            let (mut l, mut r, mut out, mut beat) = (vec![0f32; 512], vec![0f32; 512], vec![], 0.0);
+            let (mut sum, mut peak) = (0.0f64, 0.0f32);
+            for _ in 0..(secs * 48000.0 / 512.0) as usize {
+                out.clear();
+                st.process(&Transport { playing: true, bpm: 160.0, beat, tsig_num: 4, tsig_den: 4, bar_beat: f64::NAN, bar_no: 0 }, &[], &mut l, &mut r, &mut out);
+                beat += 512.0 / 48000.0 * 160.0 / 60.0;
+                for x in l.iter() { assert!(x.is_finite()); sum += (*x as f64).powi(2); peak = peak.max(x.abs()); }
+            }
+            let mut v = View::default();
+            st.view(&mut v);
+            (st.scale().id, v.imp, v.walls.len(), (sum / (secs * 48000.0)).sqrt(), peak)
+        };
+        let n = sh.take_drawing(golden(0)).unwrap().px.len();
+        let (plain, drawn, own) = (run(false, false, 20.0), run(true, false, 20.0), run(true, true, 20.0));
+        assert_eq!((drawn.0, drawn.1, drawn.2), ("major", 5, n));
+        assert_eq!(own.0, "doodle");
+        let db = 20.0 * (drawn.3 / plain.3).log10();
+        assert!(db.abs() < 3.0 && drawn.4 < 1.0, "the drawing is {db:.1} dB off the plain tank, peak {}", drawn.4);
+        let long = run(true, false, 150.0); // 100 bars: past the burst
+        assert_eq!((long.1, long.2), (5, n), "a burst took the drawing");
     }
 }

@@ -92,6 +92,8 @@ pub fn table() -> &'static [P] {
             p!(10, "walls", "tank", 3.0, 12.0, 6.0, Kind::Int, 0, |s| s.walls as f64, |s, v| s.walls = v.round() as usize),
             p!(8, "space", "tank", 0.0, 3.0, 0.0, Kind::Enum(SPACES), 0, |s| s.space as f64, |s, v| s.space = v.round() as u8),
             p!(80, "impossible", "tank", 0.0, 4.0, 0.0, Kind::Enum(IMP_NAMES), 0, |s| s.imp as f64, |s, v| s.imp = v.round() as u8),
+            p!(84, "your drawing", "tank", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.draw_on), |s, v| s.draw_on = b(v)),
+            p!(85, "the drawing's own notes", "tank", 0.0, 1.0, 0.0, Kind::Bool, 0, |s| f(s.draw_own), |s, v| s.draw_own = b(v)),
             p!(9, "solid", "tank", 0.0, 6.0, 0.0, Kind::Enum(SOLID_NAMES), 0, |s| s.solid as f64, |s, v| s.solid = v.round() as u8),
             p!(11, "spin", "tank", -100.0, 100.0, 0.0, Kind::Int, 0, |s| s.spin, |s, v| s.spin = v.round()),
             p!(12, "randomness", "tank", 0.0, 1.0, 0.12, Kind::Float, touched::CHAOS, |s| s.chaos, |s, v| s.chaos = v),

@@ -109,6 +109,7 @@ void sh_band_pat_from_kit(sh_band *b);
 void sh_band_init(sh_band *b, int kit, uint32_t salt);
 void sh_band_set_kit(sh_band *b, int kit);
 /* plan the next bar (advances the harmony one bar) */
+int sh_band_chart_tones(const sh_band *b, int next, double out[5]);
 void sh_band_next_bar(sh_band *b, const sh_scale *sc, sh_band_bar *out);
 const char *sh_band_kit_name(int kit);
 int sh_band_nkits(void);

@@ -3,6 +3,8 @@
 //! A voice is set up once when its note is scheduled (it may start in a later block) and then run sample by sample.
 
 use crate::rng::Rng;
+use crate::tank::drawn::{Drawing, BASE, RING_SR};
+use std::sync::Arc;
 use crate::web::{pan_gains, BqType, Biq, NoiseBuf, Osc, Param, Wave};
 
 /// What a melody note needs from studio's sound settings (the site's S.wave, S.sub, S.filt ...).
@@ -62,6 +64,10 @@ pub struct Lead {
     g: Param,
     pan: Option<(f64, f64)>,
     fx: bool,
+    /// a drawn tank's own ring instead of the oscillator: the drawing, the wall, where it is and how fast it reads
+    skin: Option<(Arc<Drawing>, usize)>,
+    skin_at: f64,
+    skin_by: f64,
 }
 
 impl Lead {
@@ -71,11 +77,11 @@ impl Lead {
     pub fn idle(sr: f64) -> Lead {
         Lead { on: false, t: 0.0, tr: 0.0, end: 0.0, tick: false, nz_pos: 0, nz_end: 0.0, nz_bp: Biq::new(sr, BqType::Bandpass, 1000.0, 1.1),
             nz_g: Param::new(0.0), o: Osc::new(sr, Wave::Triangle, 440.0), sub: None, sub_g: 0.0,
-            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false }
+            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, skin: None, skin_at: 0.0, skin_by: 0.0 }
     }
     /// playSynth(freq, vel, imp, hold, firm, at, pan). `ff`: the slime's fill (modLevel), `busy`: voices sounding.
     pub fn start(&mut self, sr: f64, s: &LeadSound, freq: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64,
-                 ff: f64, busy: usize, rng: &mut Rng, noise_len: usize) {
+                 ff: f64, busy: usize, rng: &mut Rng, noise_len: usize, skin: Option<(Arc<Drawing>, usize)>) {
         let mut r = || rng.next_f32() as f64;
         let freq = if freq.is_finite() && freq > 0.0 { freq } else { 440.0 };
         let vel = if vel.is_finite() { vel } else { 90.0 };
@@ -89,7 +95,7 @@ impl Lead {
         let a = ((s.atk + ff * 0.09) * ej).max(0.004);
         let d = ((s.dec + ff * 0.15) * ej * shorten).max(0.001);
         let su = (s.sus + ff * 0.1).clamp(0.0001, 1.0);
-        let rl = ((s.rel + ff * 0.5) * ej * shorten).max(0.02);
+        let rl = ((s.rel + ff * 0.5) * ej * shorten).max(if skin.is_some() { 0.7 } else { 0.02 }); // (a drawn skin rings on)
         // the tick (skipped when busy)
         self.tick = busy <= 24;
         if self.tick {
@@ -110,6 +116,9 @@ impl Lead {
         self.o = Osc::new(sr, wave, freq);
         self.o.detune = r() * 8.0 - 4.0;
         self.o.freq.set(freq * 1.02, tr).exp(freq, tr + 0.04);
+        self.skin_at = 0.0;
+        self.skin_by = freq / BASE * RING_SR / sr * 2f64.powf(self.o.detune / 1200.0);
+        self.skin = skin.filter(|(d, i)| *i < d.rings.len());
         self.sub = if s.sub > 0.0 { Some(Osc::new(sr, Wave::Triangle, freq / 2.0)) } else { None };
         self.sub_g = s.sub * 1.3;
         let vref = (if s.vel_rand { (s.vel_min + s.vel_max) / 2.0 } else { s.vel_fix }) / 127.0;
@@ -162,7 +171,15 @@ impl Lead {
         }
         let mut ring = 0.0;
         if now >= self.tr {
-            let mut m = self.o.tick(now);
+            let mut m = match &self.skin {
+                Some((d, i)) => {
+                    let (b, k) = (&d.rings[*i], self.skin_at as usize);
+                    let f = self.skin_at - k as f64;
+                    self.skin_at += self.skin_by;
+                    if k + 1 < b.len() { b[k] as f64 * (1.0 - f) + b[k + 1] as f64 * f } else { 0.0 }
+                }
+                None => self.o.tick(now),
+            };
             if let Some(s) = self.sub.as_mut() {
                 m += s.tick(now) * self.sub_g;
             }
@@ -831,7 +848,7 @@ mod tests {
         let nb = NoiseBuf::new(sr, 1.0, 1);
         let mut rng = Rng::new(9);
         let mut v = Lead::idle(sr);
-        v.start(sr, &LeadSound::default(), 440.0, 100.0, 0.5, None, true, 0.0, 0.0, 0.0, 1, &mut rng, nb.d.len());
+        v.start(sr, &LeadSound::default(), 440.0, 100.0, 0.5, None, true, 0.0, 0.0, 0.0, 1, &mut rng, nb.d.len(), None);
         let y: Vec<f64> = (0..48000).map(|i| v.tick(i as f64 / sr, &nb).0).collect();
         let pk = y.iter().fold(0f64, |m, v| m.max(v.abs()));
         assert!(pk > 0.1, "{}", pk);

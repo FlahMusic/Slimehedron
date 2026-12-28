@@ -65,6 +65,7 @@ fn nothing_escapes_in_ten_thousand_ticks() {
 #[test]
 fn the_panes_chime_the_home_chord() {
     let mut t = Tank::new(quiet(), 3);
+    t.sing().on = false; // the panes as they are, before the ear moves them near the line (ADR 0022)
     t.start(0.0);
     // straight back toward the back pane, not moving across
     t.add_ball_at(CX, CY, 0.9, 0.0, 0.0, 0.01);
@@ -470,6 +471,7 @@ fn the_goo_spread_over_the_blocks_is_the_goo_done_on_the_tick() {
 #[test]
 fn the_goo_is_the_goo_it_was() {
     let mut t = Tank::new(TankSettings::default(), 5);
+    t.sing().on = false; // the balls fly as they did then: this is about the goo
     let mut h: u64 = 0xcbf29ce484222325;
     let mut mix = |v: u64| { h ^= v; h = h.wrapping_mul(0x100000001b3); };
     for i in 0..3000u64 {
@@ -494,4 +496,45 @@ fn a_note_never_skims_the_wall_it_hit() {
         assert!((after - sp).abs() < 1e-9, "the speed changed: {sp} -> {after}");
         assert!(out <= -sp / 3.0 + 1e-9, "at {i} degrees it still flies along the wall ({out})");
     }
+}
+
+/// ADR 0022: the notes you hear make a line. Same seeds, the ear off and on: the loud notes leap less, the strong beats
+/// are more often the chord's, nothing leans past 12 degrees, and the tank plays about as many notes.
+#[test]
+fn the_tank_sings() {
+    let run = |on: bool, seed: u64, walls: usize, solid: u8| {
+        let mut t = Tank::new(TankSettings { walls, solid, auto_notes: true, ..Default::default() }, seed);
+        t.sing().on = on;
+        t.start(0.0);
+        let prog = [0, 4, 5, 3];
+        let (mut hits, mut bar) = (Vec::new(), 0usize);
+        for k in 0..60 * 3 * 64 {
+            let now = k as f64 * FIXED;
+            if now >= bar as f64 * 3000.0 { t.set_chord(prog[bar % 4], prog[(bar + 1) % 4]); t.on_bar(); bar += 1; }
+            let chord: Vec<f64> = { let mut o = [0.0; 5]; let n = sing::tones(t.settings().scale, prog[(bar - 1) % 4], &mut o); o[..n].to_vec() };
+            for h in t.tick(&Clock { now_ms: now, bpm: 80.0, playing: true }) {
+                let inn = chord.iter().any(|&c| { let d = (h.cents - c).rem_euclid(1200.0); d.min(1200.0 - d) < 25.0 });
+                hits.push((h.cents, h.vel, inn, (now % 3000.0) / 750.0));
+            }
+        }
+        let loud: Vec<_> = hits.iter().filter(|h| h.1 >= 53).cloned().collect();
+        let leap = loud.windows(2).filter(|w| (w[0].0 - w[1].0).abs() >= 700.0).count() as f64 / loud.len().max(1) as f64;
+        let st: Vec<_> = loud.iter().filter(|h| (h.3 - h.3.round()).abs() < 0.13 && h.3.round() as i32 % 2 == 0).collect();
+        let strong = st.iter().filter(|h| h.2).count() as f64 / st.len().max(1) as f64;
+        (hits.len() as f64 / 64.0, leap, strong, t.sing().widest, t.sing().leans)
+    };
+    let (mut a, mut b) = ([0.0; 3], [0.0; 3]);
+    let sets = [(1, 6, 0), (2, 6, 0), (3, 8, 0), (4, 6, 2), (5, 6, 4), (6, 5, 0)];
+    for (seed, walls, solid) in sets {
+        let (x, y) = (run(false, seed, walls, solid), run(true, seed, walls, solid));
+        a[0] += x.0; a[1] += x.1; a[2] += x.2;
+        b[0] += y.0; b[1] += y.1; b[2] += y.2;
+        assert!(y.4 > 50 && y.3 > 0.0 && y.3 <= sing::LEAN + 1e-9, "the lean: {} bounces, widest {}", y.4, y.3);
+    }
+    let n = sets.len() as f64;
+    println!("notes a bar {:.1} -> {:.1}, loud notes leaping {:.0}% -> {:.0}%, strong beats in the chord {:.0}% -> {:.0}%",
+        a[0] / n, b[0] / n, a[1] / n * 100.0, b[1] / n * 100.0, a[2] / n * 100.0, b[2] / n * 100.0);
+    assert!(b[1] / n <= 0.3 && b[1] < a[1] * 0.6, "the loud notes still leap");
+    assert!(b[2] / n >= 0.75 && b[2] > a[2], "the strong beats are not the chord's");
+    assert!((b[0] - a[0]).abs() / a[0] < 0.2, "the tank plays a different number of notes");
 }

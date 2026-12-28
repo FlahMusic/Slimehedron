@@ -43,6 +43,8 @@ impl HasWindowHandle for Parent {
 
 static PAGE: &str = include_str!("../ui/index.html");
 static FILES: &[(&str, &str, &[u8])] = &[
+    ("/doodle.js", "text/javascript", include_bytes!("../../../doodle.js")),
+    ("/draw.js", "text/javascript", include_bytes!("../ui/draw.js")),
     ("/bg.webp", "image/webp", include_bytes!("../../../bg-desktop.webp")),
     ("/logo.png", "image/png", include_bytes!("../../../slimelogo.png")),
     ("/mix-bass.png", "image/png", include_bytes!("../../../mixslime_bass.png")),
@@ -201,7 +203,7 @@ fn write_view(o: &mut String, sh: &Shared) {
 /// the song's parts that are not parameters: the sequencer's steps, the step grid, the pattern
 fn write_extra(o: &mut String, sh: &Shared) {
     let e = sh.extra.lock().map(|e| e.clone()).unwrap_or_else(|e| e.into_inner().clone());
-    o.push_str("\"seq\":[");
+    let _ = write!(o, "\"draw\":{},\"seq\":[", sh.draw_gen.load(Ordering::Acquire));
     for (r, row) in [e.a, e.b].iter().enumerate() {
         if r > 0 {
             o.push(',');
@@ -382,6 +384,16 @@ pub fn command(sh: &Shared, line: &str) {
                 sh.gen.fetch_add(1, Ordering::Release);
             }
         }
+        ["draw", t] => {
+            if let Some(d) = sh.take_drawing(t) {
+                if let Ok(mut e) = sh.extra.lock() {
+                    e.drawing = Some(d);
+                }
+                sh.draw_gen.fetch_add(1, Ordering::Release);
+                sh.extra_gen.fetch_add(1, Ordering::Release);
+                sh.gen.fetch_add(1, Ordering::Release);
+            }
+        }
         ["pat", l, bits] => {
             if let (Ok(l), Ok(bits)) = (l.parse::<usize>(), bits.parse::<u16>()) {
                 if l < 8 {
@@ -412,6 +424,10 @@ fn respond(sh: &Shared, path: &str) -> Response<Cow<'static, [u8]>> {
             ok("application/json", Cow::Owned(frame_json(sh).into_bytes()))
         }
         "/params" => ok("application/json", Cow::Owned(params_json(sh).into_bytes())),
+        "/draw" => {
+            let t = sh.extra.lock().ok().and_then(|e| e.drawing.as_ref().map(|d| d.text.clone())).unwrap_or_default();
+            ok("text/plain", Cow::Owned(t.into_bytes()))
+        }
         "/meta" => ok("application/json", Cow::Owned(meta_json().into_bytes())),
         "/kits" => ok("application/json", Cow::Owned(kits_json().into_bytes())),
         "/scales" => ok("application/json", Cow::Owned(scales_json().into_bytes())),
@@ -612,7 +628,7 @@ mod tests {
         sh.view.lock().unwrap().worms.push([400.0, 300.0, 40.0, 0.6, 0.0, 0.8, -0.8]);
         assert!(frame_json(&sh).contains("\"worms\":[[400,300,40.0,0.600,0.000,0.800,-0.800]]"), "{}", frame_json(&sh));
         assert!(params_json(&sh).starts_with("{\"p\":{\"1\":60") && params_json(&sh).contains("\"seq\":["));
-        for f in ["/", "/state", "/frame", "/params", "/meta", "/kits", "/scales", "/bg.webp", "/logo.png", "/kit-pop.png", "/quicksand.woff2"] {
+        for f in ["/", "/state", "/frame", "/params", "/meta", "/kits", "/scales", "/bg.webp", "/logo.png", "/kit-pop.png", "/quicksand.woff2", "/doodle.js", "/draw.js", "/draw"] {
             assert_eq!(respond(&sh, f).status(), 200, "{}", f);
         }
         assert_eq!(respond(&sh, "/../secret").status(), 404);

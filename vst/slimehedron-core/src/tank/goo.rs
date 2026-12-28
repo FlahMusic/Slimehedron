@@ -25,7 +25,9 @@
 //! left when that tick comes. The same operations in the same order on the same numbers: bit for bit the old goo.
 
 use super::{Ball, Wall, BOXD, BR, CX, CY, MAX_WALLS, R};
+use super::drawn::Drawing;
 use crate::Rng;
+use std::sync::Arc;
 
 /// A drop's full radius.
 pub const PR: f64 = 8.0;
@@ -147,6 +149,8 @@ pub struct Goo {
     planes: Vec<([f64; 3], f64)>,
     /// An impossible shape's chart: its box, and half the stairwell (0: none).
     chart: Option<([f64; 4], f64)>,
+    /// A drawing's walls hold it instead of the chart's box, and the young blob hangs in its roomiest place.
+    skin: Option<Arc<Drawing>>,
     gap: i32,
     spill_left: usize,
     spill_rate: f64,
@@ -176,6 +180,13 @@ impl Goo {
         g.chart = Some((b, hole));
         g
     }
+    /// A drawing's: the same flat sheet, inside its own outline.
+    pub fn drawn(b: [f64; 4], d: Arc<Drawing>) -> Goo {
+        let mut g = Goo::sized(f64::INFINITY, [40.0; 3], d.area / 260.0);
+        g.chart = Some((b, 0.0));
+        g.skin = Some(d);
+        g
+    }
     fn sized(vol: f64, room: [f64; 3], most: f64) -> Goo {
         // THE 3D TANK HOLDS GOO BY VOLUME: a prism's inside is its area times its depth (`tankVolume`, `partCap`)
         let cap = (1600.0f64).min(vol * GOO_SHARE / 3300.0).min(most).floor().max(8.0) as usize;
@@ -185,7 +196,7 @@ impl Goo {
             lava_beat: None, axis: [1.0, 0.0, 0.0], kick: 0.0, heart: [0.0; 3], core: 0.0,
             rg, head: vec![-1; rg.len()], next: vec![-1; max], cells: vec![[0; 3]; max],
             gd, dens: vec![0.0; gd.len()], dens_n: 0, deferred: false, stage: Stage::Idle, wl: [Wall::default(); MAX_WALLS], wn: 0,
-            song_beats: 0.0, planes: Vec::with_capacity(128), chart: None, gap: -1, spill_left: 0, spill_rate: 0.0, spill_acc: 0.0, gap_at: None, pouring: None }
+            song_beats: 0.0, planes: Vec::with_capacity(128), chart: None, skin: None, gap: -1, spill_left: 0, spill_rate: 0.0, spill_acc: 0.0, gap_at: None, pouring: None }
     }
 
     /// A solid's faces as they stand now (outward normal, distance from the middle).
@@ -366,8 +377,8 @@ impl Goo {
                     let n = self.drops.len();
                     let e = i.saturating_add(budget).min(n);
                     if self.pouring.is_none() {
-                        let (wl, pl, ch) = (&self.wl[..self.wn], &self.planes[..], self.chart);
-                        for p in self.drops[i..e].iter_mut() { if p.out == 0 { hold(p, wl, pl, ch); } }
+                        let (wl, pl, ch, sk) = (&self.wl[..self.wn], &self.planes[..], self.chart, self.skin.as_deref());
+                        for p in self.drops[i..e].iter_mut() { if p.out == 0 { hold(p, wl, pl, ch, sk); } }
                     }
                     budget -= e - i;
                     if e < n { self.stage = Stage::Contain(e); continue; }
@@ -424,6 +435,8 @@ impl Goo {
         let (h, axis, kick, core) = (self.heart, self.axis, self.kick, self.core);
         let t = now_ms * 0.001;
         let (gap, chart, settle) = (self.gap_at, self.chart, self.settle());
+        let skin = self.skin.clone();
+        let (hx, hy) = skin.as_ref().map_or((CX, CY - R * 0.05), |d| d.core);
         let (pl, mut left) = (&self.planes[..], 0usize);
         for p in self.drops.iter_mut() {
             p.age += 1;
@@ -448,9 +461,9 @@ impl Goo {
                 if !p.pooled && !p.fade && (p.age > 50 || (p.age > 10 && p.vx.hypot(p.vy) < 1.2)) { p.pooled = true; }
                 if p.pooled && p.r < PR { p.r += 0.12; }
                 p.vy += if p.pooled { GRAV * (0.12 + 0.88 * settle) } else { GRAV };
-                if p.pooled && settle < 1.0 { p.vx += (CX - p.x) * 0.0009 * (1.0 - settle); p.vy += ((CY - R * 0.05) - p.y) * 0.0011 * (1.0 - settle); }
+                if p.pooled && settle < 1.0 { p.vx += (hx - p.x) * 0.0009 * (1.0 - settle); p.vy += (hy - p.y) * 0.0011 * (1.0 - settle); }
                 p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy *= 0.992; p.z = 0.5; p.vz = 0.0;
-                hold(p, walls, pl, chart);
+                hold(p, walls, pl, chart, skin.as_deref());
                 continue;
             }
             if !p.pooled && !p.fade && (p.age > 40 || (p.age > 10 && (p.vx * p.vx + p.vy * p.vy + p.vz * p.vz).sqrt() < 1.2)) { p.pooled = true; }
@@ -479,7 +492,7 @@ impl Goo {
                 p.vy += GRAV; p.vx *= 0.985; p.vy *= 0.992; p.vz *= 0.96; // spray still flies and falls
             }
             p.x += p.vx; p.y += p.vy; p.z += p.vz / BOXD;
-            hold(p, walls, pl, chart);
+            hold(p, walls, pl, chart, skin.as_deref());
         }
         if left > 0 {
             // the shape's clock goes back to the slime that is left
@@ -581,7 +594,8 @@ impl Goo {
 }
 
 /// Keep one drop in: an impossible shape's chart, a solid's own faces, or the prism.
-fn hold(p: &mut Drop, walls: &[Wall], planes: &[([f64; 3], f64)], chart: Option<([f64; 4], f64)>) {
+fn hold(p: &mut Drop, walls: &[Wall], planes: &[([f64; 3], f64)], chart: Option<([f64; 4], f64)>, skin: Option<&Drawing>) {
+    if let Some(d) = skin { d.hold(&mut p.x, &mut p.y, &mut p.vx, &mut p.vy, p.r); return; }
     if let Some((b, hole)) = chart {
         let m = p.r;
         if p.x < b[0] + m { p.x = b[0] + m; if p.vx < 0.0 { p.vx *= -0.7; } } else if p.x > b[2] - m { p.x = b[2] - m; if p.vx > 0.0 { p.vx *= -0.7; } }

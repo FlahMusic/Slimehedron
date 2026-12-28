@@ -530,6 +530,8 @@ static void sl_band_step(double step_ms)
         }
         sl_band.hand_deg = sl_hand_deg();
         sh_band_next_bar(&sl_band, sl_tank.s.scale, &sl_bar);
+        sh_tank_set_chord(&sl_tank, sl_band.chord, sl_band.next);   /* (the tank sings over the band's chord: sing.h) */
+        if (sl_band.cm_cur >= 0) { double a[5], z[5]; int n = sh_band_chart_tones(&sl_band, 0, a), m = sh_band_chart_tones(&sl_band, 1, z); sh_tank_set_tones(&sl_tank, a, n, z, m); }
         sl_stat.bars++;
         if (sl_bar.fill) sl_stat.fills++;
         if (sl_bar.key_moved) {                            /* the key journey: a fifth up or down, kept in 52..64 */
@@ -913,9 +915,9 @@ typedef struct { uint8_t eng; int8_t trim; const char *name; } sl_snd;
 static const sl_snd SL_MEL_SND[SL_NMEL] = {
     {1, 0, "KALIMBA"}, {1, 1, "MARIMBA"}, {1, 4, "GLOCKEN"}, {1, 5, "MUSIC BOX"}, {1, 3, "CELESTA"}, {1, 2, "HARP"},
     {1, 0, "FM PLUCK"}, {10, -2, "THUMB PNO"}, {2, -20, "SOFT KEYS"}, {3, 12, "GAME LEAD"},
-    {9, -7, "SH TINE"}, {9, 0, "SH BELL"}, {9, 13, "SH HARP"},          /* FM6: slime_fm6.py */
+    {9, -7, "SH TINE"}, {9, 0, "SH BELL"}, {9, 17, "SH HARP"},          /* FM6: slime_fm6.py */
     /* (re-trimmed 2026-11-25 once the melody came down 3 dB: the master limiter had been evening them out, measured
-     * alone over 24 bars against KALIMBA's -22.64 LUFS: each within 0.3) */
+     * alone over 24 bars against KALIMBA's -22.64 LUFS: each within 0.3; SH HARP 2 dB more 2026-12-28, when the tank began to sing in the middle of its range) */
 };
 /* (2026-11-25) the first of each list is the part's sound at power-on: the bass a mono-synth pluck (BIG MONO), the chords
  * a smooth DX piano (SMOOTH EP, Flah: "the e piano sound of dx7, nice and smooth and chill"); the 80s synths after them

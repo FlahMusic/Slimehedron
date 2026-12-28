@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
     int ns = read_ints(ls, strong), nd = read_ints(ld, degs);
     S.n = 0; S.i = 0; S.over = 0; { char *t = strtok(lr, " \r\n"); t = strtok(NULL, " \r\n"); while (t && S.n < MAXN) { S.v[S.n++] = atof(t); t = strtok(NULL, " \r\n"); } }
     sh_melody m; sh_melody_init(&m); int first = -1, got = 0, want = 0;
-    for (int i = 0; i < nd && i < ns; i++) { int g = sh_melody_next(&m, strong[i], n, root, next, &S); notes++;
+    for (int i = 0; i < nd && i < ns; i++) { int g = sh_melody_next(&m, strong[i], n, root, 2, 4, next, &S); notes++;
       if (g != degs[i] && first < 0) { first = i; got = g; want = degs[i]; } }
     int ok = first < 0 && !S.over && S.i == S.n; sets++; if (!ok) bad++;
     head[strcspn(head, "\r\n")] = 0;

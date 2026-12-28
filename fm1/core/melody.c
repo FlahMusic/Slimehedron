@@ -29,10 +29,11 @@ static int no_drone(sh_melody *m, int d, int lo, int hi, int mid) {
   return d;
 }
 
-int sh_melody_next(sh_melody *m, int strong, int n, int root, sh_rand_fn rnd, void *ctx) {
+int sh_melody_next(sh_melody *m, int strong, int n, int root, int t3, int t5, sh_rand_fn rnd, void *ctx) {
+  int had = m->has_deg, from = m->deg;
   if (!m->has_deg) { m->has_deg = 1; m->deg = n + root; }   /* start in the middle octave, on the tonic */
   int center = n + root, lo = center - js_round(n * 0.8), hi = center + js_round(n * 0.9);
-  int chord[3] = { root, (root + 2) % n, (root + 4) % n };
+  int chord[3] = { root, (root + t3) % n, (root + t5) % n };
   int pos = (int)(m->step16 % 32), phrase = (int)((m->step16 / 32) % 2);   /* 0 = question, 1 = answer */
   m->step16++;
   int peak = hi - 1 < center + js_round(n * 0.6) ? hi - 1 : center + js_round(n * 0.6);
@@ -76,7 +77,7 @@ int sh_melody_next(sh_melody *m, int strong, int n, int root, sh_rand_fn rnd, vo
   int d = m->deg;
   if (phrase == 0) {
     if (m->motif_n == 8) { for (int i = 0; i < 7; i++) m->motif[i] = m->motif[i + 1]; m->motif_n = 7; }
-    m->motif[m->motif_n++] = d - center;
+    m->motif[m->motif_n++] = had ? d - from : 0;   /* the move, so the answer can echo the shape */
   }
   return no_drone(m, d, lo, hi, center);
 }

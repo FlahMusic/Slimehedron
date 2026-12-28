@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "music.h"
 #include "melody.h"
+#include "sing.h"
 #include "goo.h"
 
 #define SH_TW       720.0
@@ -93,6 +94,7 @@ typedef struct sh_ball {
   int sw_wall; double sw_t;       /* the guard: the turning wall last pushing it, when (a push that goes on is one note) */
   uint8_t autob;                  /* an auto-notes ball (the room melts these, never a hand's) */
   uint8_t gone;                   /* wall_hp: it left through a break: no wall holds it, it falls away and is removed */
+  uint8_t ln; double st, sc;       /* THE TANK SINGS (sing.h): it just bounced; the note it is about to ring: when (0: unknown), which */
 } sh_ball;
 
 /* a wormhole (portal space): it rests mid-wall and glides to a neighbouring wall every s.worm_hold beats (the web: 1;
@@ -118,7 +120,8 @@ typedef struct {
   double last_tick; uint64_t tick_count;
   int broken_order[SH_MAXWALLS], broken_n;
   uint64_t wall_bars; double last_break;
-  int home_root_deg;
+  int home_root_deg;              /* set it with sh_tank_set_chord */
+  sh_sing sing;                   /* the ear that turns bounces into a line */
   sh_melody melody; int has_mel_next; double mel_next; uint64_t mel_step_n;
   int aim_deg;
   double phi;                     /* the view's slow lean: the balls fall toward its "down" as the goo grows heavy */
@@ -141,6 +144,9 @@ void sh_tank_init(sh_tank *t, sh_tank_settings s, uint64_t seed);
 void sh_tank_start(sh_tank *t, double now_ms);
 /* one 60 Hz step; returns the hit count, the hits in t->hits */
 int  sh_tank_tick(sh_tank *t, double now_ms, double bpm, int playing);
+/* the band's chord (a scale step) and the one after the next bar line */
+void sh_tank_set_chord(sh_tank *t, int now, int next);
+void sh_tank_set_tones(sh_tank *t, const double *now, int n, const double *next, int m);
 /* one bar has passed: a wall opens every 8 bars, the oldest gap heals every 24 */
 void sh_tank_on_bar(sh_tank *t);
 /* a ball from the middle in a random direction at the tempo's speed; 0 = the tank is full */
