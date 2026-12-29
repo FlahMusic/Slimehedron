@@ -38,7 +38,8 @@ def run(name, btn, views, sounds=False, mixkeys=False):
             if mixkeys and v == 0:
                 for k in WK[:8] + WK[:8]: ev.append(f"{t}:n{k}"); ev.append(f"{t + 80}:n{k}^"); t += 400
     open(f"{O}/{name}.keys", "w").write(",".join(ev)); open(f"{O}/{name}.ms", "w").write(str(t + 1500))
-run("home", "HOME", 3, sounds=True)                    # (advanced, learn, vibes)
+import os
+run("home", "HOME", int(os.environ.get("HOMEVIEWS", 3)), sounds=True)   # (advanced, learn, vibes; the WILD build has a fourth, bend: HOMEVIEWS=4)
 run("song", "SCL", 2); run("mix", "GLO", 4, mixkeys=True); run("fx", "FX", 5); run("sound", "ENV", 3)
 run("chords", "EDIT", 2); run("drums", "SEQ", 2); run("midi", "SAVE", 2); run("arp", "ARP", 1); run("rand", "LFO", 1); run("proj", "REC", 1)
 # the top line playing: key c#, then every scale, back at the tank for 1.8 s each

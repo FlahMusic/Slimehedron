@@ -226,7 +226,11 @@ static sl_pose sl_splash_pose(uint32_t ms)
 }
 static void sl_title_render(void)           /* the name in SLOOP's large capitals, as coverage */
 {
+#ifdef SL_WILD
+    static const char *const NAME = "SLIME WILD";
+#else
     static const char *const NAME = "SLIMEHEDRON";
+#endif
     int32_t w = text_w(&FONT_L, NAME), x, y;
     cv_begin(240, 32, 0);
     cv_oy = 0;
@@ -496,7 +500,13 @@ static uint8_t sl_vx = 50, sl_vy = 0xFF;    /* energy, light (0xFF: never touche
 static uint32_t sl_vibe_base; static int32_t sl_vibe_last;   /* the mood's middle tempo, x100; the tempo the energy last set */
 static uint8_t sl_light_due;                /* the parts (bits) whose filter waits for their new sound to load */
 static int32_t sl_light_filt(void) { return sl_vy >= 70u ? 0 : -(int32_t)(70u - sl_vy) * 36 / 70; }   /* open from 70 up */
+#ifdef SL_WILD
+#define SL_NHOME 4u
+static const char *const SL_HOME_KNOBS[4] = {"mood  energy  light  shape", "shape  spin  portals  notes", "lesson  names  scale  notes", "corners  squash  point  lean"};
+#else
+#define SL_NHOME 3u
 static const char *const SL_HOME_KNOBS[3] = {"mood  energy  light  shape", "shape  spin  portals  notes", "lesson  names  scale  notes"};
+#endif
 /* LEARN's words. A note has three sets of names (the site's learn2.js NAMES): do re mi, India's Sa Re Ga, and numbers */
 static const char *const SL_LNAME[3][12] = {{"do", "ra", "re", "me", "mi", "fa", "fi", "so", "le", "la", "te", "ti"}, {"Sa", "re", "Re", "ga", "Ga", "Ma", "Ma#", "Pa", "dha", "Dha", "ni", "Ni"},
                                             {"1", "b2", "2", "b3", "3", "4", "#4", "5", "b6", "6", "b7", "7"}};
@@ -1206,7 +1216,7 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             last = fm1_ms;
         }
     }
-    if (SL_PRESSED(B_HOME) && sl_page == PG_HOME) { sl_adv = (uint8_t)(SL_SAB_NOADV ? 0u : (sl_adv + 1u) % 3u); sl_say(SL_HOME_KNOBS[sl_adv], 0); sl_label_until = fm1_ms + (sl_adv == 2u ? 2000u : 3500u); }   /* the other set
+    if (SL_PRESSED(B_HOME) && sl_page == PG_HOME) { sl_adv = (uint8_t)(SL_SAB_NOADV ? 0u : (sl_adv + 1u) % SL_NHOME); sl_say(SL_HOME_KNOBS[sl_adv], 0); sl_label_until = fm1_ms + (sl_adv == 2u ? 2000u : 3500u); }   /* the other set
                                                             * of knobs, by their names */
     else if (SL_PRESSED(B_HOME)) { sl_page = PG_HOME; sl_pview = 0; sl_say("tank", 0); }   /* (its "new shape"
                                                            * at the tank went 2026-11-21: it did what KNOB 1, walls, does) */
@@ -1271,6 +1281,15 @@ static void slime_poll(void)                /* often: nothing a hand does waits 
             if (k3) { sl_lsc(); sl_lscale = (uint8_t)sl_wrap(sl_lscale, k3, (int32_t)SL_NSCALE); sl_say(SL_SCALE_NAME[sl_lscale], 0); }
             if (k4) { int32_t n = sl_lsc()->n; sl_lnotes = (uint8_t)clamp(clamp(sl_lnotes, 2, n) + k4, 2, n > 12 ? 12 : n); sl_say_num("notes: ", sl_lnotes, 0); }
             if (k1 || k3 || k4) sl_lgo = 1;
+#ifdef SL_WILD
+        } else if (sl_page == PG_HOME && sl_adv == 3u) {   /* TANK, bend: a shape of your own */
+            int32_t kk[3]; static const char *const W[3] = {"squash ", "point ", "lean "};
+            kk[0] = k2; kk[1] = k3; kk[2] = k4;
+            if (!sw_bent && (k1 || k2 || k3 || k4)) { sw_nc = sl_walls; sw_k[0] = sw_k[1] = sw_k[2] = 16u; }   /* (it starts from the shape there now) */
+            if (k1) { sw_nc = (uint8_t)clamp((int32_t)sw_nc + k1, 3, 12); sl_say_num("corners ", sw_nc, 0); }
+            for (p = 0; p < 3u; p++) if (kk[p]) { sw_k[p] = (uint8_t)clamp((int32_t)sw_k[p] + kk[p] * 2, 1, 31); sl_say_num(W[p], ((int32_t)sw_k[p] - 16) * 100 / 15, 0); }
+            if (k1 || k2 || k3 || k4) { sl_wild = 0; sw_bent = 1; sl_walls = sw_nc; sl_shape_req = 1; sl_hand_shape = 1; }
+#endif
         } else if (sl_page == PG_HOME) {                   /* TANK, advanced */
             if (k1) { sl_wild = 0; sl_shape_set((uint32_t)clamp((int32_t)sl_shape + k1, 0, (int32_t)SL_NSHAPE - 1)); if (SL_SAB_SHAPERESET) sl_reform_req = 1; else sl_shape_req = 1;   /* (2026-12-14: the
                       * walls glide into it, the notes go on; it was a new tank) */
@@ -1646,6 +1665,9 @@ static uint8_t sl_scene_ready;
 #define SL_MW 22
 #define SL_MH 18
 #include "slime_minis.h"
+#ifdef SL_WILD
+#include "slime_wild.h"
+#endif
 static const int16_t SL_MINI_AT[SL_NMINI][2] = {{20, 38}, {220, 42}, {18, 214}, {52, 228}, {150, 230}};   /* their middles */
 static const uint16_t SL_MINI_COL[SL_NMINI] = {0xFD9Bu, 0xCDDFu, 0xFE53u, 0xAEFFu, 0xFFB3u};   /* pink, lavender, peach, sky, lemon */
 static uint16_t sl_mini_px[SL_NMINI][SL_MH][SL_MW] __attribute__((section(".pool")));
@@ -1761,11 +1783,20 @@ static void sl_minis_frame(void)   /* the beat's hops, a hand's mini, a burst's 
         hand_t0[hand_last] = fm1_ms ? fm1_ms : 1u;
     }
     for (i = 0; i < SL_NMINI; i++)
+    {
+#ifdef SL_WILD                               /* the band: melody, chords (top), bass, drums (bottom left); the last one keeps the beat */
+    {   static const uint8_t PART[4] = {0, 2, 1, 3};
+        if (i < 4u) { uint32_t t = !sw_part_off[PART[i]] ? sw_part_ms[PART[i]] : 0u; int h = sl_mini_hop_px(fm1_ms, (int)i, 0, 0, sl_burst_t0, sl_bn), q = t ? sl_hop_arc((int32_t)(fm1_ms - t), 220, 6.0f) : 0; sl_mini_hop[i] = (int8_t)(q > h ? q : h); continue; } }
+#endif
         sl_mini_hop[i] = (int8_t)sl_mini_hop_px(fm1_ms, (int)i, i % 2u ? back_t0 : down_t0, hand_t0[i], sl_burst_t0, sl_bn);
+    }
 }
 /* the row under the tank: the lake, the minis, the worm (st_draw_band calls it for every row it fills) */
 static uint8_t sl_decor_page;               /* a page's panel is up: the worm and the bottom minis are under it */
 static uint8_t sl_worm_tick;                /* this frame the worm moves (every other one) */
+#ifdef SL_WILD
+static uint8_t sw_mini_off[4];              /* a band mini whose part is off: faint */
+#endif
 static void sl_bg_row(uint16_t *row, int y, int xlo, int xhi)
 {
     const uint8_t *s = sl_scene + y * 240;
@@ -1775,7 +1806,11 @@ static void sl_bg_row(uint16_t *row, int y, int xlo, int xhi)
         int my0 = SL_MINI_AT[i][1] - 11 - sl_mini_hop[i], mx0 = SL_MINI_AT[i][0] - 11, sy = y - my0, a, b2;
         if (sy < 0 || sy >= SL_MH || (sl_decor_page && SL_MINI_AT[i][1] > SL_PANEL_Y - 12)) continue;
         a = mx0 < xlo ? xlo : mx0; b2 = mx0 + SL_MW - 1 > xhi ? xhi : mx0 + SL_MW - 1;
-        for (x = a; x <= b2; x++) { uint8_t al = sl_mini_a[i][sy][x - mx0]; if (al) row[x] = al >= 32u ? sl_mini_px[i][sy][x - mx0] : sl_bl(row[x], sl_mini_px[i][sy][x - mx0], al); }
+        for (x = a; x <= b2; x++) { uint8_t al = sl_mini_a[i][sy][x - mx0];
+#ifdef SL_WILD
+            if (i < 4 && sw_mini_off[i]) al = (uint8_t)(al / 3u);
+#endif
+            if (al) row[x] = al >= 32u ? sl_mini_px[i][sy][x - mx0] : sl_bl(row[x], sl_mini_px[i][sy][x - mx0], al); }
     }
     if (sl_wm.on && !sl_decor_page && y >= sl_wm.y0 && y <= sl_wm.y1) {
         /* the worm: his spine runs up the screen, so a row crosses it once: the spine's x there and the body's half-width
@@ -2030,6 +2065,12 @@ static void slime_ui(void)
             }
             st_liquid(v, L, (0.7f + 2.4f * (sl_jolt < 0.0f ? -sl_jolt : sl_jolt)) * (sl_page != PG_HOME ? 0.55f : 1.0f), ph, v->goo, pour, gx, gy);
             sl_liq_level = L;
+#ifdef SL_WILD
+            {   uint32_t ids[SH_BALLCAP]; int q, m = 0;
+                for (q = 0; q < sl_tank.nb && m < SH_BALLCAP; q++) if (!sl_tank.balls[q].warp) ids[m++] = sl_tank.balls[q].id + 1u;
+                sw_frame(v, ids, dt, sl_run && !splash && m >= v->nb);
+                st_wild_jelly(v, sw_glide(hue0 + (td > 0 ? (float)sl_band.chord / (float)td : 0.0f), dt)); }
+#endif
             if (pour > 0.0f) sl_tdbg[8]++;
             if ((uint32_t)(L * 1000.0f) > sl_tdbg[9]) sl_tdbg[9] = (uint32_t)(L * 1000.0f);
         }
@@ -2143,6 +2184,9 @@ static void slime_ui(void)
             static int32_t wx0 = 239, wy0 = 239, wx1 = 0, wy1 = 0;
             static int8_t hop_was[SL_NMINI];
             uint32_t q;
+#ifdef SL_WILD
+            { static const uint8_t PART[4] = {0, 2, 1, 3}; for (q = 0; q < 4u; q++) if (sw_mini_off[q] != sw_part_off[PART[q]]) { sw_mini_off[q] = sw_part_off[PART[q]]; hop_was[q] = 1; } }   /* (drawn again now) */
+#endif
             if (sl_wm.on && !panel && sl_worm_tick) {           /* the worm, when he moved: his box now and last time's (what he left) */
                 sl_patch_out(v, sl_wm.x0 < wx0 ? sl_wm.x0 : wx0, sl_wm.y0 < wy0 ? sl_wm.y0 : wy0, sl_wm.x1 > wx1 ? sl_wm.x1 : wx1, 239, x0, y0, x1, y1, (uint32_t *)&nb, BG, panel, &px);
                 wx0 = sl_wm.x0; wy0 = sl_wm.y0; wx1 = sl_wm.x1; wy1 = sl_wm.y1;

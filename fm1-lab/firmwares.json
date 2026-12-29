@@ -4,6 +4,29 @@
   "default": "slimehedron-2026-12-28",
   "firmwares": [
     {
+      "id": "slimehedron-wild-2026-12-29",
+      "family": "slimehedron-wild",
+      "name": "Slimehedron WILD",
+      "version": "wild 1",
+      "date": "2026-12-29",
+      "file": "firmwares/slimehedron-wild-2026-12-29.fwsc",
+      "sha256": "7fb51afa0b881365c7fa57d58cf002bac2d803a92b43712de33ecca0eaca80f0",
+      "bytes": 610076,
+      "base": "SLOOP 2.8.5",
+      "flash": "UC25HQ80 (units since autumn 2026) and the stock P25Q80",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "status": "test",
+      "summary": "The other version: jelly slime with waves, sparks, a band of little slimes, shapes you bend.",
+      "changes": [
+        "Jelly slime with waves, sparks and shaking walls",
+        "Four little slimes hop to their own parts",
+        "HOME a fourth time bends the shape",
+        "Held notes, sustain pedal and pitch wheel"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
+    {
       "id": "slimehedron-2026-12-28",
       "family": "slimehedron",
       "name": "Slimehedron",
@@ -18,7 +41,11 @@
       "license": "GPL-3.0-only",
       "status": "test",
       "summary": "The bounces make a tune: small steps, the chord on the beat, wrong notes whispered.",
-      "changes": ["Each bounce leans a hair toward the wall that sounds best next", "A bounce may play its wall's note in another octave", "Notes that do not fit the chord are quieter"],
+      "changes": [
+        "Each bounce leans a hair toward the wall that sounds best next",
+        "A bounce may play its wall's note in another octave",
+        "Notes that do not fit the chord are quieter"
+      ],
       "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
     },
     {

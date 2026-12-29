@@ -12302,6 +12302,7 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 </script>
 <!-- LEARN LAB: the tank-driven curriculum. This is the one that runs. -->
 <script src="learn2.js"></script>
+<script>/* ?wild: the WILD version (ADR 0025), the same app with wild.js on top */if(/[?&]wild\b/.test(location.search)){window.WILD={hits:[]};const w=document.createElement('script');w.src='wild.js';document.body.appendChild(w);}</script>
 <script>
 /* THERE IS NO SECOND CURRICULUM. learn.js — 104KB of pre-Lab lessons — used to load here if learn2.js
    had not arrived. It had been silently broken for months, so the one time it would ever have run is

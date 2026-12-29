@@ -121,6 +121,26 @@ export function start(){
     'if(gl_FrontFacing){float gF=1.0-abs(dot(normalize(normal),normalize(vViewPosition)));float gT=pow(gF,1.6);\n'+
     'vec3 gCore=mix(outgoingLight,outgoingLight*vColor.rgb*1.25,0.35)*0.92;vec3 gEdge=outgoingLight*1.08+vColor.rgb*0.32;outgoingLight=mix(gCore,gEdge,gT);diffuseColor.a=mix(0.95,0.55,gT*gT);}else{outgoingLight=vColor.rgb*0.97;}\n#include <opaque_fragment>');};
    const k0=gooMat.customProgramCacheKey;gooMat.customProgramCacheKey=()=>k0()+'-vol';}
+  // WILD (ADR 0025, ?wild only): the plugin's wet jelly on this skin. A hit sends a ring through it (the skin rises and the light
+  // bends), soap colours at the rim, a glow round each ball, and it breathes deeper.
+  const WU=window.WILD?{h:{value:new Float32Array(24).fill(9)},f:{value:new Float32Array(6)},b:{value:Array.from({length:8},()=>new T.Vector3(1e5,0,0))},m:{value:new T.Matrix4()},n:{value:new Float32Array([1,0,0,0,1,0,0,0,1])}}:null;   /* (plain arrays: the bundled three has no Vector4 or Matrix3) */
+  if(WU){const prev=gooMat.onBeforeCompile;gooMat.onBeforeCompile=sh=>{prev(sh);Object.assign(sh.uniforms,{wH:WU.h,wF:WU.f,wB:WU.b,wM:WU.m,wN:WU.n});
+    const W=`uniform vec4 wH[6];uniform float wF[6];varying vec3 wP;
+float wRing(vec3 p,int i,out vec3 d){vec4 h=wH[i];d=vec3(0.);if(h.w>1.3)return 0.;vec3 v=p-h.xyz;float r=length(v)+.001,q=(r-h.w*340.)/36.;d=v/r;return exp(-q*q)*exp(-h.w*2.4)*wF[i];}
+`;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 wM;\n'+W).replace('#include <project_vertex>',`wP=(wM*vec4(transformed,1.)).xyz;{float up=0.;for(int i=0;i<6;i++){vec3 d;up+=wRing(wP,i,d);}transformed+=normalize(objectNormal)*up*13./length(wM[0].xyz);}
+#include <project_vertex>`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 wB[8];uniform mat3 wN;\n'+W).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+float wUp=0.;{vec3 g=vec3(0.);for(int i=0;i<6;i++){vec3 d;float e=wRing(wP,i,d);wUp+=e;g+=d*e*sin((length(wP-wH[i].xyz)-wH[i].w*340.)*.12);}normal=normalize(normal+wN*g*.75);nonPerturbedNormal=normal;}`)
+     .replace('#include <opaque_fragment>',`if(gl_FrontFacing){float rim=1.-abs(dot(normal,normalize(vViewPosition)));vec3 soap=.5+.5*cos(6.2831*(rim*1.5+wP.y*.004+vec3(0.,.33,.67)));
+outgoingLight+=(soap-.5)*smoothstep(.2,.8,rim)*.3+vColor.rgb*wUp*.35;for(int i=0;i<8;i++){vec3 v=wP-wB[i];outgoingLight+=(vColor.rgb*.5+.5)*exp(-dot(v,v)/1500.)*.42;}}
+#include <opaque_fragment>`);};
+   const k0=gooMat.customProgramCacheKey;gooMat.customProgramCacheKey=()=>k0()+'-wild';}
+  function wildFrame(now){const H=window.WILD.hits,calm=reduceMotion.matches;for(let i=0;i<6;i++){const h=H[i];if(h&&!calm){WU.h.value.set([h.x,h.y,h.z,(now-h.t)/1000],4*i);WU.f.value[i]=h.f;}else{WU.h.value[4*i+3]=9;WU.f.value[i]=0;}}
+    for(let i=0;i<8;i++){const b=balls[i];if(b)WU.b.value[i].set(lerpX(b)-CX,lerpY(b)-CY,zl(lerpZ(b)));else WU.b.value[i].set(1e5,0,0);}
+    if(mc){mc.updateMatrix();WU.m.value.copy(mc.matrix);box.updateMatrixWorld();camera.updateMatrixWorld();_wm.multiplyMatrices(camera.matrixWorldInverse,box.matrixWorld);{const e=_wm.elements;WU.n.value.set([e[0],e[1],e[2],e[4],e[5],e[6],e[8],e[9],e[10]]);}}
+    if(!calm)GOOU.a.value*=2.2;}
+  const _wm=new T.Matrix4();
   const shardMat=new T.MeshPhysicalMaterial({roughness:0.08,clearcoat:1,iridescence:0.6,envMapIntensity:1.4,
     transparent:true,opacity:0.55,side:T.DoubleSide,depthWrite:false,emissive:0xffffff,emissiveIntensity:0.15});
 
@@ -583,6 +603,7 @@ export function start(){
   function render(){
     const a0=performance.now(),now=a0,ph=now*0.000012;
     GOOU.t.value=now/1000;GOOU.a.value=reduceMotion.matches?0:0.9/Math.max(1,mc?mc.scale.x:1);   // the breathing skin: 0.9 px, in the skin's own units
+    if(WU)wildFrame(now);
     if(placeDirty||++placeN%30===0){placeDirty=false;place();}setBoxMatrix();   // (and twice a second anyway, in case something shifted it)
     // the shape's turn, drawn BETWEEN physics ticks like the balls are: the spin steps 60 times a second, and on a
     // 90/120 Hz screen drawing it as-is turned the glass in little stutters while the balls glided

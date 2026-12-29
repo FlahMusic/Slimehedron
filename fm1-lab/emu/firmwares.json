@@ -4,12 +4,22 @@
   "hub": false,
   "firmwares": [
     {
+      "id": "slimehedron-wild-2026-12-29",
+      "name": "Slimehedron WILD (2026-12-29)",
+      "version": "wild 1",
+      "author": "FlahMusic",
+      "license": "GPL-3.0-only",
+      "about": "The other version: jelly slime with waves, sparks, a band of little slimes, shapes you bend. • Jelly slime with waves, sparks and shaking walls • Four little slimes hop to their own parts • HOME a fourth time bends the shape • Held notes, sustain pedal and pitch wheel",
+      "repo": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1",
+      "package": "../firmwares/slimehedron-wild-2026-12-29.fwsc"
+    },
+    {
       "id": "slimehedron-2026-12-28",
       "name": "Slimehedron (2026-12-28)",
       "version": "round 10",
       "author": "FlahMusic",
       "license": "GPL-3.0-only",
-      "about": "The bounces make a tune: small steps, the chord on the beat, wrong notes whispered.",
+      "about": "The bounces make a tune: small steps, the chord on the beat, wrong notes whispered. • Each bounce leans a hair toward the wall that sounds best next • A bounce may play its wall's note in another octave • Notes that do not fit the chord are quieter",
       "repo": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1",
       "package": "../firmwares/slimehedron-2026-12-28.fwsc"
     },

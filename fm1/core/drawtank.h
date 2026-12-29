@@ -37,6 +37,15 @@ typedef struct {
    * column (x16), its colours, and the stream pouring out of an open wall */
   st_poly hull; uint8_t liq_on, pour_on; uint16_t liq, liq_rim; float liq_top, liq_bot, pour_x, pour_y, pour_w, pour_t;
   int16_t surf[240];                                         /* (the screen's columns: SH_SCREEN, draw.h) */
+#ifdef SL_WILD   /* the WILD build (ADR 0025, firmware/slime_wild.h): sparks, balls' tails, walls that shake, the jelly's rows */
+#define ST_NSPARK 36
+#define ST_NTAIL  3
+#define ST_NWOB   4
+#define ST_WSEG   6
+  int nspark, ntail, nwob; int16_t spx[ST_NSPARK], spy[ST_NSPARK]; uint16_t spc[ST_NSPARK]; uint8_t spk[ST_NSPARK];
+  float tlx[ST_NTAIL * SH_BALLCAP], tly[ST_NTAIL * SH_BALLCAP], tlr[ST_NTAIL * SH_BALLCAP]; uint16_t tlc[ST_NTAIL * SH_BALLCAP]; uint8_t tlk[ST_NTAIL * SH_BALLCAP];
+  st_seg wob[ST_NWOB * ST_WSEG]; uint16_t jelly[32];           /* jelly: the liquid's colour by depth, 8 px a step */
+#endif
 } st_view;
 
 /* M: the camera's turn (3x3, row major: the web's _M); st_tumble makes the web's play/studio turn from two angles.
@@ -55,6 +64,10 @@ void st_view_prepare(st_view *v, const sh_tank *t, const float M[9], float hue0,
  * surface sloshing by `slosh` px; pour > 0: a stream that wide falls from (gx, gy) off the bottom of the screen. */
 float st_liquid_cap(const st_view *v, float *gx, float *gy);
 void st_liquid(st_view *v, float level, float slosh, float phase, uint16_t col, float pour, float gx, float gy);
+#ifdef SL_WILD
+void st_wild_wob(st_view *v, int wall, float amp);            /* front rim `wall` drawn bowed by amp px */
+void st_wild_jelly(st_view *v, float hue);                    /* the liquid's colours, by depth */
+#endif
 /* rows y0.. of the band into buf (240 wide); only columns xlo..xhi are painted (the rest is left as it was) */
 void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg, int xlo, int xhi);
 

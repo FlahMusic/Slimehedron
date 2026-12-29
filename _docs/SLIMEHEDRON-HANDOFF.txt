@@ -2184,6 +2184,13 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
       sample off its bar line put an empty bar in the MIDI file; stop did not stop the tank after a tap; and so on.
     * PROOF: core 149, plugin 17, the built VST3 as a DAW 39, dev-vstband 21 (new), dev-vstlook, dev-vstdraw. CPU as before (~10%).
     * NOT CHECKED BY A MACHINE: a real drag into a real DAW, how it sounds, the DAW steps in the README on a real DAW (looked up, not tried).
+  - 2026-12-29: WILD, A SECOND NAMED VERSION (ADR 0025; Flah: "a separate noted version diff in the name so i can do A/B comparison").
+    Site: wild.html -> ?wild -> wild.js wraps the app's globals (draw, trackGain, midiCap, playNote, midiMsg, setPlaying); the
+    jelly is in tank3d.js behind window.WILD (plain arrays: the bundled three has no Vector4 or Matrix3). Band slimes in place
+    of the triangle (tap: hush, drag out: that part's WAV + MIDI, own ring recorder), held keys, pedal, wheel. dev-wild,
+    six sabotages caught. FM-1: -DSL_WILD=1 (`build-device.sh wild`), slime_wild.h, drawtank.c, tank.c corner_base (bend). The
+    normal build came out byte for byte the same (682fd797). wild-check.sh: 31-33 fps at worst (normal 35.8). Red on WILD by design: learn-check 6 and vibes-check 5 (HOME has a fourth set), boot-check (the minis hop to their parts, not the beat). fm1/BUILT.txt
+    ties both builds to their sources (dev-downloads). sw v196. Open: Flah picks A or B; then the split goes.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

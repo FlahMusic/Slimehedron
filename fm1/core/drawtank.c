@@ -273,6 +273,9 @@ static void front_liq_row(const st_view *v, float yc, uint16_t *row, int xlo, in
   int fa = (int)ceilf(fl - 0.5f), fb = (int)floorf(fr - 0.5f);        /* (the front cap, as poly_row fills it) */
   int lo = a < fa ? a : fa, hi = b > fb ? b : fb, y16 = (int)(yc * 16.0f);
   uint16_t fc = v->front.col, lh = (uint16_t)((v->liq & 0xF7DEu) >> 1), rim = v->liq_rim; uint32_t fk = v->front.k;
+#ifdef SL_WILD
+  { int d = (int)((yc - v->liq_top) * 0.125f); lh = (uint16_t)((v->jelly[d < 0 ? 0 : d > 31 ? 31 : d] & 0xF7DEu) >> 1); }   /* (a row's own depth: no blend a pixel more) */
+#endif
   if (lo < xlo) lo = xlo;
   if (hi > xhi) hi = xhi;
   if (yc >= v->liq_bot + 1.5f) {                           /* the whole row under the surface: straight runs, one blend a pixel with
@@ -290,6 +293,42 @@ static void front_liq_row(const st_view *v, float yc, uint16_t *row, int xlo, in
     else if (x >= fa && x <= fb) row[x] = blend565(row[x], fc, fk);
   }
 }
+#ifdef SL_WILD
+void st_wild_wob(st_view *v, int wall, float amp) {
+  int j = (wall + 1) % v->n, q = v->nwob++ * ST_WSEG; float ax = v->fx[wall], ay = v->fy[wall], dx = v->fx[j] - ax, dy = v->fy[j] - ay, L = sqrtf(dx * dx + dy * dy) + 0.01f;
+  static const float BOW[ST_WSEG + 1] = {0.0f, 0.5f, 0.866f, 1.0f, 0.866f, 0.5f, 0.0f};
+  if (amp > L * 0.12f) amp = L * 0.12f;
+  if (amp < -L * 0.12f) amp = -L * 0.12f;
+  float nx = -dy / L * amp, ny = dx / L * amp;
+  for (int i = 0; i < ST_WSEG; i++) { float a = (float)i / ST_WSEG, b = (float)(i + 1) / ST_WSEG;
+    seg_make(&v->wob[q + i], ax + dx * a + nx * BOW[i], ay + dy * a + ny * BOW[i], ax + dx * b + nx * BOW[i + 1], ay + dy * b + ny * BOW[i + 1], 2.0f, blend565(v->wc[wall], 0xFFFF, 14u), 0.95f); }
+}
+void st_wild_jelly(st_view *v, float hue) {
+  for (int i = 0; i < 32; i++) { float d = (float)i / 18.0f; if (d > 1.0f) d = 1.0f;   /* bright and thin on top, deep below, a soap turn of hue */
+    v->jelly[i] = pastel(hue + 0.035f * sinf(d * 5.0f), 0.48f + 0.30f * d, 0.98f - 0.24f * d); }
+  v->liq = v->jelly[6]; v->liq_rim = blend565(v->jelly[0], 0xFFFF, 20u);
+}
+/* the jelly's own marks on a row the liquid has filled: a light edge down both sides, a gloss across its shoulder */
+static void jelly_row(const st_view *v, float yc, uint16_t *row, int xlo, int xhi) {
+  if (!v->liq_on || yc < v->liq_top || yc >= v->hull.yhi) return;
+  float hl = 1e9f, hr = -1e9f; int y16 = (int)(yc * 16.0f);
+  for (int i = 0; i < v->hull.n; i++) { const st_edge *e = &v->hull.e[i]; if (yc < e->y0 || yc >= e->y1) continue;
+    float x = e->x0 + (yc - e->y0) * e->sl; if (x < hl) hl = x; if (x > hr) hr = x; }
+  int a = (int)ceilf(hl - 0.5f) + 1, b = (int)floorf(hr - 0.5f) - 1; static const uint8_t K[4] = {16, 11, 6, 3};
+  for (int i = 0; i < 4 && a + i < b - i; i++) { int l = a + i, r = b - i;
+    if (l >= xlo && l <= xhi && y16 > v->surf[l]) row[l] = blend565(row[l], v->liq_rim, K[i]);
+    if (r >= xlo && r <= xhi && y16 > v->surf[r]) row[r] = blend565(row[r], v->liq_rim, K[i]); }
+  float d = yc - v->liq_bot - 9.0f, w = hr - hl;            /* the gloss: a flat oval under the surface, up on the left */
+  if (w > 40.0f && d > -4.0f && d < 4.0f) { float hw = w * 0.15f * sqrtf(1.0f - d * d / 16.0f), cx = hl + w * 0.3f; int g0 = (int)(cx - hw), g1 = (int)(cx + hw);
+    if (g0 < xlo) g0 = xlo;
+    if (g1 > xhi) g1 = xhi;
+    for (int x = g0; x <= g1; x++) row[x] = blend565(row[x], 0xFFFF, d < 2.0f && d > -2.0f ? 15u : 8u); }
+}
+static void spark_row(const st_view *v, int y, uint16_t *row, int xlo, int xhi) {
+  for (int i = 0; i < v->nspark; i++) { int d = y - v->spy[i]; if (d < 0 || d > 1) continue;
+    for (int x = v->spx[i]; x <= v->spx[i] + 1; x++) if (x >= xlo && x <= xhi) row[x] = blend565(row[x], v->spc[i], v->spk[i]); }
+}
+#endif
 static void pour_row(const st_view *v, float yc, uint16_t *row, int xlo, int xhi) {
   if (!v->pour_on || yc < v->pour_y) return;
   float fall = yc - v->pour_y, w = v->pour_w * (1.0f + 0.5f / (1.0f + fall * 0.05f)), cx = v->pour_x + 0.9f * sinf(fall * 0.16f - v->pour_t * 3.0f);
@@ -342,12 +381,22 @@ void st_draw_band(const st_view *v, int y0, int rows, uint16_t *buf, uint16_t bg
         uint16_t col = e < 1.0f ? blend565(rim, v->goo, k32(e)) : v->goo;
         if (f > GOO_SOFT * 2.0f) { float g = (f - GOO_SOFT * 2.0f) * 0.35f; col = blend565(col, white, k32(g > 0.25f ? 0.25f : g)); }   /* a sheen where it is thick */
         row[px] = blend565(row[px], col, k32(e < 1.0f ? 0.35f + 0.55f * e : 0.9f)); } }
+#ifdef SL_WILD
+    for (int i = 0; i < v->ntail; i++) DISC_ROW(v->tlx[i], v->tly[i], v->tlr[i], yc, row[px] = blend565(row[px], v->tlc[i], v->tlk[i]););
+#endif
     for (int o = 0; o < v->nb; o++) { int i = v->order[o]; float R = v->r[i]; uint32_t kz = k32(1.0f - 0.3f * v->z[i]);   /* balls, far first */
       float il = 0.55f / (R * R * 1.6f), hy = (yc - v->y[i]) + R * 0.4f, hy2 = hy * hy;
       DISC_ROW(v->x[i], v->y[i], R, yc, { float hx = ddx + R * 0.35f, l = 0.55f - (hx * hx + hy2) * il;
         row[px] = blend565(row[px], l > 0 ? blend565(v->bc[i], white, k32(l)) : v->bc[i], kz); }); }
     front_liq_row(v, yc, row, xlo, xhi);                                         /* the front cap, a light tint (and the FM-1's liquid) */
     pour_row(v, yc, row, xlo, xhi);
+#ifdef SL_WILD
+    jelly_row(v, yc, row, xlo, xhi);
+#endif
     for (int i = 0; i < v->nover; i++) seg_row(&v->over[i], yc, row, xlo, xhi);                          /* the front rim on top */
+#ifdef SL_WILD
+    for (int i = 0; i < v->nwob * ST_WSEG; i++) seg_row(&v->wob[i], yc, row, xlo, xhi);
+    spark_row(v, y0 + r, row, xlo, xhi);
+#endif
   }
 }

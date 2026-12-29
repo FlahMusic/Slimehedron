@@ -28,6 +28,9 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   FM-1). **Aero glass**: the look of every control; the page under it stays crayon.
 - **Offer** (ADR 0020, `#offer`): the one pill that shows for a few seconds and leaves: **go back** (the band before a roll of the die) and
   **keep that** (the last 30 seconds as a take, offered on pause; site). Not record.
+- **WILD** (ADR 0025): the site (`?wild`, `wild.html`, `wild.js`) and the FM-1 (`-DSL_WILD`) with the plugin's jelly slime and band
+  slimes, a separately named version to hold against the **normal** one. Not **Weirder** (the die).
+- **Bend** (FM-1 WILD): HOME's fourth set of knobs: corners, squash, point, lean. The shape stays convex. Not a drawing.
 - **Vibe pad**: the slime you drag: calm to wild (tempo, how busy), dark to bright (the filter). The FM-1's **energy** and
   **light** knobs. Not the band pad in advanced (`PAD`), which it moves.
 - **Splash / doors / front door** (ADR 0017): the first screen. The **show** (the name, the hero slime in headphones, the bass, drum and

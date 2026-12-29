@@ -57,6 +57,17 @@ static void wall_degrees(const sh_tank *t, int n, int td, int *out) {
 int sh_tank_wall_hp_full(const sh_tank *t) { int n = t->s.walls > 0 ? t->s.walls : 1, h = (int)floor((double)t->s.wall_hp / (double)n + 0.5); return h < 2 ? 2 : h; }
 /* corner i of an n-wall shape (a shard: its own number), unturned, from the middle */
 static void corner_base(int n, uint32_t shard, int i, double *px, double *py) {
+#ifdef SL_WILD   /* a shape a hand bent (the WILD build's "bend" knobs): bit 31, then squash, point and lean, 5 bits each (16 is the
+                  * middle). Corners slid round a circle in order, then squashed and leaned: always convex, which the walls need */
+  if (shard & 0x80000000u) {
+    double sq = ((double)(shard & 31u) - 16.0) / 16.0, pt = ((double)((shard >> 5) & 31u) - 16.0) / 16.0, ln = ((double)((shard >> 10) & 31u) - 16.0) / 16.0;
+    double b = (double)i * 2.0 * PI / (double)n; b -= 0.62 * pt * sin(b); b -= FRAC_PI_2;
+    double x = cos(b), y = sin(b), kx = sq > 0.0 ? 1.0 - 0.42 * sq : 1.0, ky = sq < 0.0 ? 1.0 + 0.42 * sq : 1.0;
+    x = x * kx + 0.45 * ln * y; y *= ky;
+    double r = 1.0 / (1.0 + 0.25 * (ln < 0.0 ? -ln : ln));   /* (leaned, it stays on the screen) */
+    *px = SH_TR * x * r; *py = SH_TR * y * r; return;
+  }
+#endif
   double a = -FRAC_PI_2 + (double)i * 2.0 * PI / (double)n;
   if (shard) {   /* a shard: each corner off its even place by a fixed amount of its own (a hash of the number and i) */
     uint32_t h = shard * 2654435761u + (uint32_t)i * 40503u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;

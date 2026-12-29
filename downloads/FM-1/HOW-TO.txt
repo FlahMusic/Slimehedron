@@ -4,6 +4,11 @@ This folder: the firmware (slimehedron-fm1.fwsc, always the newest build), INSTA
 build is which). Built on SLOOP 2.8.5, the first SLOOP that saves and updates on the newer FM-1s (UC25HQ80 flash, sold
 from late 2026). Tested in fm1-emu (strict mode, the newer flash). NOT yet run on a real FM-1.
 
+TWO VERSIONS, TO COMPARE
+- A, normal: slimehedron-fm1.fwsc, with INSTALL-ON-FM1.bat
+- B, WILD:   slimehedron-fm1-WILD.fwsc, with INSTALL-WILD-ON-FM1.bat. It says SLIME WILD when it starts.
+The FM-1 holds one at a time: install the other one over it to switch. What is different: VERSIONS.txt, at the bottom.
+
 BEFORE YOU INSTALL
 - Use a data USB cable (not a charge-only one), plugged straight into the pc (no hub). Chrome or Edge.
 - Close other apps that use MIDI. Keep the FM-1 charged; don't let the pc sleep; don't unplug while it writes.

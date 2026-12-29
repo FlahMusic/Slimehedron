@@ -27,6 +27,13 @@ float sinf(float), cosf(float), powf(float, float), log10f(float), expf(float); 
 #define SL_TRK_COMP 2u
 #define SL_TRK_DRUM 0xFFu        /* a queued drum hit (sl_drum_hit), not a synth track */
 static void sl_drum_hit(uint32_t note, uint32_t vel);
+#ifdef SL_WILD                   /* the WILD build (ADR 0025): when each part last sounded (melody, bass, chords, drums), ms */
+static volatile uint32_t sw_part_ms[4];
+static uint8_t sw_part_off[4];
+static uint32_t sw_tag;          /* the key or MIDI note being played now: its note-off waits for its release */
+static volatile uint32_t sw_bend; static uint8_t sw_pedal;
+#define SW_HOLD_S 20.0           /* a note whose release never comes ends by itself */
+#endif
 #define SL_TRK_CLICK 0xFEu       /* the count-in's click (SLOOP's metronome voice: to the speakers, never into the loop) */
 #define SL_NQ 64u                /* notes waiting for their moment, and notes waiting for their note-off */
 /* THE CONDUCTOR (2026-11-16). The tank and the band are simulated AHEAD of the audio clock, in the main loop, and queue
@@ -161,6 +168,9 @@ static void sl_note_on(uint32_t ti, int note, int vel, int fine)
     if (note < 0 || note > 127) return;
     trk_note_on(t, (uint32_t)note, (uint32_t)clamp(vel, 1, 127));
     if (ti == SL_TRK_MEL) sl_stat.mel_notes++;
+#ifdef SL_WILD
+    if (ti < 3u) sw_part_ms[ti] = fm1_ms | 1u;
+#endif
     if (fine)
         for (i = 0; i < NVOICE; i++)                       /* the voice(s) that note just started */
             if (t->v[i].active && t->v[i].note == note && t->v[i].age > before)
@@ -267,8 +277,32 @@ static void sl_play_now(uint32_t ti, int root, double cents, int vel, uint32_t h
     sl_note_on(ti, note, vel, fine);
     off.trk = (uint8_t)ti; off.note = (uint8_t)note; off.at = sl_clock + (hold ? hold : 1u);
     off.mch = sl_mo_on(ti, (uint32_t)note, (uint32_t)vel, fine);
+#ifdef SL_WILD
+    if (sw_tag && ti == SL_TRK_MEL) { off.hold = sw_tag; off.at = sl_clock + sl_ms_to_block(SW_HOLD_S * 1000.0); }
+#endif
     sl_push_off(off);
 }
+#ifdef SL_WILD
+/* HELD NOTES. A tag: bit 31, bit 8 for a panel key (0..26) or not for a MIDI note; bit 30: let go while the pedal is down.
+ * A short tap still rings its usual gate: the release only ever ends a note that has had it. */
+#define SW_MIDI 0x80000000u
+#define SW_KEY  0x80000100u
+#define SW_WAIT 0x40000000u
+static void sw_let_go(uint32_t tag)
+{
+    uint32_t k, least = sl_clock + (sl_gate_blocks ? sl_gate_blocks : 151u) / 2u;
+    for (k = 0; k < SL_NQ; k++) if (sl_off_q[k].on && sl_off_q[k].hold == tag) {
+        if (sw_pedal && !(tag & 0x100u)) sl_off_q[k].hold |= SW_WAIT;
+        else { sl_off_q[k].hold = 0; sl_off_q[k].at = least; }
+    }
+}
+static void sw_pedal_set(uint32_t down)
+{
+    uint32_t k;
+    sw_pedal = (uint8_t)down;
+    if (!down) for (k = 0; k < SL_NQ; k++) if (sl_off_q[k].on && (sl_off_q[k].hold & (SW_MIDI | SW_WAIT)) == (SW_MIDI | SW_WAIT)) { sl_off_q[k].hold = 0; sl_off_q[k].at = sl_clock + 1u; }
+}
+#endif
 
 /* the tank (re)starts: its grid starts now. The queues are left alone: what rings is let go on time. */
 static void slime_start(sh_tank_settings s, uint64_t seed, int root_midi)
@@ -834,6 +868,9 @@ static float sl_exp2(float x)
 static const float SD_GLUE_THR[11] = {SD_GLUE_TABLE};
 static void sl_drum_hit(uint32_t note, uint32_t vel)   /* every drum hit: the band, MIDI channel 10, the bench */
 {
+#ifdef SL_WILD
+    sw_part_ms[3] = fm1_ms | 1u;
+#endif
     if (!sl_sd_on) { drum_on(note, vel); return; }
     sd_queue_hit(note, vel);
     if (note == 36u) drums.kick = 1;                  /* SLOOP's DUCK: the band dips under the kick (the site's 0.7 for 120 ms) */
@@ -889,6 +926,9 @@ static void slime_levels(void)
         track_t *t = p == 3 ? TDRUM : &trk[p];
         int any = sl_solo[0] | sl_solo[1] | sl_solo[2] | sl_solo[3];
         t->p[P_MUTE] = sl_mix[p] <= SL_MIX_OFF || sl_mute[p] || (any && !sl_solo[p]);
+#ifdef SL_WILD
+        sw_part_off[p] = (uint8_t)(t->p[P_MUTE] != 0);
+#endif
     }
 }
 /* the band's sounds (synthesized): the web's bass is a round body with a 2nd-5th harmonic layer so a small speaker
@@ -1384,7 +1424,15 @@ static const sl_shape_t SL_SHAPE[SL_NSHAPE] = {
     {4, 1, "shard 4"}, {5, 2, "shard 5"}, {6, 3, "shard 6"}, {7, 4, "shard 7"}, {8, 5, "shard 8"},
 };
 static volatile uint8_t sl_shape = 3u;      /* an index into SL_SHAPE (hexagon); sl_walls follows it */
+#ifdef SL_WILD                               /* BEND, HOME's fourth set of knobs: the shape a hand made (tank.c corner_base) */
+static uint8_t sw_bent, sw_nc = 6u, sw_k[3] = {16u, 16u, 16u};   /* its corners; squash, point, lean: 1..31, 16 the middle */
+static uint32_t sw_code(void) { return 0x80000000u | sw_k[0] | (uint32_t)sw_k[1] << 5 | (uint32_t)sw_k[2] << 10; }
+static void sl_shape_set(uint32_t i) { sw_bent = 0; sl_shape = (uint8_t)(i % SL_NSHAPE); sl_walls = SL_SHAPE[sl_shape].walls; }
+#define SW_SHARD(e) (sw_bent ? sw_code() : (e))
+#else
+#define SW_SHARD(e) (e)
 static void sl_shape_set(uint32_t i) { sl_shape = (uint8_t)(i % SL_NSHAPE); sl_walls = SL_SHAPE[sl_shape].walls; }
+#endif
 /* AUTO NOTES (HOME knob 4; Flah 2026-12-01, taking back 11-25's "you don't need auto note": "make knob 4 turn on and off
  * auto note drops, if u start playing disengage it for 4 bars, if no activity allow the auto slime player to take over").
  * On, the tank's auto player (the site's melody, melody.c, in the key) drops notes; a key or a MIDI note takes over at
@@ -1421,7 +1469,7 @@ static void sl_start_shape(void)
 #endif
     sh_tank_settings s = sh_tank_defaults();
     s.walls = sl_walls; s.space = sl_space ? SH_SPACE_PORTAL : SH_SPACE_NORMAL; s.spin = (double)sl_spin;
-    s.shard = SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed : 0u;   /* (a new shard each time) */
+    s.shard = SW_SHARD(SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed : 0u);   /* (a new shard each time) */
     sl_shard_now = s.shard;
     s.scale = sh_scale_by_id(SL_SCALES[sl_scale % SL_NSCALE]);
     s.auto_notes = sl_auto;
@@ -1582,6 +1630,10 @@ static volatile uint32_t sl_mclk_n;          /* realtime messages sent (fm1-emu'
 static void sl_mo_rt(uint32_t st) { if (!sl_mclk_out) return; midi_out_event(0x0Fu | st << 8); sl_mclk_n++; }
 static void sl_midi_cc(uint32_t cc, uint32_t v)
 {
+#ifdef SL_WILD
+    if (cc == 64u) { sw_pedal_set(v >= 64u); return; }
+    if (cc == 120u || cc == 123u) { sw_pedal = 0; trk[SL_TRK_MEL].bend = 0; sw_bend = 0; }
+#endif
     if (cc == 1u || cc == 74u) { sl_fxs[SL_P_MEL].filt = (int8_t)(((int32_t)v - 127) / 2); sl_fx_apply(SL_P_MEL); }
     else if (cc == 7u) { sl_mix[SL_P_MEL] = (int8_t)(v >= 100u ? (int32_t)(v - 100u) * 12 / 27 : -40 + (int32_t)v * 40 / 100); slime_levels(); }
     else if ((cc == 73u || cc == 75u || cc == 72u) && sl_snd_entry(SL_P_MEL, sl_snd_of[SL_P_MEL])->eng != 9u) {
@@ -1595,6 +1647,11 @@ static void sl_midi_cc(uint32_t cc, uint32_t v)
         sl_panic_req = 1;
     }
 }
+#ifdef SL_WILD
+#define SW_TAGGED(t, call) sw_let_go(t); sw_tag = (t); call; sw_tag = 0;
+#else
+#define SW_TAGGED(t, call) call;
+#endif
 static void sl_midi_in(void)
 {
     while (mi_r != mi_w) {
@@ -1623,9 +1680,13 @@ static void sl_midi_in(void)
         if ((st & 0xF0u) == 0x90u && d2) {
             if ((st & 15u) == (sl_mch[3] & 15u) && sl_mch[3] <= 15u) { sl_drum_hit(d1, d2); continue; }   /* the drums' channel: the kit */
             if (sl_min_ch && (st & 15u) != sl_min_ch - 1u) continue;   /* (the MIDI page: one channel in) */
-            sl_mo_mute = 1; sl_note_in((int)d1, (int)d2); sl_mo_mute = 0;   /* (always played: a page that takes the panel's keys
+            sl_mo_mute = 1; SW_TAGGED(SW_MIDI | d1, sl_note_in((int)d1, (int)d2)) sl_mo_mute = 0;   /* (always played: a page that takes the panel's keys
                                                                     * does not take MIDI's) */
         } else if ((st & 0xF0u) == 0xB0u && (!sl_min_ch || (st & 15u) == sl_min_ch - 1u)) sl_midi_cc(d1, d2);
+#ifdef SL_WILD
+        else if (((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) && (!sl_min_ch || (st & 15u) == sl_min_ch - 1u)) sw_let_go(SW_MIDI | d1);
+        else if ((st & 0xF0u) == 0xE0u && (!sl_min_ch || (st & 15u) == sl_min_ch - 1u)) { trk[SL_TRK_MEL].bend = (int16_t)((int32_t)(d1 | d2 << 7) - 8192); sw_bend = d1 | d2 << 7; }   /* (voice.c glides it; the wheel: +-2 semitones) */
+#endif
     }
 }
 /* THE BOOT JINGLE, under the splash (slime_ui.c). Flah 2026-11-18: "a cool sound playing kinda like when u start a
@@ -1699,8 +1760,16 @@ static void slime_hook(uint32_t n)
     if (keys) {
         sl_key_req &= ~keys;                               /* (we are the interrupt: the main loop only ORs bits in, irq off) */
         for (k = 0; k < 27u; k++)
+#ifdef SL_WILD
+            if ((keys >> k) & 1u) { SW_TAGGED(SW_KEY | k, sl_key(k)) }
+#else
             if ((keys >> k) & 1u) sl_key(k);
+#endif
     }
+#ifdef SL_WILD
+    {   static uint32_t was; uint32_t now = fm1_in.notes & 0x7FFFFFFu, up = was & ~now; was = now;   /* a panel key let go */
+        for (k = 0; up; k++, up >>= 1) if (up & 1u) sw_let_go(SW_KEY | k); }
+#endif
     sl_jingle();
     sl_lrn_tick();
     if (sl_run != sl_was_run && !sl_ext_clock()) {         /* MIDI OUT's transport: START with the music, STOP with it */
@@ -1760,7 +1829,7 @@ static void slime_conduct(void)
     if (sl_reform_req) { sl_reform_req = 0; sl_reform_at_bar = 1; }
     if (sl_shape_req) {                                    /* a shape picked by hand: the walls glide into it, everything else goes on */
         sl_shape_req = 0;
-        sl_shard_now = SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed++ : 0u;
+        sl_shard_now = SW_SHARD(SL_SHAPE[sl_shape % SL_NSHAPE].shard ? SL_SHAPE[sl_shape % SL_NSHAPE].shard * 7919u + sl_seed++ : 0u);
         sh_tank_reshape(&sl_tank, sl_walls, sl_shard_now, 0);
         if (!sl_run) sh_tank_morph_finish(&sl_tank);       /* (stopped: no ticks to glide on; it shows at once) */
     }

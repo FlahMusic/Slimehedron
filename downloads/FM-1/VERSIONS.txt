@@ -217,3 +217,17 @@ history keeps every older one (git log --follow -- downloads/FM-1/slimehedron-fm
   - the tank (2.5D, chord-coloured slime, bursts on reform), the site's band (11 rhythms with fills, bass, chords,
     key journey), the chip's FPU, the conductor; fm1-emu strict: ~25 fps, no audio dropouts over 160 s
   - never run on a real FM-1 before the owner's test
+
+WILD, the other version (slimehedron-fm1-WILD.fwsc): the 2026-12-28 build above, plus all this
+2026-12-29  WILD 1
+  sha256 7fb51afa0b881365c7fa57d58cf002bac2d803a92b43712de33ecca0eaca80f0
+  - the slime is jelly: light on top, deep below, a gloss and bright edges
+  - its surface is water: notes splash through it and hits send waves along it
+  - its color glides to each chord instead of jumping
+  - a hit wall shakes and throws sparks, and the notes have tails
+  - four of the little slimes are the band: top left melody, top right chords, left bass, bottom left drums. Each hops to
+    its own part and fades when that part is muted
+  - HOME a fourth time: bend the shape. Knobs: corners, squash, point, lean (not saved when you turn it off)
+  - hold a key and the note holds (as long as the sound itself rings)
+  - MIDI in: held notes, the sustain pedal and the pitch wheel
+  - it says SLIME WILD when it starts
