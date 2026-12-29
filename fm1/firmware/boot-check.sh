@@ -23,6 +23,7 @@ FW="${FW:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 O="${OUT:-$HOME/fm1w/out}/boot"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 cd "$EMU"
 FM1_STRICT=1 FM1_NO_PLAY=1 FM1_BENCH_KEYS="5000:n7,5200:n7^,6500:PLAY,6590:PLAY^,7900:n0,7990:n0^" ./target/release/fm1-live --fwsc "$FW" --flash-chip uc25hq80 \

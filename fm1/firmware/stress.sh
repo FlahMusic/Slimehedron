@@ -21,6 +21,7 @@ TC="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 ELF="$(dirname "$FW")/felucca.elf"
 A="$("$TC/common/bin/objdump" -t "$ELF" | awk '$NF=="sl_dbg"{print $1}')"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 END=$(STRESS_SKIP="${STRESS_SKIP:-}" python3 "$HERE/host/stress.py" keys "$O/keys.txt" | awk '$1=="END"{print $2}')
 cd "$EMU"

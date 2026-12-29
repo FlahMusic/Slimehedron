@@ -20,6 +20,7 @@ O="${OUT:-$HOME/fm1w/out}/vibes"
 ELF="$(dirname "$FW")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 A="$("$HOME/.jieli/toolchain/common/bin/objdump" -t "$ELF" | awk '$NF=="sl_dbg"{print $1}')"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 cd "$EMU"
 run() {   # NAME KEYS MS [--record]

@@ -12,6 +12,7 @@ set -eu
 #  the parts are judged against the same steady player as before, so the walls stay whole here. 2026-11-25)
 export SL_WALLHP=0
 B="${OUT:-$HOME/fm1w/out}/slimehost"; W="${OUT:-$HOME/fm1w/out}/lv.wav"
+. "$(dirname "$0")/tidy.sh"; tidy "$W"
 KITS="${*:-pop rock disco bossa jazz samba conga march chip beep industrial}"
 lu() { "$B" song "$W" 32 major 6 100 7 1 KALIMBA | tr ' ' '\n' | awk 'p{print;exit} $0=="lufs"{p=1}'; }
 M=$(SL_ONLY=mel lu)

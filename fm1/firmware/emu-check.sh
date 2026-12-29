@@ -15,6 +15,7 @@ R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 ELF="$(dirname "$FW")/felucca.elf"
 addr() { "$TC/common/bin/objdump" -t "$ELF" | awk -v s="$1" '$NF==s{print $1}'; }
 A="$(addr sl_dbg)"
+. "$(dirname "$0")/tidy.sh"; tidy "$OUT/rec"
 rm -rf "$OUT/rec"
 REC="--record $OUT/rec"; [ "${NOREC:-0}" = 1 ] && REC=""
 cd "$EMU"

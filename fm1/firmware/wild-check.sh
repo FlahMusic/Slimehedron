@@ -13,6 +13,7 @@ set -eu
 N="${N:-$HOME/fm1w/slime-fw/build/felucca.fwsc}"; W="${W:-$HOME/fm1w/slime-fw-wild/build/felucca.fwsc}"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"; O="${OUT:-$HOME/fm1w/out}/wild"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"; cd "$EMU"
 run() {   # NAME FW KEYS MS [MORE]
   FM1_STRICT=1 FM1_NO_PLAY=1 FM1_DUMPRAM="$O/$1.ram" FM1_BENCH_KEYS="$3" ./target/release/fm1-live --fwsc "$2" --flash-chip uc25hq80 --midi none --shot "$4" --lcd-only ${5:+--record "$O/$1"} > "$O/$1.log" 2>&1 || tail -5 "$O/$1.log"; }

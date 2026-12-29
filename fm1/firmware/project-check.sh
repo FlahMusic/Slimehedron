@@ -19,6 +19,7 @@ O="${OUT:-$HOME/fm1w/out}/proj"
 ELF="$(dirname "$FW")/felucca.elf"
 FW2="${FW2:-$FW}"; ELF2="$(dirname "$FW2")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 K="5000:PLAY,5090:PLAY^"
 for i in 0 1 2 3 4 5 6 7; do t=$((5600 + i * 300)); K="$K,$t:n$((i * 2)),$((t + 150)):n$((i * 2))^"; done

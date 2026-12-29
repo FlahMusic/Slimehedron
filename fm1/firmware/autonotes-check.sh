@@ -12,6 +12,7 @@ EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 O="${OUT:-$HOME/fm1w/out}/autonotes"
 ELF="$(dirname "$FW")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 # 100 bpm (the default 90 here? set it): 4 bars at 90 bpm = 10.7 s
 K="5000:PLAY,5090:PLAY^,5400:HOME,5460:HOME^,5600:e5:1,15000:n7,15150:n7^,15400:n9,15550:n9^,15800:n11,15950:n11^,16200:n12,16350:n12^"

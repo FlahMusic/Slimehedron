@@ -7,6 +7,7 @@
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-$HOME/fm1w/out}"
+. "$(dirname "$0")/tidy.sh"; tidy "$OUT/song-*.wav" "$OUT/lv.wav" "$OUT/st.wav" "$OUT/lt.wav" "$OUT/g.wav" "$OUT/hand.wav" "$OUT/hand2.wav" "$OUT/hand3.wav" "$OUT/e.wav" "$OUT/f.wav" "$OUT/sw.wav"
 sh "$HERE/build-host.sh" >/dev/null
 B="$OUT/slimehost"; FAILS=0
 ok() { if [ "$1" = 1 ]; then echo "  PASS  $2"; else echo "  FAIL  $2"; FAILS=$((FAILS + 1)); fi; }

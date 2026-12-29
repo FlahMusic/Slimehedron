@@ -14,6 +14,7 @@ ELF="$(dirname "$FW")/felucca.elf"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 O="${OUT:-$HOME/fm1w/out}/midi"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 # the computer's clock: 120 bpm = a tick every 20.833 ms, 8.0 .. 12.0 s; STOP, START, the panic
 python3 - "$O/usb.txt" <<'EOF'

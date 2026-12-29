@@ -12,6 +12,7 @@
 # Sabotaged 2026-12-01, each red: SL_SAB_BACKBONE (the strong beats unprotected: 2 on all five), SL_SAB_LEAK (randomness
 # with every amount at 0: 2 and 3), SL_SAB_HANDMS=30.0f (the bass a player 30 ms off: 3).
 OUT="${OUT:-$HOME/fm1w/out}"; B="$OUT/slimehost"; FAILS=0
+. "$(dirname "$0")/tidy.sh"; tidy "$OUT/rand.wav"
 for kit in pop rock jazz samba disco; do
   for r in off 0:0:0:0 0:0:100:0 0:100:0:0 0:0:0:100 100:0:0:0; do
     if [ "$r" = off ]; then SL_KIT=$kit SL_HLOG="$OUT/rand-$kit-$r.txt" "$B" song "$OUT/rand.wav" 64 major 6 100 7 1 KALIMBA > /dev/null

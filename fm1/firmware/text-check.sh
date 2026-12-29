@@ -14,6 +14,7 @@ EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 O="${OUT:-$HOME/fm1w/out}/text"
 ELF="$(dirname "$FW")/felucca.elf"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 python3 - "$O" <<'EOF'
 import sys

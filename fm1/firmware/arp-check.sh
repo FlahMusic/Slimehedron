@@ -9,6 +9,7 @@
 #   sh fm1/firmware/arp-check.sh   (sabotaged 2026-12-01, each red: SLIME_EXTRA=-DSL_SAB_ARPCHORD=1, the old arp on the
 #   chords' notes: 1; -DSL_SAB_ARPDUMB=1, no thought behind the notes: 3)
 OUT="${OUT:-$HOME/fm1w/out}"; B="$OUT/slimehost"
+. "$(dirname "$0")/tidy.sh"; tidy "$OUT/arp.wav"
 KEYS=$(( (1 << 7) | (1 << 11) | (1 << 14) ))   # C4 E4 G4 (F3 + 7, + 11, + 14)
 SL_KIT=pop SL_HLOG="$OUT/arp-off.txt" "$B" song "$OUT/arp.wav" 32 major 6 100 7 1 KALIMBA > /dev/null
 SL_KIT=pop SL_ARP=0:3:2:60 SL_ARPKEYS=$KEYS SL_HLOG="$OUT/arp-held.txt" "$B" song "$OUT/arp.wav" 32 major 6 100 7 1 KALIMBA > /dev/null

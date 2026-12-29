@@ -10,6 +10,7 @@
 #   sh fm1/firmware/auto-check.sh        SAB=nojourney / SAB=stuck (sabotage: the check must go red)
 set -eu
 OUT="${OUT:-$HOME/fm1w/out}"; B="$OUT/slimehost"; FAILS=0
+. "$(dirname "$0")/tidy.sh"; tidy "$OUT/auto.wav"
 for kit in pop rock jazz; do
   J=1; [ "${SAB:-}" = nojourney ] && J=""
   env ${J:+SL_JOURNEY=1} SL_KIT=$kit SL_HLOG="$OUT/hlog-$kit.txt" "$B" song "$OUT/auto.wav" 168 major 6 100 7 1 KALIMBA > /dev/null

@@ -13,6 +13,7 @@ TC="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 R="$HOME/local/root"; export LD_LIBRARY_PATH="$R/usr/lib/x86_64-linux-gnu"
 ELF="$(dirname "$FW")/felucca.elf"
 A="$("$TC/common/bin/objdump" -t "$ELF" | awk '$NF=="sl_dbg"{print $1}')"
+. "$(dirname "$0")/tidy.sh"; tidy "$O"
 rm -rf "$O"; mkdir -p "$O"
 python3 "$HERE/host/session.py" keys "$O/keys.txt" > "$O/marks.txt"
 END=$(awk '$1=="END"{print $2}' "$O/marks.txt")
