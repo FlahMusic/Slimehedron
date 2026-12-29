@@ -18,7 +18,7 @@ behind each rule are in `_docs/retired/CLAUDE.md` and `SLIMEHEDRON-HANDOFF.txt`.
 ## Product rules (do not trade these for a passing test)
 - Never change a design to make a test pass. Fix the thing, then fix the test.
 - Never replace hand-drawn crayon art with flat vector glyphs. A missing picture is a drawn asset
-  (`_docs/ART-BRIEF.md`, `_docs/STYLE_GUIDE.md`). Ask before changing art direction.
+  (`_docs/art/ART-BRIEF.md`, `_docs/art/STYLE_GUIDE.md`). Ask before changing art direction.
 - UI copy: short, plain, concrete. Real music words, no flavour text, no "AI words", especially for children.
 - **Subtraction budget.** A pass that adds a visible control must fold, merge or remove one, or say plainly why it
   could not. `dev-surface` makes the growth visible; `--accept` must be defended in the reply.

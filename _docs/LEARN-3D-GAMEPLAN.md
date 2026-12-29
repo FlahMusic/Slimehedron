@@ -53,7 +53,7 @@ Tests: every unit is reachable from the map, the mascot sits on the first unfini
 - Optional, vetted: VexFlow (MIT) or abcjs (MIT) only if the hand-made staff can no longer keep up. pitchy (MIT, depends on fft.js) for a sing-along lesson, with the mic used on device only and never recorded or sent.
 
 ## Part D: no words needed to learn (Flah, 2026-10-24: "any means necessary")
-- Flah generates the art in Midjourney and Claude picks, cuts out, crops and wires it. The brief is _docs/ART-BRIEF.md: the style rules, one base prompt, the slimelogo.png sref, and every picture with a file ID.
+- Flah generates the art in Midjourney and Claude picks, cuts out, crops and wires it. The brief is _docs/art/ART-BRIEF.md: the style rules, one base prompt, the slimelogo.png sref, and every picture with a file ID.
 - Raw picks go in plinky/_art_in/. Finished, cut-out files go in art/. A picture is used as soon as its ID is listed in MAP_ART (learn2.js). Until then the words stay; they are never swapped for flat glyphs.
 - The rule for every screen: the pose says it. A child should be able to do the lesson with the sound on and the captions hidden.
 - Lessons are shown before they are told: the thing plays, a slime demonstrates, and a pointing slime (p_tap) shows where to touch. The spoken line comes second.

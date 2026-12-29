@@ -55,6 +55,8 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the plugin's outputs, MIDI in / out, MIDI files, the clap-wrapper patch | `cargo test -p slimehedron-core studio`, `cargo test -p slimehedron-plugin`, then the built VST3 as a DAW sees it: `slimehedron-vst3-test.exe` (make-zip.cmd runs it; it opens a window for 3 s) |
 | the plugin's goo or audio thread | `cargo test the_goo_` in `vst/` (the old goo's fingerprint, and the goo spread over the blocks bit for bit); `cargo run --release --example full_bench` (old against new, block by block, 128-sample buffers, a full tank). |
 
+Not a check: `dev-bench` measures the live site beside others (needs the internet).
+
 ## 3. The sweep: every suite, once, at the end of a pass, with no edits while it runs
 In the cloud workspace: `/root/run.sh <log> -- <suites...>` writes `/tmp/<log>.log`. A full sweep takes 2-3 hours.
 Then rerun only what failed. A failure that passes on rerun goes on the flaky list below, with a note.

@@ -25,3 +25,6 @@ downloads/Slimehedron-VST3/
 
 # 3,469 raw .mid files live in _patterns/. They are OFFLINE SOURCE ONLY — the band never
 # reads a MIDI file at runtime (see _patterns/README.md). Underscore keeps them off the live site.
+
+# --- another tool's status note, not part of the site ---
+/STATUS.txt

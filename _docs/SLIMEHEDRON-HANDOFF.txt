@@ -2191,6 +2191,12 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     six sabotages caught. FM-1: -DSL_WILD=1 (`build-device.sh wild`), slime_wild.h, drawtank.c, tank.c corner_base (bend). The
     normal build came out byte for byte the same (682fd797). wild-check.sh: 31-33 fps at worst (normal 35.8). Red on WILD by design: learn-check 6 and vibes-check 5 (HOME has a fourth set), boot-check (the minis hop to their parts, not the beat). fm1/BUILT.txt
     ties both builds to their sources (dev-downloads). sw v196. Open: Flah picks A or B; then the split goes.
+  - 2026-12-29: THE TIDY (Flah: "clean up everything that is unused ... clean up the work folders and directories"). _docs/README.md is the
+    map of the folders now. Moved: art docs to _docs/art/ (older prompt packs in art/old/), the learn-mode guide to _docs/research/,
+    JOURNAL.md to retired/, the loose TECHSCAN.md into _docs/TECHSCAN.md, "Claude outputs" to ../plinky-assets/Claude outputs. Gone from
+    the repo (git has them): eight old LAB builds, fonts/quicksand-latin-ext.woff2 (fonts/quicksand-latin.woff2 STAYS: the plugin builds
+    it in, gui.rs), _dev/proto/tall-tank.html. The FM-1 checks tidy up after themselves (fm1/firmware/tidy.sh, KEEP_REC=1 to keep).
+    No app code changed, so sw stays v196.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING
@@ -2238,5 +2244,4 @@ origin/main may be behind by up to 20 commits. Flah pushes / uploads.
 No .git/*.lock left after 139ca19 (checked; HEAD.lock renamed to .git/stale-*).
 bg-*.jpg/.webp: the cloud copy differs from the committed one (same size in pixels); the committed one is the truth.
 
-Untracked and left alone: TECHSCAN.md (repo root),
-_dev/.head-index.tmp and _dev/.head-tank.tmp (empty; Flah deletes them)
+Untracked and left alone: STATUS.txt (repo root, another tool writes it; git ignores it)

@@ -65,3 +65,6 @@ No labels: one `Status:` line per file (`needs-info` / `ready` / `in-progress` /
 ### Domain docs
 
 Single-context: `_docs/GLOSSARY.md` and `_docs/adr/`. See `_docs/agents/domain.md`.
+
+## Team board
+Team board: read C:\flah-team\TEAM.md at the start of each pass. Before building something, check Reusable pieces and reuse it. At the end of each pass, add what you built that others could use, any tutorial worth sharing, replies to messages addressed to this project, and your open problems. Keep entries short and dated. Don't depend on tools another app installed; use the project's own maintained dependencies.

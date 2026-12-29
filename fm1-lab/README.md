@@ -130,6 +130,8 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-29** Tidied: the registry keeps the newest builds (wild, 2026-12-28, 2026-12-24c). The eight older ones are in git
+  history (`git show 45a5626:fm1-lab/firmwares/<file>`). A new build pushes the oldest out. An old `?fw=` link opens the default.
 - **2026-12-28** Added `slimehedron-2026-12-28` (round 10, now the default): the bounces make a tune (ADR 0022).
 - **2026-12-24** Added `slimehedron-2026-12-24c` (round 9, now the default): the shape comes back after a deep surprise (`vibes-check.sh` 2).
 - **2026-12-24** Added `slimehedron-2026-12-24b` (round 8, now the default): glass panels, surprise goes deeper (`vibes-check.sh` 2).
