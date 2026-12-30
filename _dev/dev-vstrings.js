@@ -10,6 +10,7 @@
 //    6. every knob's words are whole, knobs are at least 44 px, no page errors
 //    7. the bass's beat knob shows with the reese only, in Hz
 //    9. the melody as eight tones: only its own controls show
+//   10. the simple face and the full face are one patch (idea 7), over a switch and a reload
 //    8. the range of an effect: each handle, the bar between, back to everything
 //  What the sound does with a ring: cargo test -p slimehedron-core --test ring. Needs cargo and Playwright; ~20 s.
 //  VSTRINGS_JS=<file> checks a sabotaged rings.js. Run from the project root: node _dev/dev-vstrings.js
@@ -25,13 +26,14 @@ for(const m of fs.readFileSync(path.join(PLUG,'src','gui.rs'),'utf8').matchAll(/
 if(process.env.VSTRINGS_JS)FILES['/rings.js'][1]=process.env.VSTRINGS_JS;
 const J=n=>JSON.parse(fs.readFileSync(path.join(dump,n+'.json'),'utf8'));
 const P0=J('params'),F0=J('frame');F0.src=[.6,.5,0,0];
+let LATE=0;   // how old an answer is when it lands, ms
 const KEEP={};   // each page its own song, by the number in its address
 const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.headers.referer||'').split('song=')[1]||u.searchParams.get('song')||'0',S=KEEP[id]=KEEP[id]||JSON.parse(JSON.stringify(P0));
   const js=o=>{r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify(o));};
   if(u.pathname==='/ipc'){let b='';q.on('data',d=>b+=d);q.on('end',()=>{const w=b.split(' ');if(w[0]==='p')S.p[w[1]]=+w[2];
     if(w[0]==='ring'){S.rings=S.rings.filter(x=>!(x[0]===+w[1]&&x[1]===+w[2]));if(+w[3])S.rings.push([+w[1],+w[2],+w[3]]);}js({});});return;}
   if(u.pathname==='/')return r.writeHead(200,{'Content-Type':'text/html'}),r.end(fs.readFileSync(path.join(PLUG,'ui','index.html')));
-  if(u.pathname==='/params')return js(S);if(u.pathname==='/frame')return js(F0);
+  if(u.pathname==='/params'){const was=JSON.stringify(S);return setTimeout(()=>{r.writeHead(200,{'Content-Type':'application/json'});r.end(was);},LATE);}if(u.pathname==='/frame')return js(F0);
   if(['/meta','/kits','/scales'].includes(u.pathname))return js(J(u.pathname.slice(1)));
   const f=FILES[u.pathname];if(f){r.writeHead(200,{'Content-Type':f[0]});return r.end(fs.readFileSync(f[1]));}r.writeHead(404);r.end();});
 
@@ -39,7 +41,7 @@ const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.head
  const b=await launch();
  await Promise.all([[1440,900],[960,620]].map(async([w,h],n)=>{const tag=`${w}x${h}: `;
   const p=await (await b.newContext({viewport:{width:w,height:h},hasTouch:true})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
-  await p.addInitScript(()=>{window.ipc={postMessage(m){fetch('/ipc',{method:'POST',body:m});}};localStorage.setItem('slime-ui','all');localStorage.setItem('slime-tab','sound');});
+  await p.addInitScript(()=>{window.ipc={postMessage(m){fetch('/ipc',{method:'POST',body:m});}};if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('slime-ui','all');localStorage.setItem('slime-tab','sound');}});
   await p.goto(URL_+n);await p.waitForFunction(()=>window.ST!==0&&typeof ST==='object'&&ST&&ST.rings&&FR,null,{timeout:20000});await p.waitForTimeout(400);
   const S=()=>KEEP[n],ring=(id,q)=>(S().rings.find(r=>r[0]===id&&r[1]===q)||[0,0,0])[2],mid=async sel=>{const e=p.locator(sel);await e.scrollIntoViewIfNeeded();const r=await e.boundingBox();return [r.x+r.width/2,r.y+r.height/2,r.width];};
   const src=q=>`#tray button[data-src=${q}]`,kb=id=>`.kb[data-id="${id}"] svg`,settle=()=>p.waitForTimeout(260);
@@ -74,6 +76,17 @@ const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.head
   await p.evaluate(()=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent==='sound').click());await settle();const press=async t=>{await p.evaluate(t=>[...document.querySelectorAll('#pages .seg button')].find(b=>b.title===t).click(),t);await settle();return p.evaluate(()=>[...document.querySelectorAll('#pages .page.on .row>label')].filter(e=>e.checkVisibility()).map(e=>e.textContent));};
   const many=await press('eight tones'),had=S().p[96];await p.screenshot({path:path.join(os.tmpdir(),`vsttones-${w}.png`)});const one=await press('one wave');
   ok(had===1&&many.includes('shimmer')&&many.includes('how many tones')&&!many.includes('wave')&&one.includes('wave')&&!one.includes('shimmer'),tag+'9. eight tones: their sliders come and go with them');
+  // 11. a click is not undone by an answer that left before it
+  LATE=150;await p.waitForTimeout(300);const back=await p.evaluate(async()=>{let n=0;const B=t=>[...document.querySelectorAll('#pages .seg button')].find(b=>b.title===t);for(let k=0;k<6;k++){const w=k%2?0:1;B(w?'eight tones':'one wave').click();const t=performance.now();while(performance.now()-t<330){await new Promise(r=>setTimeout(r,15));if(Math.round(ST.p[96])!==w)n++;}}return n;});LATE=0;await settle();
+  ok(back===0,tag+'11. six clicks, answers 150 ms old: none flips back ('+back+')');
+  // 10. two faces, one patch (idea 7): switching changes nothing; a mood shows on the knobs; a knob moves the slime on the pad; both are there after a reload
+  const face=async v=>{await p.locator(`#uiSeg [data-ui=${v}]`).click();await settle();},puck=()=>p.evaluate(()=>parseFloat(document.getElementById('vibePuck').style.top)),knob=()=>p.evaluate(()=>KB[28].el.children[2].textContent);
+  const p0=JSON.stringify(S().p),r0=JSON.stringify(S().rings);await face('vibes');await face('all');const same=JSON.stringify(S().p)===p0&&JSON.stringify(S().rings)===r0;
+  const k0=await knob();await face('vibes');await p.locator('#moods [data-mood=party]').click();await settle();await p.waitForTimeout(400);const lit=await p.evaluate(()=>(document.querySelector('#moods .on')||{dataset:{}}).dataset.mood),py=await puck();await face('all');const k9=await knob(),kv=S().p[28];
+  await p.locator(kb(28)).focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowDown');await settle();const lower=S().p[28];await face('vibes');const py2=await puck();
+  await p.reload();await p.waitForFunction(()=>typeof ST==='object'&&ST&&ST.rings&&FR,null,{timeout:20000});await p.waitForTimeout(400);const py3=await puck(),vib=await p.evaluate(()=>document.body.classList.contains('vibes'));await face('all');
+  ok(same,tag+'10. switching faces changes nothing in the patch');ok(lit==='party'&&k9!==k0&&k9===Math.round(kv*100)+'%',tag+`10. a mood on the simple face turns the full face's cutoff: ${k0} to ${k9}`);
+  ok(lower<kv-.1&&py2>py+5,tag+`10. the cutoff turned down on the full face moves the slime down the pad: ${py.toFixed(0)}% to ${py2.toFixed(0)}%`);ok(vib&&Math.abs(py3-py2)<.6,tag+'10. closed and opened: the same face, the same patch');
   // each page with knobs: whole words, big enough, and the tray came along
   for(const t of ['sound','mix']){await p.evaluate(t=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent===t).click(),t);await p.waitForTimeout(80);
    const q=await p.evaluate(()=>{const v=[...document.querySelectorAll('.kb')].filter(e=>e.checkVisibility());return {n:v.length,small:v.filter(e=>e.firstChild.getBoundingClientRect().width<60).length,cut:v.filter(e=>[...e.querySelectorAll('b,span')].some(s=>s.getBoundingClientRect().width>e.getBoundingClientRect().width+.5)).map(e=>e.textContent),tray:document.getElementById('tray').checkVisibility(),side:document.getElementById('pages').scrollWidth-document.getElementById('pages').clientWidth};});

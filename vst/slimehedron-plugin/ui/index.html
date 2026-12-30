@@ -257,9 +257,11 @@ let META=[],BYID={},KITS=null,SCALES=[],ST=null,FR=null,RAW=null,PREV=null,FRT=0
 const NOTE=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const held={};               // params being dragged: the poll does not move them back under a finger
 let paramsSoon=0;
+// what was just set, kept over an answer that left before it was (400 ms): a click used to flip back for a moment. And what hangs on it follows at once
+const fresh={};let soonQ=0;const soonAll=()=>{if(soonQ||!ST)return;soonQ=requestAnimationFrame(()=>{soonQ=0;for(const f of extraPainters)f();});};
 function setP(id,v){if((id===80||id===9||id===10)&&ST&&ST.p[84]>=0.5)setP(84,0);   /* a shape picked by hand takes the drawing out of the tank */
   if(id===2&&ST&&ST.p[85]>=0.5)setP(85,0);   /* ...and a scale (a mood's too) takes its own notes */
-  if(ST)ST.p[id]=v;send('p '+id+' '+v);paintParam(id,true);paramsSoon=performance.now()+120;}
+  if(ST)ST.p[id]=v;fresh[id]={v,t:performance.now()+400};send('p '+id+' '+v);paintParam(id,true);soonAll();paramsSoon=performance.now()+120;}
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r));
 // the next frame is asked for as soon as one arrives, while the page waits for the screen (2026-12-17: one after the
 // other, a full tank's round trip plus the wait for the screen let only 37 of 60 a second through)
@@ -276,6 +278,7 @@ async function frameLoop(){
 async function paramsLoop(){
   for(;;){
     try{const r=await fetch('/params',{cache:'no-store'});const s=await r.json();
+      for(const id in fresh)if(performance.now()<fresh[id].t)s.p[id]=fresh[id].v;else delete fresh[id];
       for(const id in held)if(held[id])s.p[id]=held[id].v;
       if(!ST)ST=Object.assign({},FR||{});
       ST.p=s.p;drawRead(s.draw);ST.seq=s.seq;ST.grid=s.grid;ST.pat=s.pat;ringsRead(s.rings);
