@@ -51,10 +51,18 @@ NEEDS A HUMAN
   - The repo is public, so anyone can read the code. Making it private may need a paid GitHub plan to keep the site up.
 
 KNOWN PROBLEMS
+  - Site: the tape effect's saturated copy comes out 192 samples (4 ms) late, so mixed with the dry sound it cuts 12 dB at
+    125, 375, 625... Hz. The plugin lines them up. Fixing it makes the site fuller and about 3 dB louder: level it again after.
+  - Plugin, not in it yet (measured against the site 2026-12-30): the auto adjuster (slow moods ring 12-13 notes a bar, the
+    site 6-8), star / heart / rhombus / trapezoid / parallelogram, the scales Saba, Just Major and Overtone, making your own
+    chord progression, the chord jackpot, undo, the site's shaded glass tank. A little less above 12 kHz.
+  - There is no Mac plugin and no Mac installer. It needs a Mac to build and sign on (ADR 0006). When there is one, its
+    installer shows the folder and lets you change it, like the Windows one (Flah 2026-12-30).
   - _dev/dev-mix.js: pop's "bass under the melody" line wobbles from run to run, on old and new code alike.
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG
+  2026-12-30  plugin installer is one window with the site's art: it shows the VST3 folder (you can change it) and what else goes in
   2026-12-30  plugin: a double-click installer, Slimehedron-Setup.exe, next to the zip; tested in a temp folder, not signed
   2026-12-29  FM-1 rebuild finished in the emulator: NEW and NEW WILD in downloads/FM-1 and the LAB; plugin zip rebuilt
   2026-12-29  own licence, own beats, own swing; the plugin's separate parts can no longer clip; FM-1 rebuild started

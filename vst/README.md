@@ -8,7 +8,8 @@ showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spe
 
 `downloads/Slimehedron-Setup.exe`: double-click, Install, done (Flah 2026-12-30: "can u make an exe installer"). It is
 unsigned, so a copy downloaded from the web gets Windows' "protected your PC" box (More info > Run anyway) until the
-plugin is signed. It leaves from Settings > Apps.
+plugin is signed. It leaves from Settings > Apps. Its one window shows
+the VST3 folder, which can be changed, and what else goes on the PC. Windows only: there is no Mac build.
 
 Or `downloads/Slimehedron-VST3.zip`, by hand. Its `README.txt` says it in one line: drag the zip's `VST3` and `MTS-ESP`
 folders into `C:\Program Files\Common Files` (yes to admin, yes to merging). `MTS-ESP\LIBMTS.dll` is ODDSound's library,
