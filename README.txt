@@ -36,9 +36,13 @@ until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-id
   1. sound fingerprint, plugin and FM-1        done  (idea-1-fingerprint)
   2. a slime dragged onto a knob, with a ring  done  (idea-2-mod-ring), plugin
   3. reese bass set by beat speed in Hz        done  (idea-3-reese), plugin
-  4. kid demos in learn: tones as bars, a narrowing filter   next
+  4. kid demos in learn: tones as bars, a narrowing filter   not started: needs browser tests, and Flah is gaming (no GPU work until they say)
+     (its branch, idea-4-kid-demos, only holds the damaged-save fix and dev-badsave)
   5. a low/high range on every effect, plugin
+     half done (idea-5-effect-ranges): the sound works and is measured (studio/range.rs, tests/range.rs). Still to do: params 90-95 (low and
+     high of echo, room, warmth, shown in Hz), a two-handle bracket in the window, a fingerprint line, the processor cost, glossary, SUITES
   6. sines side by side, odd left and even right, plugin and FM-1
+     (noizyboi already built the sine stack for the FM-1: src/dsp/nz_tones.c in its folder. Use that one, don't build a second)
   7. a simple face and a full face on one patch, plugin: ask Flah before the look changes
 Waiting on Flah, not part of the seven: fix the site's thin bass, and add what the plugin lacks (KNOWN PROBLEMS)?
 
@@ -74,6 +78,7 @@ KNOWN PROBLEMS
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG
+  2026-12-30  on branches: a damaged save no longer breaks the site; the reese bass; effect ranges (sound only so far)
   2026-12-30  on branches: sound fingerprints (plugin, FM-1); knobs with rings in the plugin's window
   2026-12-30  plugin installer is one window with the site's art: it shows the VST3 folder (you can change it) and what else goes in
   2026-12-30  plugin: a double-click installer, Slimehedron-Setup.exe, next to the zip; tested in a temp folder, not signed

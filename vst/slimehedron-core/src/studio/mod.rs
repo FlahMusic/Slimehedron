@@ -18,6 +18,7 @@
 
 pub mod meter;
 pub mod midiout;
+pub mod range;
 pub mod ring;
 pub mod seq;
 pub mod voices;
@@ -155,6 +156,9 @@ pub struct Settings {
     /// the bass: round, or the reese and how fast its two saws beat (0..1, `ring::beat_hz`)
     pub reese: bool,
     pub beat: f64,
+    /// where the echo, the room and the warmth work: the low and the high end of each, 0..1 (`range::hz`)
+    pub fx_lo: [f64; range::NFX],
+    pub fx_hi: [f64; range::NFX],
 }
 
 impl Settings {
@@ -230,6 +234,8 @@ impl Default for Settings {
             wobble: 2,
             reese: false,
             beat: 0.5,
+            fx_lo: [0.0; range::NFX],
+            fx_hi: [1.0; range::NFX],
         }
     }
 }
@@ -524,6 +530,13 @@ pub struct Studio {
     src: ring::Sources,
     lead_now: LeadSound,
     beat_now: f64,
+    fx: [range::Range; range::NFX],
+    /// the warmth's bracket: what is outside it goes round the tape, through the tape at rest (and each part's own copy, separate outs)
+    tape_by: [[Shaper; 2]; 2],
+    tape_by_dry: [DelayLine; 2],
+    tape_by_tone: Stereo,
+    tape_by_left: usize,
+    stem_by: [(range::Range, Stereo); 4],
     chaos_eff: f64,
     swing_eff: f64,
     // the mix
@@ -682,6 +695,12 @@ impl Studio {
             src: ring::Sources::new(seed),
             lead_now: s.lead,
             beat_now: s.beat,
+            fx: std::array::from_fn(|_| range::Range::new(sr)),
+            tape_by: std::array::from_fn(|_| std::array::from_fn(|_| Shaper::new(Shaper::tanh_curve(2.2)))),
+            tape_by_dry: std::array::from_fn(|_| DelayLine::new(sr, 0.01)),
+            tape_by_tone: Stereo::new(sr, BqType::Lowpass, 18000.0, 0.7, 0.0),
+            tape_by_left: 0,
+            stem_by: std::array::from_fn(|_| (range::Range::new(sr), Stereo::new(sr, BqType::Lowpass, 18000.0, 0.7, 0.0))),
             chaos_eff: s.chaos,
             swing_eff: s.swing,
             duck: crate::web::Param::new(1.0),
@@ -1663,6 +1682,10 @@ impl Studio {
         if (self.wash_lp - lp).abs() < 1.0 { self.wash_lp = lp; }
         self.master_filt.l.freq.value(self.wash_lp);
         self.master_filt.r.freq.value(self.wash_lp);
+        for (k, f) in self.fx.iter_mut().enumerate() { f.set(self.s.fx_lo[k], self.s.fx_hi[k]); }
+        // (it runs on for 50 ms after the bracket opens: its tail rings out, and its two shapers end in step for the next time)
+        self.tape_by_left = if self.fx[2].on() { (0.05 * sr) as usize } else { self.tape_by_left.saturating_sub(n) };
+        let round_tape = self.tape_by_left > 0;
         let mut peaks = [0f32; 4];
         let noise1 = std::mem::take(&mut self.noise1);
         let noise2 = std::mem::take(&mut self.noise2);
@@ -1720,6 +1743,7 @@ impl Studio {
                     f[k].r.freq.value(hz);
                 }
             }
+            for (f, _) in self.stem_by.iter_mut() { f.set(self.s.fx_lo[2], self.s.fx_hi[2]); }
         }
         // pass 2: the buses and the effects
         for i in 0..n.min(MAXBLOCK) {
@@ -1743,6 +1767,7 @@ impl Studio {
             peaks[BASS] = peaks[BASS].max(b.abs() as f32);
             peaks[CHORDS] = peaks[CHORDS].max(p.abs() as f32);
             // the ping-pong echo: left, then right, every hop through the feedback, each a little darker
+            let echo = self.fx[0].tick(echo, echo, now).0;
             let yl = self.dly_l.read(dly_t);
             let yr = self.dly_r.read(dly_t);
             let lp = self.dly_lp.tick(yl, now);
@@ -1757,6 +1782,7 @@ impl Studio {
             let rs = self.g_room.to(tg_room);
             let sl = ml * rs + b * 0.20 + p * 0.26 + dl * 0.09;
             let srr = mr * rs + b * 0.20 + p * 0.26 + dr * 0.09;
+            let (sl, srr) = self.fx[1].tick(sl, srr, now);
             let (rl, rr) = self.rvb_pre.tick(sl, srr, now);
             let (vl, vr) = self.room.tick(rl, rr);
             // master
@@ -1776,9 +1802,22 @@ impl Studio {
             // tape
             let (dry, wetg, drive) = (self.g_tdry.to(tg_tdry), self.g_twet.to(tg_twet), self.g_tdrive.to(tg_tdrive));
             let lag = self.tape_sh[0].latency() / sr;
+            // (what is outside its bracket goes round it: through the tape as it is at no warmth. `x` is the whole, then only what is inside)
+            let (mut xl, mut xr, mut by) = (xl as f64, xr as f64, (0.0, 0.0));
+            if round_tape {
+                let (il, ir) = self.fx[2].tick(xl, xr, now);
+                let mut rest = [0.0; 2];
+                for (c, (all, inside)) in [(xl, il), (xr, ir)].into_iter().enumerate() {
+                    let sat = self.tape_by[c][0].tick(all as f32) as f64 - self.tape_by[c][1].tick(inside as f32) as f64;
+                    rest[c] = self.tape_by_dry[c].tick(all - inside, lag) + sat * 0.12;
+                }
+                by = self.tape_by_tone.tick(rest[0], rest[1], now);
+                (xl, xr) = (il, ir);
+            }
             let tl = self.tape_dry[0].tick(xl as f64, lag) * dry + self.tape_sh[0].tick((xl as f64 * drive) as f32) as f64 * wetg;
             let trr = self.tape_dry[1].tick(xr as f64, lag) * dry + self.tape_sh[1].tick((xr as f64 * drive) as f32) as f64 * wetg;
             let (ol, or) = self.tape_tone.tick(tl, trr, now);
+            let (ol, or) = if round_tape { (ol + by.0, or + by.1) } else { (ol, or) };
             let hz = self.hiss_lp.tick(noise1.at(self.hiss_pos), now) * self.g_hiss.to(tg_hiss);
             self.hiss_pos = self.hiss_pos.wrapping_add(1);
             let go = self.g_out.to(tg_out);
@@ -1794,7 +1833,12 @@ impl Studio {
                     f[2].l.set_gain(seq_g);
                     f[2].r.set_gain(seq_g);
                     let q = f[2].tick(x, y, now);
-                    let q = f[3].tick(q.0, q.1, now);
+                    let (by, tone) = &mut self.stem_by[j];
+                    let q = if round_tape {
+                        let i = by.tick(q.0, q.1, now);
+                        let (a, b) = (tone.tick(q.0 - i.0, q.1 - i.1, now), f[3].tick(i.0, i.1, now));
+                        (a.0 + b.0, a.1 + b.1)
+                    } else { f[3].tick(q.0, q.1, now) };
                     (w[2 * j], w[2 * j + 1]) = ((q.0 * k) as f32, (q.1 * k) as f32);
                 }
                 let o = std::mem::replace(&mut self.stem_wait[self.stem_at], w);
