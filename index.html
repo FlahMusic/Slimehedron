@@ -8354,7 +8354,7 @@ $("dlyTop").addEventListener('input',e=>{const x=Math.pow(e.target.value/100,2)*
   else{const d=$("dly");d.value=e.target.value;d.dispatchEvent(new Event('input'));}});
 $("dly").addEventListener('input',()=>{const t=$("dlyTop");if(t&&!dlyGrab)t.value=$("dly").value;}); // card slider keeps the top fader honest
 // ---------- modes: one engine, three doors — the class on <body> decides what shows ----------
-function applyMode(m){S.mode=m;
+function applyMode(m){if(m!=='studio'&&m!=='learn')m='play';S.mode=m;   /* (a damaged save can hold anything: an unknown room is play) */
   {const pb=$("playBtn");if(pb)pb.title=m==='studio'?'play / pause (space)':'play / pause';}   // Space is the transport in studio only (a ball in play)
   try{applyMix();}catch(e){}   // the studio mixer applies in studio only
   if(TSPACE.pick==='auto'&&m!=='play'&&!S.slimeMode&&TSPACE.cur!=='normal'){TSPACE.cur='normal';try{rebuild();}catch(e){}}   // auto only mixes spaces in play
@@ -8418,8 +8418,9 @@ function placePlayShare(){const psh=$("playShare");if(!psh||S.mode!=='play')retu
   else if(tr&&psh.parentElement!==tr)tr.insertBefore(psh,$("clearBtn")&&$("clearBtn").parentElement===tr?$("clearBtn"):null);}
 try{_narrowMQ.addEventListener('change',placePlayShare);}catch(e){}
 // MIDI-Learn state must exist BEFORE the wiring IIFE below runs (it calls ccRender at load).
+function savedObj(k){try{const o=JSON.parse(localStorage.getItem(k));return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return {};}}   // (a damaged save reads as an empty one)
 let ccMap={},ccLearn=false,ccArm=null;
-try{ccMap=JSON.parse(localStorage.getItem('slimehedron-cc')||'{}');}catch(e){}
+ccMap=savedObj('slimehedron-cc');for(const k in ccMap)if(!/^\d{1,3}$/.test(k)||!ccMap[k]||typeof ccMap[k].id!=='string'||!document.getElementById(ccMap[k].id))delete ccMap[k];
 // ---- keyboard instrument + MIDI-in wiring ----
 (function(){
   const blk={KeyW:'C♯',KeyE:'D♯',KeyT:'F♯',KeyY:'G♯',KeyU:'A♯',KeyO:'C♯',KeyP:'D♯'};
@@ -8442,7 +8443,7 @@ try{ccMap=JSON.parse(localStorage.getItem('slimehedron-cc')||'{}');}catch(e){}
     if(kbOn)octV();toast(kbOn?'tap the keys — or use your keyboard':'keyboard off');});
   $("scaleLockT").addEventListener('change',e=>{S.scaleLock=e.target.checked;});
   S.scaleLock=true;
-  let midiPref={};try{midiPref=JSON.parse(localStorage.getItem('slimehedron-midi')||'{}');}catch(e){}
+  const midiPref=savedObj('slimehedron-midi');
   const ch=$("midiInCh");if(ch){ch.innerHTML='<option value="0">all (omni)</option>'+Array.from({length:16},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
     ch.value=String(midiPref.ch||0);
     ch.addEventListener('change',()=>{S.midiInCh=+ch.value;midiPrefSave({ch:S.midiInCh});});}
@@ -9218,11 +9219,11 @@ function ccApply(cc,v){const el=document.getElementById(ccMap[cc].id);if(!el)ret
   if(el.tagName==='SELECT')el.selectedIndex=Math.round(v/127*(el.options.length-1));
   else{const mn=+el.min||0,mx=(el.max!==''&&el.max!=null)?+el.max:100;el.value=mn+(v/127)*(mx-mn);}
   el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));}
-function midiPrefSave(patch){try{const cur=JSON.parse(localStorage.getItem('slimehedron-midi')||'{}');localStorage.setItem('slimehedron-midi',JSON.stringify(Object.assign(cur,patch)));}catch(e){}}
+function midiPrefSave(patch){try{const cur=savedObj('slimehedron-midi');localStorage.setItem('slimehedron-midi',JSON.stringify(Object.assign(cur,patch)));}catch(e){}}
 function bindMidiIns(access,quiet){
   midiIns=[...access.inputs.values()];
   const sel=$("midiIn");if(!sel)return;
-  let want='';try{want=JSON.parse(localStorage.getItem('slimehedron-midi')||'{}').dev||'';}catch(e){}
+  const want=savedObj('slimehedron-midi').dev||'';
   sel.innerHTML=midiIns.length?midiIns.map((p,i)=>`<option value="${i}">${p.name}</option>`).join(''):'<option value="-1">no devices</option>';
   const match=midiIns.findIndex(p=>p.name===want);if(match>=0)sel.value=String(match); // remember device by NAME (index shuffles)
   midiIns.forEach(p=>{p.onmidimessage=ev=>{const s=$("midiIn");if(s&&midiIns[+s.value]!==p&&+s.value>=0)return;midiMsg(ev.data);};});

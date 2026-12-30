@@ -330,9 +330,9 @@ try{const sv=localStorage.getItem('slimehedron-lang');if(sv&&LANG[sv])lang=sv;}c
 // wasted effort. What earns its keep is a review that comes back TOMORROW -- which is what `due()` is.
 const MASTERY=0.8, MIN_TRIES=8, DAY=864e5;
 let prog={};
-try{prog=JSON.parse(localStorage.getItem('slimehedron-learn2')||'{}');}catch(e){prog={};}
-// old saves stored `1`; normalise so a returning child keeps their progress
-for(const k in prog)if(prog[k]===1)prog[k]={hits:MIN_TRIES,tries:MIN_TRIES,at:0};
+try{prog=JSON.parse(localStorage.getItem('slimehedron-learn2'));}catch(e){prog=null;}if(!prog||typeof prog!=='object'||Array.isArray(prog))prog={};
+// old saves stored `1`; normalise so a returning child keeps their progress. Anything that is no score is dropped
+for(const k in prog)if(prog[k]===1)prog[k]={hits:MIN_TRIES,tries:MIN_TRIES,at:0};else if(!prog[k]||!['hits','tries','at'].every(n=>Number.isFinite(prog[k][n])&&prog[k][n]>=0))delete prog[k];
 function save(){try{localStorage.setItem('slimehedron-learn2',JSON.stringify(prog));}catch(e){}}
 function rec(id){return prog[id]||(prog[id]={hits:0,tries:0,at:0});}
 function score(id,right){const r=rec(id);r.tries++;if(right)r.hits++;save();}
@@ -2804,5 +2804,5 @@ function noteIn(cents){
 }
 return {enter,exit,home,setLang,t,LANG,UNITS,noteIn,setNames,_noteName:noteName,_labels:wallLabels,
         _MASTERY:MASTERY,_MIN_TRIES:MIN_TRIES,_due:due,_got:got,_acc:acc,_geBeat:geBeat,_geKey:geKey,
-        _reloadProgress:()=>{try{prog=JSON.parse(localStorage.getItem('slimehedron-learn2')||'{}');}catch(e){prog={};}}};   // test hook: progress written from outside // read-only hooks for dev-curriculum.js
+        _reloadProgress:()=>{try{prog=JSON.parse(localStorage.getItem('slimehedron-learn2'));}catch(e){prog=null;}if(!prog||typeof prog!=='object'||Array.isArray(prog))prog={};}};   // test hook: progress written from outside // read-only hooks for dev-curriculum.js
 })();
