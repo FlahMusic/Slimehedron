@@ -3281,7 +3281,7 @@ let outVol=null; // THE master volume. see initAudio
 // the whole mix into the limiter (peaks pinned at -0.9 dBFS); after it the app measured 5-11 dB quieter (studio -18.3
 // -> -23.7 LUFS, play as it opens -19.2 -> -30.1). The lift raises every part together, after the mix, so the balance
 // stays exactly what dev-mix measured and the loudness comes back. Sized by measurement (_dev note in the handoff).
-let MASTER_LIFT_DB=5;   // measured 2026-11-07: +4 left studio 1.6 dB under where it was, +6 hit the -1 dBFS ceiling again
+let MASTER_LIFT_DB=3.5;   // (5 until 2026-12-30: the tape's hole filled in is 1.5 to 2 dB) measured 2026-11-07: +4 left studio 1.6 dB under where it was, +6 hit the -1 dBFS ceiling again
 // THE LIMITER. Its knee was never set, so it sat at the node's 30 dB default: a soft curve that let a 0 dBFS sine out
 // at -0.2 dBFS and left the hard clip to do all the ceiling work (research _docs/research/2026-11-07-audio-overhaul.md,
 // section 4, measured). knee 0 makes it a limiter. The node adds its own makeup gain, (1/curve(1))^0.6 = +4.78 dB at
@@ -3332,7 +3332,7 @@ function initAudio(){
   bandBus=AC.createGain();bandBus.gain.value=1;bandMix=AC.createGain();bandMix.gain.value=1;
   // phone-friendly mid-bass lift: a gentle peak at ~120Hz (the lowest band small speakers actually reproduce) so
   // the bass has presence on laptops/phones without booming on headphones. sits before the mix/master stages.
-  const bandEQ=AC.createBiquadFilter();bandEQ.type='peaking';bandEQ.frequency.value=120;bandEQ.Q.value=0.8;bandEQ.gain.value=3.5;
+  const bandEQ=AC.createBiquadFilter();bandEQ.type='peaking';bandEQ.frequency.value=120;bandEQ.Q.value=0.8;bandEQ.gain.value=1;   /* (3.5 until 2026-12-30, to fight the tape's hole at 125 Hz) */
   bandBus.connect(bandEQ);bandEQ.connect(bandMix);bandMix.connect(master); // duck -> EQ -> mix -> master
   bandSend=AC.createGain();bandSend.gain.value=0.20;bandMix.connect(bandSend); // chords and comp get the most room
   // THE CHORD BED HAS ITS OWN PATH TO THE SPEAKERS.
@@ -3342,8 +3342,11 @@ function initAudio(){
   // go straight to the master at a fixed, mellow level and keep their own reverb send. The band on/off
   // button still turns them off — that is the deliberate switch; the mixer is not.
   padBus=AC.createGain();padBus.gain.value=1;padBus.connect(master);
-  melBus=AC.createGain();melBus.gain.value=1;melBus.connect(master);
-  melSend=AC.createGain();melSend.gain.value=0.17;melBus.connect(melSend);
+  melBus=AC.createGain();melBus.gain.value=1;
+  // the melody gives up its bottom and some of its body, where the mix piled up, and gets its brightness back (mix pass 2026-12-30; the plugin's PartEq)
+  const mq=[['highpass',90,-3,0],['peaking',320,0.7,-4.5],['highshelf',2500,0,2]].map(([t,f,q,g])=>{const n=AC.createBiquadFilter();n.type=t;n.frequency.value=f;n.Q.value=q;n.gain.value=g;return n;});
+  melBus.connect(mq[0]);mq[0].connect(mq[1]);mq[1].connect(mq[2]);const melOut=AC.createGain();melOut.gain.value=1.23;mq[2].connect(melOut);melOut.connect(master);   /* +1.8 dB: as loud as before the eq */
+  melSend=AC.createGain();melSend.gain.value=0.17;melOut.connect(melSend);
   lim=makeLimiter(AC); // module-level so the PCM recorder (startPCM) can tap it on iOS
   // KID-SAFE OUTPUT CEILING, in two parts. the compressor does the musical work: it leans on anything
   // sustained past -8.5dBFS so a long session on earbuds stays gentle. but a compressor has a soft knee
@@ -3409,7 +3412,13 @@ function initAudio(){
   if(drumSend)drumSend.connect(rvbSend);
   master.connect(masterFilt);dlyWet.connect(masterFilt);rvbWet.connect(masterFilt);
   masterFilt.connect(masterHP);masterHP.connect(slimeEQ);slimeEQ.connect(slimeComp);
-  slimeComp.connect(tapeDry);slimeComp.connect(tapeDrive);tapeDrive.connect(tapeShaper);tapeShaper.connect(tapeWet); // dry/wet split is pre-delay, so no comb filtering
+  
+  // THE TWO COPIES MUST ARRIVE TOGETHER. The 4x saturator hands its copy back 4 ms late (192 samples in Chrome); mixed with the dry one that cut
+  // 12 dB at 125 Hz, the bass's own notes, and piled up 250. So the dry copy goes through a saturator that does nothing (a straight line, kept
+  // far from its ends): the same machine, the same delay, in any browser. dev-tape measures it.
+  const tapeIn=AC.createGain(),tapeSame=AC.createWaveShaper(),tapeOut=AC.createGain();tapeIn.gain.value=1/16;tapeOut.gain.value=16;
+  tapeSame.oversample='4x';tapeSame.curve=new Float32Array([-1,0,1]);
+  slimeComp.connect(tapeIn);tapeIn.connect(tapeSame);tapeSame.connect(tapeOut);tapeOut.connect(tapeDry);slimeComp.connect(tapeDrive);tapeDrive.connect(tapeShaper);tapeShaper.connect(tapeWet); // dry/wet split is pre-delay, so no comb filtering
   tapeDry.connect(tapeTone);tapeWet.connect(tapeTone);tapeTone.connect(tapeDly);tapeDly.connect(outVol);outVol.connect(lim);lim.connect(outClip);outClip.connect(AC.destination);
   recTap=AC.createMediaStreamDestination();outClip.connect(recTap); // recorder hears exactly what you hear — same side of the ceiling
   setWarmth(S.warm);
@@ -3845,7 +3854,7 @@ function dHit(v,t,a,solid,inBar){a=Math.min(1.9,a||1);
   if(!solid && typeof humanVoice==='function'){const h=humanVoice(v,inBar);a*=h.v;t=Math.max(AC.currentTime,t+h.t);}
   else t=Math.max(AC.currentTime,t);
   sendMidiAt(DRUMN[v]||38,Math.min(127,(90*a)|0),S.chDrum,t,0.15);
-  a*=dbG((PIECE_DB[drumKit]||{})[v]);   // each piece's level under the melody (THE MIX UNDER THE MELODY), after the MIDI out
+  a*=dbG(((PIECE_DB[drumKit]||{})[v]||0)+(v==='K'?KICK_DB:0));   // each piece's level under the melody (THE MIX UNDER THE MELODY), after the MIDI out
   if(S.mode==='play'&&SIG_PART[drumKit]===v)sigPulse(t);
   // ...and the sound goes 6 ms early: the drum glue compressor's fixed look-ahead (Web Audio spec 1.19, Chromium
   // kPreDelay 0.006) made every hit land 6 ms after the melody's. The MIDI out and the beat pulse keep the true time.
@@ -8582,7 +8591,8 @@ function trackGain(k){const t=MIX[k];if(!t||S.mode!=='studio')return 1;const any
 // the fills' loudest single hit)
 // (the loudest single hit moves +/-1.5 LU from run to run with the fills and the human feel, so every piece aims 2 LU
 // inside the line, at -5, not -4)
-const PIECE_DB={chip:{K:-18.5},beep:{K:-15,C:-6.5},pop:{K:-13.5,ht:-6.5},rock:{K:-13,ht:-4},disco:{K:-14.5,ht:-7.5},bossa:{K:-10.5,cl:-5},
+const KICK_DB=-5.2;   // every kit's kick: PIECE_DB was measured through the tape's 125 Hz hole, which hid 4 dB of it (mix pass 2026-12-30)
+const PIECE_DB={chip:{K:-18.5},beep:{K:-15,C:-7.5},pop:{K:-13.5,ht:-6.5},rock:{K:-13,ht:-4},disco:{K:-14.5,ht:-7.5},bossa:{K:-10.5,cl:-5},
   samba:{K:-13,c:-13,C:-11},conga:{K:-14,c:-14,C:-9.5},march:{K:-15.5,ht:-12,lt:-11,s:-5},industrial:{K:-13},jazz:{K:-15.5,s:-1,o:-6}};   // jazz K: its fills land on the kick at full strength
 // LESSONS have their own drum level: a lesson always plays the pop kit (LAB.take pins it) and its drums sit LEARN_DRUM_DB
 // over the pop kit's band level, so a count-in or Copy the Beat is not 21 dB quieter because rock was picked in studio.
