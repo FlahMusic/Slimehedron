@@ -4,7 +4,8 @@
 ;   C:\Program Files\Common Files\MTS-ESP\LIBMTS.dll      ODDSound's library, only when it is not there yet; it stays
 ;                                                         when Slimehedron goes (other synths use it too)
 ; The uninstaller lives in C:\Program Files\Slimehedron and shows up in Settings > Apps.
-; No license page to click through (Flah 2026-12-10); LICENSE.txt goes in with the plugin.
+; One window (Flah 2026-12-30: "the exe is half ass, it has two insall pages"): one picture (window.png, painted by
+; window.py), one button. Install, a bar in the same place, done. The terms are a line with a link, not a page.
 ; /DTESTROOT=<folder> makes the test build (test-installer.ps1): the same script, into that folder, no admin, its own AppId.
 
 #ifndef AppVersion
@@ -34,6 +35,8 @@ DefaultDirName={#PF}\Slimehedron
 UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
+DisableReadyPage=yes
 UninstallDisplayName={#Shown}
 UninstallDisplayIcon={app}\slimehedron.ico
 SetupIconFile=slimehedron.ico
@@ -56,6 +59,8 @@ Source: "..\target\zip\VST3\Slimehedron.vst3\*"; DestDir: "{#CF}\VST3\Slimehedro
 Source: "..\target\zip\MTS-ESP\LIBMTS.dll"; DestDir: "{#CF}\MTS-ESP"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\target\zip\MTS-ESP\LICENSE-MTS-ESP.txt"; DestDir: "{#CF}\MTS-ESP"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "slimehedron.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "window.png"; Flags: dontcopy
+Source: "..\..\LICENSE.txt"; Flags: dontcopy
 
 [InstallDelete]
 ; the old test build would show up as a second Slimehedron
@@ -64,15 +69,10 @@ Type: files; Name: "{#CF}\CLAP\Slimehedron.clap"
 [UninstallDelete]
 Type: filesandordirs; Name: "{#CF}\VST3\Slimehedron.vst3"
 
-[Messages]
-ReadyLabel1=Slimehedron is ready to install.
-ReadyLabel2b=Close your music program first, then click Install.
-FinishedLabelNoIcons=Slimehedron is installed.%n%nOpen your music program, rescan plugins, and put Slimehedron on an instrument track. Press play.
-
 [Code]
 const Busy = 'Slimehedron is open in your music program. Close that program, then try again.';
 
-var OldUninstaller: String;
+var OldUninstaller: String; Say, Terms: TNewStaticText;
 
 { a plugin a DAW has loaded can't be opened for writing }
 function PluginInUse(): Boolean;
@@ -111,4 +111,74 @@ function InitializeUninstall(): Boolean;
 begin
   Result := not PluginInUse();
   if not Result then SuppressibleMsgBox(Busy, mbError, MB_OK, IDOK);
+end;
+
+procedure ShowTerms(Sender: TObject);
+var T: AnsiString;
+begin
+  ExtractTemporaryFile('LICENSE.txt');
+  if LoadStringFromFile(ExpandConstant('{tmp}\LICENSE.txt'), T) then MsgBox(String(T), mbInformation, MB_OK);
+end;
+
+{ window.png is 1200 x 860: a place on it, in the window's pixels }
+function PX(V: Integer): Integer; begin Result := V * WizardForm.ClientWidth div 1200; end;
+function PY(V: Integer): Integer; begin Result := V * WizardForm.ClientHeight div 860; end;
+
+function Words(T: String; Top, Tall, Size: Integer): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := WizardForm;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Color := clWhite;
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Size := Size;
+  Result.Font.Color := $53462A;
+  Result.SetBounds(PX(560), PY(Top), PX(520), PY(Tall));
+  Result.Caption := T;
+end;
+
+procedure InitializeWizard();
+var Pic: TBitmapImage;
+begin
+  WizardForm.OuterNotebook.Hide;
+  WizardForm.Bevel.Hide;
+  WizardForm.ClientHeight := WizardForm.ClientWidth * 860 div 1200;
+  Pic := TBitmapImage.Create(WizardForm);
+  Pic.Parent := WizardForm;
+  Pic.Stretch := True;
+  Pic.SetBounds(0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight);
+  ExtractTemporaryFile('window.png');
+  Pic.PngImage.LoadFromFile(ExpandConstant('{tmp}\window.png'));
+  Say := Words('', 220, 210, 11);
+  Terms := Words('Free to use, all rights reserved. Read the terms', 565, 45, 8);
+  Terms.Cursor := crHand;
+  Terms.OnClick := @ShowTerms;
+  WizardForm.ProgressGauge.Parent := WizardForm;
+  WizardForm.ProgressGauge.SetBounds(PX(560), PY(470), PX(520), PY(30));
+  WizardForm.ProgressGauge.Hide;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  WizardForm.Caption := 'Slimehedron {#AppVersion}';
+  WizardForm.CancelButton.Hide;
+  WizardForm.BackButton.Hide;
+  WizardForm.NextButton.SetBounds(PX(560), PY(450), PX(520), PY(90));
+  WizardForm.NextButton.Font.Size := 12;
+  WizardForm.ProgressGauge.Visible := CurPageID = wpInstalling;
+  Terms.Visible := CurPageID = wpWelcome;
+  case CurPageID of
+    wpWelcome: begin Say.Caption := 'The slime tank and its band, inside your music program.' + #13#10#13#10 + 'Close your music program, then hit install.'; WizardForm.NextButton.Caption := 'Install'; end;
+    wpInstalling: Say.Caption := 'Pouring the slime...';
+    wpPreparing: Say.Caption := Busy;
+    wpFinished: begin Say.Caption := 'Done!' + #13#10#13#10 + 'Open your music program, rescan plugins, put Slimehedron on an instrument track and press play.'; WizardForm.NextButton.Caption := 'Close'; end;
+  end;
+end;
+
+{ still open in a DAW: say so right here, and Install stays there to try again }
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := (CurPageID <> wpWelcome) or WizardSilent or not PluginInUse();
+  if not Result then Say.Caption := Busy;
 end;

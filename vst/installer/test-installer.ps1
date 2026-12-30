@@ -37,5 +37,13 @@ try {
   Remove-Item $cf -Recurse -Force; $code=Run $setup
   Check ($code -eq 0 -and (Test-Path $dll) -and (Get-FileHash "$cf\MTS-ESP\LIBMTS.dll").Hash -eq (Get-FileHash "$zip\MTS-ESP\LIBMTS.dll").Hash) 'a pc that never had it: plugin and MTS-ESP go in'
   $null=Run ((Get-ItemProperty $key).UninstallString.Trim('"')); Check (!(Test-Path $pl)) 'and out again'
+
+  # and by hand: every page seen and clicked, on a desktop of its own (Flah 2026-12-30: "it has two insall pages")
+  function Walk { & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\walk.ps1" $setup "$T\walk" @args }
+  $w=@(Walk); $pages=@($w | Where-Object { $_ -match '^page.*\[' }); $w | ForEach-Object { "        $_" }
+  Check ($pages.Count -eq 2 -and $pages[0] -like '*Read the terms*`[Install`]*' -and $pages[1] -like '*Done!*`[Close`]*' -and $w[-1] -eq 'exit 0' -and (Test-Path $dll)) 'clicked through: one Install, one Close, and it is in'
+  $w=@(Walk -Lock $dll); $pages=@($w | Where-Object { $_ -match '^page.*\[' }); $w | ForEach-Object { "        $_" }
+  Check ($pages.Count -eq 3 -and $pages[1] -like '*is open in your music program*`[Install`]*' -and $pages[2] -like '*Done!*' -and $w[-1] -eq 'exit 0') 'open in a DAW: it says so on the same page, and Install works once the DAW is closed'
+  $null=Run ((Get-ItemProperty $key).UninstallString.Trim('"')); Check (!(Test-Path $pl)) 'and out again'
 } finally { Start-Sleep 1; if(Test-Path $key){Remove-Item $key -Recurse -Force}; Remove-Item $T -Recurse -Force -ErrorAction SilentlyContinue }
 if($script:bad){"$($script:bad) FAILURE(S)";exit 1}; 'the installer works'; exit 0
