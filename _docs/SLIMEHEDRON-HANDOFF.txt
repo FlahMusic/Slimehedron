@@ -2208,6 +2208,11 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     Shipped beside the old ones: slimehedron-fm1-NEW(.WILD).fwsc, INSTALL-NEW*.bat (install-page.py, port 8767), in the LAB too.
     The SLOOP builds and fm1/firmware are frozen until Flah has tried NEW on a real FM-1; then: NEW takes the plain names, the
     LAB default moves, fm1/firmware, host/gen-kits.js and LICENSE.txt section 4's second half go (floatify.py moves to fm1/app).
+  - 2026-12-30: the installer is back (Flah: "can u make an exe installer"; replaces 2026-12-14's zip only). vst/installer/
+    slimehedron.iss (Inno Setup 6.7.3) packs target/zip's files into downloads/Slimehedron-Setup.exe; the zip stays. Its
+    uninstaller is in C:\Program Files\Slimehedron now, and December's in the VST3 folder goes. It stops when a DAW has the
+    plugin open. test-installer.ps1 runs a test build of the same script in a temp folder; the real paths and the admin
+    step have not been run by a machine. Unsigned: a downloaded copy gets Windows' "protected your PC" box.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

@@ -55,6 +55,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the plugin's window (`vst/slimehedron-plugin/ui/index.html`): its look, labels, tabs | dev-vstlook (~1 min with cargo; no server: it serves the page as the plugin does, at 1440x900 and 960x620). `VSTLOOK_PAGE=<file>` checks another copy of the page (how it was sabotaged). |
 | the band slimes, hints, keyboard, DAW tab and GPU slime in the plugin's window (`ui/goo.js`, ADR 0024) | dev-vstband (~40 s with cargo). `VSTBAND_PAGE=<file>` checks a sabotaged copy. |
 | the plugin's outputs, MIDI in / out, MIDI files, the clap-wrapper patch | `cargo test -p slimehedron-core studio`, `cargo test -p slimehedron-plugin`, then the built VST3 as a DAW sees it: `slimehedron-vst3-test.exe` (make-zip.cmd runs it; it opens a window for 3 s) |
+| the plugin's installer (`vst/installer/slimehedron.iss`) | `vst/installer/test-installer.ps1` (make-zip.cmd runs it; no window, no admin, its own temp folder) |
 | the plugin's goo or audio thread | `cargo test the_goo_` in `vst/` (the old goo's fingerprint, and the goo spread over the blocks bit for bit); `cargo run --release --example full_bench` (old against new, block by block, 128-sample buffers, a full tank). |
 
 Not a check: `dev-bench` measures the live site beside others (needs the internet).

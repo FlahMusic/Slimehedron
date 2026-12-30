@@ -1,6 +1,6 @@
 # Slimehedron: where things live
 
-**Just want the builds?** `downloads/`: `Slimehedron-VST3.zip` (the plugin) and `FM-1/` (the firmware, normal and WILD, each also rebuilt as NEW,
+**Just want the builds?** `downloads/`: `Slimehedron-Setup.exe` (the plugin; `Slimehedron-VST3.zip` is the same by hand) and `FM-1/` (the firmware, normal and WILD, each also rebuilt as NEW,
 each with a double-click installer).
 
 | Folder | What is in it |
@@ -9,7 +9,7 @@ each with a double-click installer).
 | `minis/` `kits/` `fonts/` `vendor/` `teachers/` | the site's slime pictures, drum kit pictures, font (the plugin builds it in too), 3D library, teachers' page |
 | `downloads/` | the newest plugin and FM-1 builds. The one place builds go |
 | `fm1-lab/` | the web page that plays the FM-1 firmware. Keeps the newest builds only; older ones are in git history |
-| `vst/` | the plugin's code. `make-zip.cmd` builds the zip. `vst/target/` is a build cache, safe to delete |
+| `vst/` | the plugin's code. `make-zip.cmd` builds the zip and the installer. `vst/target/` is a build cache, safe to delete |
 | `fm1/` | the FM-1 firmware's code and its checks. They build in Linux (WSL, `~/fm1w`) and delete their own recordings |
 | `app/` | a wrapper for a phone app, parked since July 2026 |
 | `_docs/` | notes: this map, the handoff, decisions, specs, research, art rules |

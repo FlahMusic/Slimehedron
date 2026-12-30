@@ -1,9 +1,9 @@
 @echo off
-rem FOR THE AGENT, not for Flah: builds Slimehedron.vst3, checks it like a DAW would (the test host), then packages
-rem downloads\Slimehedron-VST3.zip at the repo root, which the site publishes. No installer (Flah 2026-12-14: an unsigned
-rem exe gets Windows' "protected your PC" box; a zip copied in by hand never does). The zip mirrors
-rem C:\Program Files\Common Files: README.txt, VST3\Slimehedron.vst3, MTS-ESP\LIBMTS.dll.
-rem Needs Rust, CMake and Visual Studio's C++ tools.
+rem FOR THE AGENT, not for Flah: builds Slimehedron.vst3, checks it like a DAW would (the test host), then packages it
+rem twice from the same files (target\zip) into downloads\ at the repo root, which the site publishes:
+rem   Slimehedron-Setup.exe   the installer (installer\slimehedron.iss), tested by installer\test-installer.ps1
+rem   Slimehedron-VST3.zip    to copy in by hand; it mirrors C:\Program Files\Common Files
+rem Needs Rust, CMake, Visual Studio's C++ tools and Inno Setup 6 (winget install JRSoftware.InnoSetup).
 setlocal
 cd /d "%~dp0"
 cmake -S vst3 -B target\vst3 -A x64 -Wno-dev || goto :fail
@@ -25,7 +25,14 @@ copy /Y installer\README.txt %STAGE%\README.txt >nul || goto :fail
 
 if not exist ..\downloads mkdir ..\downloads
 powershell -NoProfile -Command "Compress-Archive -Force -Path 'target\zip\*' -DestinationPath '..\downloads\Slimehedron-VST3.zip'" || goto :fail
-echo made downloads\Slimehedron-VST3.zip
+
+set ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
+if not exist "%ISCC%" set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
+set VER=
+for /f "tokens=2 delims== " %%v in ('findstr /b /c:"version = " Cargo.toml') do set VER=%%~v
+"%ISCC%" /Q /DAppVersion=%VER% /O..\downloads installer\slimehedron.iss || goto :fail
+powershell -NoProfile -ExecutionPolicy Bypass -File installer\test-installer.ps1 || goto :fail
+echo made downloads\Slimehedron-Setup.exe and downloads\Slimehedron-VST3.zip
 exit /b 0
 
 :fail

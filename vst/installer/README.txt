@@ -1,7 +1,9 @@
 SLIMEHEDRON (VST3 instrument for Windows)
 =========================================
 
-Install (one drag):
+The easy way: Slimehedron-Setup.exe, from the same place as this zip, does all of this for you.
+
+Install by hand (one drag):
 
   1. Open C:\Program Files\Common Files in File Explorer.
   2. Drag the VST3 folder and the MTS-ESP folder from this zip into it.
@@ -35,9 +37,8 @@ MIDI:
   - Your keyboard plays it too: held notes, sustain pedal, pitch bend and mod wheel all work.
 
 Updating: drag the new VST3 folder in the same way and replace the old files. Close the DAW first.
-Removing: delete C:\Program Files\Common Files\VST3\Slimehedron.vst3.
+Removing: Settings > Apps > Slimehedron (VST3) if you used the Setup.exe. By hand: delete C:\Program Files\Common Files\VST3\Slimehedron.vst3.
 Old test build: if C:\Program Files\Common Files\CLAP\Slimehedron.clap is there, delete it (it shows up twice).
-Had the old Setup.exe version? Remove it in Settings > Apps first (Slimehedron (VST3)), then drag this one in.
 
 (c) 2026 FlahMusic. All rights reserved. Free to use; the music you make with it is yours.
 The full terms and the list of other people's parts are inside Slimehedron.vst3\Contents\Resources

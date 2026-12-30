@@ -6,6 +6,7 @@ const fresh=(what,file,src)=>{   /* no source commit after the build's own, and 
   const built=git('log','-1','--format=%H','--',file),later=built?git('log','--oneline',built+'..HEAD','--',...src):'never committed',open=git('status','--porcelain','--',...src);
   ok(!later&&!open,what+' is built from the newest source'+(later?' (since then: '+later.split('\n')[0].slice(0,70)+')':'')+(open?' (not committed: '+open.split('\n')[0]+')':''));};
 fresh('the plugin zip','downloads/Slimehedron-VST3.zip',['vst/slimehedron-core/src','vst/slimehedron-plugin/src','vst/slimehedron-plugin/ui','vst/vst3','vst/installer']);
+fresh('the plugin installer','downloads/Slimehedron-Setup.exe',['vst/slimehedron-core/src','vst/slimehedron-plugin/src','vst/slimehedron-plugin/ui','vst/vst3','vst/installer']);
 /* the FM-1 builds: a change can leave a file byte for byte the same (git would not record it), so the build script writes the
    sources' hash and each file's into fm1/BUILT.txt, compared here */
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex'),F=n=>path.join(R,'fm1',n),pick=(d,re)=>fs.readdirSync(F(d)).filter(n=>re.test(n)).map(n=>d+'/'+n);

@@ -6,8 +6,11 @@ showing the tank live. Spec and tracker: `_docs/specs/2026-12-09-vst3-studio/spe
 
 ## Install
 
-`downloads/Slimehedron-VST3.zip` from the site. No installer: an unsigned exe makes Windows say "protected your PC",
-and a zip never does (Flah 2026-12-14). Its `README.txt` says it in one line: drag the zip's `VST3` and `MTS-ESP`
+`downloads/Slimehedron-Setup.exe`: double-click, Install, done (Flah 2026-12-30: "can u make an exe installer"). It is
+unsigned, so a copy downloaded from the web gets Windows' "protected your PC" box (More info > Run anyway) until the
+plugin is signed. It leaves from Settings > Apps.
+
+Or `downloads/Slimehedron-VST3.zip`, by hand. Its `README.txt` says it in one line: drag the zip's `VST3` and `MTS-ESP`
 folders into `C:\Program Files\Common Files` (yes to admin, yes to merging). `MTS-ESP\LIBMTS.dll` is ODDSound's library,
 only needed for MIDI out's "MTS-ESP" tuning; skip it if Windows says it is already there.
 
@@ -19,7 +22,9 @@ Then in Studio One: rescan plugins, put **Slimehedron** (FlahMusic, VST3 instrum
 Steinberg's VST3 SDK and clap-wrapper, both MIT), loads it like a DAW does (`slimehedron-vst3-test`: sound, pitch,
 latency, the band on the host's clock, the window), then makes `downloads\Slimehedron-VST3.zip`, laid out like
 `Common Files`: `README.txt` (from `installer\README.txt`), `VST3\Slimehedron.vst3` (LICENSE.txt and THIRD-PARTY-NOTICES.txt inside its Resources; `tools/gen-notices.py` writes the second),
-`MTS-ESP\LIBMTS.dll` (from `installer\mts`). The site publishes it.
+`MTS-ESP\LIBMTS.dll` (from `installer\mts`). Then `installer\slimehedron.iss` (Inno Setup 6) packs the same files into
+`downloads\Slimehedron-Setup.exe`, and `installer\test-installer.ps1` installs and removes a test build of it in a temp
+folder, with no window and no admin. The site publishes both.
 
 The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its files live in
 `%LOCALAPPDATA%\Slimehedron\WebView2`.

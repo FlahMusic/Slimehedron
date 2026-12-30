@@ -34,6 +34,7 @@ WHERE IT STANDS (2026-12-29)
 Making it safe to sell, and hard to copy: BUILT, waiting on Flah's ears and a real FM-1. Nothing of it is pushed yet.
   1. Licence and borrowed parts: done. All rights reserved; five drum beats and the swing table are our own now; the borrowed
      pattern folder is out. The plugin zip is rebuilt with the new licence.
+     Since 2026-12-30 it also comes as an installer: downloads/Slimehedron-Setup.exe (same files as the zip).
   2. FM-1 rebuilt: done, called NEW. fm1/app/ stands on fm1-base (MPL-2.0, may be sold), read from
      "C:\flah plugins\FM1 LYRA\vendor\fm1-base" and never edited there. Same pages, moods, lessons and tank; our own sounds, drums,
      maths, screen and panel code. In downloads/FM-1 (normal and WILD, each with its own INSTALL .bat) and in the FM-1 LAB
@@ -46,7 +47,7 @@ Making it safe to sell, and hard to copy: BUILT, waiting on Flah's ears and a re
 NEEDS A HUMAN
   - Listen: the five new beats (pop, rock, disco, bossa, jazz) and the FM-1's new sounds. Which ones got worse?
   - Put NEW on the real FM-1 (downloads/FM-1/INSTALL-NEW-ON-FM1.bat). It has never run on one.
-  - Pick: normal or WILD.   - Try the plugin in a real music program.
+  - Pick: normal or WILD.   - Try the plugin in a real music program (downloads/Slimehedron-Setup.exe).
   - The repo is public, so anyone can read the code. Making it private may need a paid GitHub plan to keep the site up.
 
 KNOWN PROBLEMS
@@ -54,6 +55,7 @@ KNOWN PROBLEMS
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG
+  2026-12-30  plugin: a double-click installer, Slimehedron-Setup.exe, next to the zip; tested in a temp folder, not signed
   2026-12-29  FM-1 rebuild finished in the emulator: NEW and NEW WILD in downloads/FM-1 and the LAB; plugin zip rebuilt
   2026-12-29  own licence, own beats, own swing; the plugin's separate parts can no longer clip; FM-1 rebuild started
   2026-12-29  folders tidied; the FM-1 checks delete their own recordings; WILD versions of the site and the FM-1
