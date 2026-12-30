@@ -1,0 +1,27 @@
+# name | settings | bench arguments (bench.c)
+melody sound 0 |  | note 0 0 60
+melody sound 1 |  | note 0 1 60
+melody sound 2 |  | note 0 2 60
+melody sound 3 |  | note 0 3 60
+bass sound 0 |  | note 1 0 40
+bass sound 1 |  | note 1 1 40
+bass sound 2 |  | note 1 2 40
+bass sound 3 |  | note 1 3 40
+chords sound 0 |  | note 2 0 60
+chords sound 1 |  | note 2 1 60
+chords sound 2 |  | note 2 2 60
+chords sound 3 |  | note 2 3 60
+melody dry | SL_DRY=1 | note 0 0 72
+song, pop | SL_KIT=pop | song OUT 8 major 6 100 7
+song, rock | SL_KIT=rock | song OUT 8 major 6 100 7
+song, disco | SL_KIT=disco | song OUT 8 major 6 100 7
+song, bossa | SL_KIT=bossa | song OUT 8 major 6 100 7
+song, jazz | SL_KIT=jazz | song OUT 8 major 6 100 7
+song, samba | SL_KIT=samba | song OUT 8 major 6 100 7
+song, conga | SL_KIT=conga | song OUT 8 major 6 100 7
+song, march | SL_KIT=march | song OUT 8 major 6 100 7
+song, chip | SL_KIT=chip | song OUT 8 major 6 100 7
+song, beep | SL_KIT=beep | song OUT 8 major 6 100 7
+song, industrial | SL_KIT=industrial | song OUT 8 major 6 100 7
+song, full of slime | SL_FILL=0.9 | song OUT 8 major 6 100 7
+song, randomize | SL_RAND=80:80:80:80 | song OUT 8 hijaz 8 120 3

@@ -1,0 +1,22 @@
+e531cbbbec478f20  -16.91 dB  melody sine
+bbd380eb0ed8d6d9  -18.50 dB  melody triangle
+e11f63697fc7c2c5  -18.72 dB  melody saw
+6bd298d8777953bf  -14.88 dB  melody square
+d5e301c3734cef07  -17.31 dB  melody low note under
+b929408405364570  -17.65 dB  melody filter
+953aba660d557eb9  -15.87 dB  echo
+62c574c5ab89dc1c  -20.25 dB  no warmth
+25b46c614eb40df6  -13.92 dB  full warmth
+d602aa7ac49a4bf3  -18.50 dB  song, kit 0
+699ffe7e03c5dbfb  -17.90 dB  song, kit 1
+26221a732e4a6854  -16.72 dB  song, kit 2
+5bff458242c4dac8  -17.05 dB  song, kit 3
+629819cc28925600  -17.11 dB  song, kit 4
+f25a3222b2319704  -18.46 dB  song, kit 5
+2c41292b539a03b7  -18.28 dB  song, kit 6
+e8e8b3960e559efe  -18.42 dB  song, kit 7
+138e96f9e7a835e3  -18.65 dB  song, kit 8
+e7b39ce40b849681  -18.67 dB  song, kit 9
+d895e05f5fb9e85e  -17.43 dB  song, kit 10
+a210646feba5d117  -46.43 dB  song, separate outputs
+3e5548826e736755  -14.76 dB  song, 20 s

@@ -1,0 +1,26 @@
+8f25de0ecd00ed8f  melody sound 0
+f357e6c8222668f4  melody sound 1
+afe4ef40e29e0d2f  melody sound 2
+2ff09a53a9e0c048  melody sound 3
+372eb81c0a8a4867  bass sound 0
+75785a01e43e4988  bass sound 1
+f8329d04ceef73bb  bass sound 2
+52acd0582f41013b  bass sound 3
+9c60dab564cef82b  chords sound 0
+2d698fd7e5d5d88e  chords sound 1
+d2761a33e77d0e12  chords sound 2
+581e2c4936e2915a  chords sound 3
+15f936a4827d093b  melody dry
+3fe538c1a6ae1a08  song, pop
+2e2dfdd28545823b  song, rock
+efd6a00d85216e1e  song, disco
+88c6ba7284501f37  song, bossa
+4a14bc4e072c9ffe  song, jazz
+13ae8487bb0e95ec  song, samba
+2c701025ce7df9e3  song, conga
+f42e8fe9141f6a7e  song, march
+6be5b22d776e5830  song, chip
+3699c8f31caf3161  song, beep
+c77e00c05201a5f8  song, industrial
+bc5c7da8d738bfef  song, full of slime
+1708ed5c71e540b1  song, randomize
