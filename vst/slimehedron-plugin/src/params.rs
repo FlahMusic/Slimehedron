@@ -4,7 +4,7 @@
 use slimehedron_core::band::{self, tables::KIT_NAME};
 use slimehedron_core::music::scales::SCALES;
 use slimehedron_core::studio::seq::{Dir, Rows};
-use slimehedron_core::studio::{meter, midiout, ring, touched, Settings, BASS, CHORDS, DRUMS, MEL};
+use slimehedron_core::studio::{meter, midiout, range, ring, touched, Settings, BASS, CHORDS, DRUMS, MEL};
 use slimehedron_core::web::BqType;
 
 #[derive(Clone, Copy)]
@@ -35,6 +35,8 @@ pub const ID_MIDI_TUNE: u32 = 82;
 pub const OUTS: &[&str] = &["one mix", "separate parts"];
 /// how fast the reese beats: shown and typed in Hz
 pub const ID_BEAT: u32 = 89;
+/// the ends of the effects' ranges (`range::hz`): shown and typed in Hz
+pub const RANGE_IDS: std::ops::RangeInclusive<u32> = 90..=95;
 pub const BASSES: &[&str] = &["round", "reese"];
 pub const WAVES: &[&str] = &["sine", "triangle", "sawtooth", "square", "random"];
 pub const FILTS: &[&str] = &["lowpass", "highpass", "bandpass", "notch"];
@@ -178,6 +180,13 @@ pub fn table() -> &'static [P] {
             // ---- the bass
             p!(88, "bass sound", "sound", 0.0, 1.0, 0.0, Kind::Enum(BASSES), 0, |s| f(s.reese), |s, v| s.reese = b(v)),
             p!(ID_BEAT, "beat speed", "sound", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.beat, |s, v| s.beat = v),
+            // ---- where each effect works: its low and its high end
+            p!(90, "echo from", "effect ranges", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.fx_lo[0], |s, v| s.fx_lo[0] = v),
+            p!(91, "echo up to", "effect ranges", 0.0, 1.0, 1.0, Kind::Float, 0, |s| s.fx_hi[0], |s, v| s.fx_hi[0] = v),
+            p!(92, "room from", "effect ranges", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.fx_lo[1], |s, v| s.fx_lo[1] = v),
+            p!(93, "room up to", "effect ranges", 0.0, 1.0, 1.0, Kind::Float, 0, |s| s.fx_hi[1], |s, v| s.fx_hi[1] = v),
+            p!(94, "warmth from", "effect ranges", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.fx_lo[2], |s, v| s.fx_lo[2] = v),
+            p!(95, "warmth up to", "effect ranges", 0.0, 1.0, 1.0, Kind::Float, 0, |s| s.fx_hi[2], |s, v| s.fx_hi[2] = v),
             // ---- the outputs
             p!(86, "outputs", "outputs", 0.0, 1.0, 0.0, Kind::Enum(OUTS), 0, |s| f(s.split), |s, v| s.split = b(v)),
         ]
@@ -205,6 +214,7 @@ pub fn text(p: &P, v: f64) -> String {
             }
         }
         Kind::Float if p.id == ID_BEAT => format!("{:.2} Hz", ring::beat_hz(v)),
+        Kind::Float if RANGE_IDS.contains(&p.id) => { let h = range::hz(v); if h < 1000.0 { format!("{h:.0} Hz") } else { format!("{:.1} kHz", h / 1000.0) } }
         Kind::Float => format!("{:.0}%", 100.0 * (v - p.min) / (p.max - p.min).max(1e-9)),
     }
 }
@@ -221,6 +231,12 @@ pub fn parse(p: &P, t: &str) -> Option<f64> {
         Kind::Enum(names) => names.iter().position(|n| n.eq_ignore_ascii_case(t)).map(|i| i as f64).or_else(|| t.parse().ok()),
         Kind::Int => t.parse().ok(),
         Kind::Float if p.id == ID_BEAT => t.to_lowercase().trim_end_matches("hz").trim().parse::<f64>().ok().filter(|h| *h > 0.0).map(|h| ((h / 0.1).log10() / 2.0).clamp(0.0, 1.0)),
+        Kind::Float if RANGE_IDS.contains(&p.id) => {
+            let t = t.to_lowercase();
+            let t = t.trim().trim_end_matches("hz").trim_end();
+            let (t, k) = match t.strip_suffix('k') { Some(x) => (x, 1000.0), None => (t, 1.0) };
+            t.trim().parse::<f64>().ok().filter(|h| *h > 0.0).map(|h| range::place(h * k))
+        }
         Kind::Float => t.trim_end_matches('%').trim().parse::<f64>().ok().map(|x| p.min + x / 100.0 * (p.max - p.min)),
     }
 }
@@ -234,6 +250,13 @@ mod tests {
         assert_eq!((text(p, 0.0), text(p, 0.5), text(p, 1.0)), ("0.10 Hz".into(), "1.00 Hz".into(), "10.00 Hz".into()));
         for (t, hz) in [("2.5 Hz", 2.5), ("0.4", 0.4), ("50hz", 10.0)] { assert!((ring::beat_hz(parse(p, t).unwrap()) - hz).abs() < 1e-9, "{t}"); }
         assert!(parse(p, "-1").is_none() && parse(p, "x").is_none());
+    }
+    #[test]
+    fn an_effects_range_is_said_and_typed_in_hz() {
+        let p = by_id(90).unwrap().1;
+        assert_eq!((text(p, 0.0), text(p, 0.5), text(p, 1.0)), ("20 Hz".into(), "632 Hz".into(), "20.0 kHz".into()));
+        for (t, hz) in [("250 Hz", 250.0), ("1.5k", 1500.0), ("3 kHz", 3000.0), ("90000", 20000.0), ("80", 80.0)] { assert!((range::hz(parse(p, t).unwrap()) / hz - 1.0).abs() < 1e-9, "{t}"); }
+        assert!(parse(p, "0").is_none() && parse(p, "hz").is_none());
     }
     #[test]
     fn every_param_round_trips_and_ids_are_unique() {

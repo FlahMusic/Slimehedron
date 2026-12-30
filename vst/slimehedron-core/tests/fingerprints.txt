@@ -20,5 +20,6 @@ e7b39ce40b849681  -18.67 dB  song, kit 9
 d895e05f5fb9e85e  -17.43 dB  song, kit 10
 a210646feba5d117  -46.43 dB  song, separate outputs
 be6e9614831e9fca  -18.14 dB  reese bass
+475299d8aa73aafe  -16.75 dB  effect ranges
 62b21ccdebceeef7  -20.61 dB  rings on the sound
 3e5548826e736755  -14.76 dB  song, 20 s

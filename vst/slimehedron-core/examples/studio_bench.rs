@@ -13,6 +13,7 @@ fn main() {
     if off.contains("drums") { st.s.drums_on = false; }
     if off.contains("band") { st.s.band_on = false; }
     if off.contains("tank") { st.s.auto_notes = false; }
+    if std::env::var("RANGES").is_ok() { st.s.fx_lo = [0.3; 3]; st.s.fx_hi = [0.7; 3]; }
     st.changed();
     let (mut l, mut r) = (vec![0f32; 512], vec![0f32; 512]);
     let mut out = Vec::with_capacity(512);

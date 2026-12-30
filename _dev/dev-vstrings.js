@@ -9,6 +9,7 @@
 //    5. keys: arrows on a ring, Delete takes it off
 //    6. every knob's words are whole, knobs are at least 44 px, no page errors
 //    7. the bass's beat knob shows with the reese only, in Hz
+//    8. the range of an effect: each handle, the bar between, back to everything
 //  What the sound does with a ring: cargo test -p slimehedron-core --test ring. Needs cargo and Playwright; ~20 s.
 //  VSTRINGS_JS=<file> checks a sabotaged rings.js. Run from the project root: node _dev/dev-vstrings.js
 // ============================================================================================
@@ -62,6 +63,12 @@ const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.head
   await p.evaluate(()=>[...document.querySelectorAll('#pages .seg button')].find(b=>b.textContent==='reese').click());await settle();await p.locator('.kb[data-id="89"]').scrollIntoViewIfNeeded();const b1=await beat();
   await p.locator(kb(89)).focus();await p.keyboard.press('ArrowUp');await settle();const b2=await beat();
   ok(b0===''&&b1==='1.0 Hz'&&b2==='1.3 Hz'&&S().p[88]===1,tag+`7. the reese's beat: hidden, then ${b1}, an arrow up ${b2}`);await p.screenshot({path:path.join(os.tmpdir(),`vstreese-${w}.png`)});
+  // 8. where an effect works: a handle dragged, the bar dragged, back to everything (its page is mix; not run yet when it was written)
+  await p.evaluate(()=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent==='mix').click());await settle();const row=p.locator('.range').first();await row.scrollIntoViewIfNeeded();const say=()=>row.locator('span').innerText(),s0=await say();
+  const bx=await row.locator('.bar').boundingBox(),drag=async(a,b)=>{await p.mouse.move(bx.x+bx.width*a,bx.y+bx.height/2);await p.mouse.down();await p.mouse.move(bx.x+bx.width*b,bx.y+bx.height/2,{steps:6});await p.mouse.up();await settle();};
+  await drag(0,.4);const lo=S().p[90];await drag(1,.8);const hi=S().p[91];await drag(.6,.7);const both=[S().p[90],S().p[91]],s1=await say();await p.screenshot({path:path.join(os.tmpdir(),`vstrange-${w}.png`)});
+  await row.locator('.bar').dblclick();await settle();const s2=await say();
+  ok(s0==='everything'&&Math.abs(lo-.4)<.03&&Math.abs(hi-.8)<.03&&Math.abs(both[0]-.5)<.04&&Math.abs(both[1]-.9)<.04&&/ to /.test(s1)&&s2==='everything',tag+`8. an effect's range: ${s0}, ${s1}, ${s2} (${[lo,hi,...both].map(x=>x.toFixed(2))})`);
   // each page with knobs: whole words, big enough, and the tray came along
   for(const t of ['sound','mix']){await p.evaluate(t=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent===t).click(),t);await p.waitForTimeout(80);
    const q=await p.evaluate(()=>{const v=[...document.querySelectorAll('.kb')].filter(e=>e.checkVisibility());return {n:v.length,small:v.filter(e=>e.firstChild.getBoundingClientRect().width<60).length,cut:v.filter(e=>[...e.querySelectorAll('b,span')].some(s=>s.getBoundingClientRect().width>e.getBoundingClientRect().width+.5)).map(e=>e.textContent),tray:document.getElementById('tray').checkVisibility(),side:document.getElementById('pages').scrollWidth-document.getElementById('pages').clientWidth};});

@@ -39,8 +39,7 @@ until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-id
   4. kid demos in learn: tones as bars, a narrowing filter   not started: needs browser tests, and Flah is gaming (no GPU work until they say)
      (its branch, idea-4-kid-demos, only holds the damaged-save fix and dev-badsave)
   5. a low/high range on every effect, plugin
-     half done (idea-5-effect-ranges): the sound works and is measured (studio/range.rs, tests/range.rs). Still to do: params 90-95 (low and
-     high of echo, room, warmth, shown in Hz), a two-handle bracket in the window, a fingerprint line, the processor cost, glossary, SUITES
+     done but for its window test (idea-5-effect-ranges): run dev-vstrings and dev-vstlook when Flah is done gaming, look at the mix page
   6. sines side by side, odd left and even right, plugin and FM-1
      (noizyboi already built the sine stack for the FM-1: src/dsp/nz_tones.c in its folder. Use that one, don't build a second)
   7. a simple face and a full face on one patch, plugin: ask Flah before the look changes

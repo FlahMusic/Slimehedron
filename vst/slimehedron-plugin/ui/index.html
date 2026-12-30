@@ -194,6 +194,11 @@ button:active{transform:scale(.95)}button.on{background:var(--aqua);color:#0d3a5
 .kb .face{fill:url(#kbGlass);stroke:#fff;filter:drop-shadow(0 3px 4px rgba(24,64,120,.38))}
 .kb .track{stroke:rgba(60,120,180,.2)}.kb .val{stroke:#3fa9dc}.kb .hand{stroke:#1f5f8f;stroke-width:4;stroke-linecap:round}
 .kb path{fill:none;stroke-width:5;stroke-linecap:round}.kb .rg{stroke-width:5}.kb .hit{fill:transparent;stroke:none;cursor:ns-resize}.kb .tip{stroke:#fff;stroke-width:2;cursor:ns-resize}
+#ranges .ends{display:flex;justify-content:space-between;margin:0 8px 0 62px;font-size:11px;color:var(--ink-soft)}
+.range{display:grid;grid-template-columns:54px 1fr;column-gap:8px;align-items:center}.range b{font-size:13px}.range span{grid-column:2;text-align:center;font-size:11px;line-height:14px;font-weight:700;color:var(--ink-soft);font-variant-numeric:tabular-nums;margin:-4px 0 6px}
+.range .bar{position:relative;height:36px;margin:0 12px;touch-action:none;cursor:ew-resize}.range .bar::before{content:'';position:absolute;left:0;right:0;top:15px;height:6px;border-radius:3px;background:rgba(60,120,180,.2)}
+.range i{position:absolute;top:15px;height:6px;border-radius:3px;background:#3fa9dc}
+.range u{position:absolute;top:7px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:linear-gradient(#fff,#d9eefb);border:1px solid #fff;box-shadow:0 2px 4px rgba(24,64,120,.4);outline:none}.range u:focus-visible{box-shadow:0 0 0 3px rgba(47,159,216,.55)}
 .kb .now{fill:#fff;stroke:#1f5f8f;stroke-width:2;pointer-events:none}
 body.arming .kb{background:rgba(255,255,255,.75);box-shadow:0 0 0 2px rgba(63,169,220,.4)}.kb.want{background:var(--lime)!important;box-shadow:0 0 0 3px #6fbf2e!important}
 #tray{margin:0 0 4px;padding:8px 8px 6px;border-radius:18px;background:rgba(255,255,255,.55)}
@@ -655,6 +660,7 @@ function fmt(p,v){
   if(p.id===1){const k=Math.round(v);return NOTE[k%12]+(Math.floor(k/12)-1);}
   if(p.kind==='int')return String(Math.round(v));
   if(p.id===89)return (0.1*Math.pow(100,v)).toFixed(v<.5?2:1)+' Hz';
+  if(p.id>=90&&p.id<=95){const h=20*Math.pow(1000,v);return h<1000?Math.round(h)+' Hz':(h/1000).toFixed(1)+' kHz';}
   return Math.round(100*(v-p.min)/(p.max-p.min))+'%';}
 function control(p){
   const row=document.createElement('div');row.className='row';
@@ -774,6 +780,26 @@ function triWidget(){const w=document.createElement('div');w.innerHTML='<h3>who 
   svg.addEventListener('pointerup',up);svg.addEventListener('lostpointercapture',up);
   svg.addEventListener('dblclick',()=>{setXY(50,57);up();});
   extraPainters.push(()=>{const a=ST.p[53],b=ST.p[54],g=ST.p[55],s=a+b+g||1;kn.setAttribute('cx',(a*T[0]+b*L[0]+g*R[0])/s);kn.setAttribute('cy',(a*T[1]+b*L[1]+g*R[1])/s);});
+  return w;}
+// WHERE EACH EFFECT WORKS (spec 2026-12-30, idea 5): a bar from low to high, a handle at each end of what the effect touches.
+// Drag a handle, or the bar between them to move both. Double click: all of it again. The engine's side: studio/range.rs
+function rangesWidget(){const w=document.createElement('div');w.id='ranges';w.innerHTML='<h3>where each effect works</h3><div class="ends"><span>low notes</span><span>high notes</span></div>';
+  [['echo',90,91],['room',92,93],['warmth',94,95]].forEach(([n,lo,hi])=>{if(!BYID[lo])return;const r=document.createElement('div');r.className='range';
+    r.innerHTML=`<b>${n}</b><div class="bar"><i></i><u role="slider" tabindex="0"></u><u role="slider" tabindex="0"></u></div><span></span>`;
+    const bar=r.children[1],[fill,a,b]=bar.children,say=r.children[2],GAP=.06,at=[lo,hi],h=[a,b];let G=null;
+    const v=i=>ST.p[at[i]],put=(i,x)=>{x=cl01(i?Math.max(x,v(0)+GAP):Math.min(x,v(1)-GAP));held[at[i]]={v:x};setP(at[i],x);};
+    const px=e=>{const q=bar.getBoundingClientRect();return cl01((e.clientX-q.left)/q.width);},let_go=()=>{G=null;setTimeout(()=>{if(!G)held[lo]=held[hi]=null;},300);};
+    bar.addEventListener('pointerdown',e=>{if(e.button||!ST)return;const x=px(e),da=Math.abs(x-v(0)),db=Math.abs(x-v(1)),wide=bar.offsetWidth,near=22/wide;
+      const i=Math.min(da,db)<near?(da<db?0:1):x>v(0)&&x<v(1)&&v(1)-v(0)<.98?2:da<db?0:1;G={i,x,a:v(0),b:v(1)};try{bar.setPointerCapture(e.pointerId);}catch(z){}if(i<2)h[i].focus({preventScroll:true});});
+    bar.addEventListener('pointermove',e=>{if(!G)return;const d=px(e)-G.x;if(!d&&!G.on)return;G.on=1;
+      if(G.i<2)put(G.i,(G.i?G.b:G.a)+d);else{const m=Math.max(-G.a,Math.min(1-G.b,d));for(const [id,x] of [[lo,G.a+m],[hi,G.b+m]]){held[id]={v:x};setP(id,x);}}});
+    bar.addEventListener('pointerup',let_go);bar.addEventListener('lostpointercapture',let_go);
+    bar.addEventListener('dblclick',()=>{setP(lo,0);setP(hi,1);let_go();});
+    h.forEach((el,i)=>{el.setAttribute('aria-label',n+(i?' works up to':' works from'));el.addEventListener('keydown',e=>{const d={ArrowUp:.03,ArrowRight:.03,ArrowDown:-.03,ArrowLeft:-.03}[e.key];if(d){e.preventDefault();put(i,v(i)+d);let_go();}});});
+    const paint=()=>{const x=v(0),y=v(1);fill.style.left=x*100+'%';fill.style.right=(1-y)*100+'%';a.style.left=x*100+'%';b.style.left=y*100+'%';
+      const t=[fmt(BYID[lo],x),fmt(BYID[hi],y)];h.forEach((el,i)=>{el.setAttribute('aria-valuenow',Math.round(v(i)*100));el.setAttribute('aria-valuetext',t[i]);});
+      say.textContent=x<=0&&y>=1?'everything':x<=0?'up to '+t[1]:y>=1?t[0]+' and up':t[0]+' to '+t[1];};
+    painters[lo]=painters[hi]=paint;w.appendChild(r);});
   return w;}
 function stripsWidget(){const w=document.createElement('div');w.innerHTML='<h3>mixer</h3><div id="strips"></div>';const g=w.querySelector('#strips');
   [['melody','/logo.png',56],['drums','/mix-drum.png',59],['bass','/mix-bass.png',62],['chords','/mix-keys.png',65]].forEach(([name,img,id])=>{
@@ -944,7 +970,7 @@ async function build(){
   extraPainters.push(()=>{const v=ST.p[88]>=.5?'':'none';if(bass[1].style.display!==v)bass[1].style.display=v;});
   const b1=sec.band.children[1];sec.band.insertBefore(kitsWidget(),b1);sec.band.insertBefore(chipsWidget([40,41,43,49]),b1);sec.band.insertBefore(padWidget(),b1);
   pageOf.grid.appendChild(gridWidget());
-  pageOf.mix.appendChild(triWidget());pageOf.mix.appendChild(stripsWidget());
+  pageOf.mix.appendChild(rangesWidget());pageOf.mix.appendChild(triWidget());pageOf.mix.appendChild(stripsWidget());
   pageOf.sequencer.appendChild(seqWidget());
   pageOf.midi.appendChild(dawWidget());
   let narrow=null,cur='sound';

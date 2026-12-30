@@ -58,6 +58,7 @@ fn patches() -> Vec<(String, Set, f64, bool, &'static [(f64, u8, f32)])> {
     for k in 0..11 { v.push((format!("song, kit {k}"), Box::new(move |s| s.kit = k), 6.0, true, &[])); }
     v.push(("song, separate outputs".into(), Box::new(|s| s.split = true), 6.0, true, &[]));
     v.push(("reese bass".into(), Box::new(|s| s.reese = true), 6.0, true, &[]));
+    v.push(("effect ranges".into(), Box::new(|s| { s.dly = 0.3; s.warm = 0.7; s.fx_lo = [0.4, 0.5, 0.3]; s.fx_hi = [0.8, 0.9, 0.6] }), 6.0, true, &[]));
     v.push(("rings on the sound".into(), Box::new(|s| { s.lead.wave = 2; s.lead.cut = 0.4; s.wobble = 4; s.rings.set(5, 0, 0.4); s.rings.set(0, 2, 0.6); s.rings.set(9, 3, 0.8); s.rings.set(8, 0, -0.3) }), 6.0, true, &[]));
     v.push(("song, 20 s".into(), Box::new(|_| {}), 20.0, true, &[]));
     v
