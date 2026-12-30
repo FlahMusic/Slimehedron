@@ -18,6 +18,8 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **The big one**: the first beat of a cycle, in learn's words (the downbeat; sam). **Drone**: the home note and its fifth held under a tune.
 - **Scale sheet** (ADR 0018, `#scaleSheet`): every key and scale, opened from the header's chord chip, in play and studio.
 - **Learn** (FM-1): HOME's third set of knobs (lesson, names, scale, notes): it plays, the keys answer.
+- **Inside a sound** (learn, `insideUnit`): six **whistles** (the tones one note is made of) painted as bars; its part 2 squeezes a **light** (a filter) over them
+  until one is left. Not the plugin's **Eight tones**.
 - **Tools**: four standalone windows (metronome, circle of fifths, chords, drum machine): full-screen toys that borrow
   studio's live controls, with the borrowed panel under "more".
 - **Vibes / advanced** (ADR 0016): the two sets of controls. Vibes is the default (moods and the vibe pad); advanced is every

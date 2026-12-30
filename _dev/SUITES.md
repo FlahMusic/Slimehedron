@@ -21,6 +21,8 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the page slimes' pictures or their hops (squish, cheer, beat bounce) | dev-squash (each picture's feet: on one line, never sunk, still on a squash; read from the PNGs' pixels), dev-decor, dev-crowding |
 | the triangle mixer | dev-trimix (the knob lands where you press, a tile not a sticker, by the sound column, off the buttons) |
 | the header / transport / any control's size | dev-phonefit (Safari's real phone heights, 320 wide, the iPhone's bars, open panels, landscape phones up to 932 wide: the tank tall and clear, the keybed up), dev-decor (mascots whole, off the tank), dev-topbar, dev-a11y, dev-devices, dev-phone, dev-surface, dev-crowding |
+| Inside a Sound, the tones and the filter (idea 4) | dev-inside (~60 s; heard at the output; SAB=flat / skip / open / quick / thin / hang / nokeys) |
+| the tape effect, the site's low end | dev-tape (~20 s; SAB=late), then dev-bassmix, dev-mix |
 | anything saved in the browser (a new `localStorage` key, reading one) | dev-badsave |
 | play mode, the tank gestures, auto-notes | dev-hands, dev-ux, dev-firsttouch, dev-firstfive, dev-controls, dev-guide |
 | the impossible shapes (Mobius, Klein, torus, Penrose: `IMP_NAMES`, seams, floating bars, Shepard steps, their 3D drawing) | dev-impossible (~4 min: the glue ball by ball, both sides of a bar, the stairwell, a lap of whole octaves, 20 s busy flat and 3D, taps on the drawing, the menu and a song file; `SAB=noglue/noflip/onesided/stairwell/noshep` each turn it red) |

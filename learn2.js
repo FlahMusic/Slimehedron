@@ -197,6 +197,14 @@ const LANG={
     jam_key:'Every note here belongs to the scale.',   // seven notes: "no wrong note" would be a lie
     jam_tally:'{n} notes',
     jam_done:'all done',
+    u_inside:'Inside a Sound', u_insideSub:'six whistles make one note',
+    in_do:'Paint the bars with your finger. Each bar is a whistle. Tall is loud.',
+    in_bar:'whistle {n}',
+    in_name:'Every sound is a stack of whistles. How loud each one is makes a flute a flute and a buzz a buzz.',
+    u_whistle:'Catch a Whistle', u_whistleSub:'squeeze a sound down to one whistle',
+    wh_do:'Slide side to side. Slide down to squeeze the light until you hear one whistle.',
+    wh_tally:'{n} of 6', wh_pad:'the light: left and right move it, up and down open and squeeze it',
+    wh_name:'That is a FILTER: it lets some of a sound through and hides the rest.',
     jam_name:'You made that up: that is IMPROVISING. The low note that never stops is a DRONE. Players in India make up tunes over one.',
     u_rjam:'Your Turn: Drums',
     u_rjamSub:'make up your own beat \u2014 improvising',
@@ -657,6 +665,8 @@ const UNITS=[
   {id:'brightdark', title:'u_brightdark', sub:'u_brightdarkSub', tier:'lesson', block:'c', run:brightDarkUnit, tint:'#f5b8c8', use:[0,1,2,3,4,5,6]},
   {id:'intervals',  title:'u_intervals',  sub:'u_intervalsSub',  tier:'part', run:intervalUnit,   tint:'#bfe0f5', use:[0,1,2,3,4,5,6]},
   {id:'chords',     title:'u_chords',     sub:'u_chordsSub',     tier:'lesson', block:'c', part2:'intervals', run:chordUnit,      tint:'#d4c4f5', use:[0,1,2,3,4,5,6]},
+  {id:'inside',     title:'u_inside',     sub:'u_insideSub',     tier:'lesson', block:'c', part2:'whistle', run:insideUnit, tint:'#a6c8ff'},
+  {id:'whistle',    title:'u_whistle',    sub:'u_whistleSub',    tier:'part', run:whistleUnit,    tint:'#a6c8ff'},
   // ---- between the keys: the same ideas, other tunings ----
   {id:'between', title:'u_between', sub:'u_betweenSub', tier:'lesson', block:'g', part2:'rast', run:betweenUnit, tint:'#c4a9f5'},
   {id:'rast', title:'u_rast', sub:'u_rastSub', tier:'part', run:rastUnit, tint:'#c4a9f5'},
@@ -1941,6 +1951,96 @@ function melodyUnit(){
 // whatever they like over the same groove. Orff takes the F and B bars off the instrument so that
 // nothing a child plays can sound wrong -- the tank is already scale-locked, so that is free here.
 // Nothing is scored, nothing is compared to the call, and the child leaves when they want to.
+// ================================================================================================
+//  INSIDE A SOUND (Flah 2026-12-30, idea 4). One note is a stack of whistles, one, two, three ... six times as fast. Part one:
+//  paint how loud each is. Part two: a light over the same six, squeezed until one whistle is left, which is what a filter does.
+//  A bar's height IS that whistle's loudness, in both (dev-inside reads it back from the speakers). No score: they are toys.
+// ================================================================================================
+const TN=6;
+function toneStack(){
+  const out=AC.createGain();out.gain.value=0;out.connect(master||AC.destination);
+  let f0=freqFromCents(0);while(f0>230)f0/=2;while(f0<115)f0*=2;                 // low enough that the sixth is still a soft whistle
+  const v=Array.from({length:TN},(_,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f0*(i+1);g.gain.value=0;
+    o.connect(g);g.connect(out);o.start();return {o,g};});
+  const LOUD=0.3,to=(p,x,t,tc)=>{p.cancelScheduledValues(t);p.setTargetAtTime(x,t,tc);};
+  return {f0,
+    // six loudnesses, 0..1. Many together are turned down so that a full stack is no louder than one whistle; floor: how quiet a lone faint one stays
+    set(a,floor){const p=Math.max(floor,Math.hypot(...a));a.forEach((x,i)=>to(v[i].g.gain,x/p,AC.currentTime,.015));},
+    on(){const t=AC.currentTime;v.forEach((w,i)=>to(w.o.frequency,f0*(i+1),t,.004));to(out.gain,LOUD,t,.02);},
+    off(){to(out.gain,0,AC.currentTime,.12);},
+    // the same stack on four notes: the tune moves, the sound stays yours
+    tune(){const t=AC.currentTime+.05;out.gain.cancelScheduledValues(t);[1,1.25,1.5,2].forEach((r,k)=>{const at=t+k*.26;
+      out.gain.setTargetAtTime(0,at,.012);out.gain.setTargetAtTime(LOUD,at+.05,.012);out.gain.setTargetAtTime(0,at+.12,.07);
+      v.forEach((w,i)=>w.o.frequency.setValueAtTime(f0*(i+1)*r,at+.045));});},
+    stop(){this.off();const t=AC.currentTime+.8;v.forEach(w=>w.o.stop(t));setTimeout(()=>{try{out.disconnect();}catch(e){}},1200);}};
+}
+function insideScreen(ID,TITLE,say,pad,bars,count){
+  stage('<div class="lgTop"><button class="lgBack" data-a2="home">&lsaquo; '+t('home')+'</button><h3>'+t(TITLE)+'</h3><span class="lgCount">'+count+'</span></div>'+
+    '<p class="lgSay">'+t(say)+'</p><div class="tnPad" id="tnPad"'+pad+'>'+bars+'</div>'+
+    '<div class="lgHint"><button class="btn lgDoneJam tnDone" data-jam="done">'+t('jam_done')+'</button></div>');
+}
+// what the two parts share: a finger on the pad, the done button, leaving
+function insidePad(ID,name,S1,touch,lift){
+  let down=null,left=false;
+  const at=e=>{const r=$id('tnPad').getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(x=>Math.max(0,Math.min(1,x)));};
+  const dn=e=>{const q=s=>e.target.closest&&e.target.closest(s);
+    if(q('.tnDone')){e.preventDefault();if(left)return;left=true;later(()=>finish(ID,t(name)),120);return;}
+    if(!q('#tnPad')||down!==null||left)return;e.preventDefault();down=e.pointerId;touch(at(e),true);S1.on();};
+  const mv=e=>{if(e.pointerId===down&&$id('tnPad')){e.preventDefault();touch(at(e),false);}};
+  const up=e=>{if(e.pointerId!==down)return;down=null;lift();};
+  const hide=()=>{if(document.hidden){down=null;S1.off();}};
+  ov.addEventListener('pointerdown',dn,true);addEventListener('pointermove',mv,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up);document.addEventListener('visibilitychange',hide);
+  return ()=>{ov.removeEventListener('pointerdown',dn,true);removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.removeEventListener('visibilitychange',hide);
+    S1.stop();window._lab_tones=null;stageOff();LAB.clear();};
+}
+function insideStart(){
+  stageOff();try{initAudio();if(AC&&AC.state==='suspended')AC.resume();}catch(e){}
+  LAB.take({exact:false,shape:'6',scale:'pentaMaj',octs:1,drums:false,band:false,grav:0,touch:false});LAB.labels(null);LAB.clear();
+  return toneStack();
+}
+const tnBar=(i,h,extra)=>'<div class="tnBar" data-i="'+i+'" style="--rc:'+RUNG_TINT[i]+';--h:'+h.toFixed(3)+'"'+(extra||'')+'><i></i></div>';
+function insideUnit(){
+  const S1=insideStart(),a=[.7,0,0,0,0,0];let strokes=0,last=null;
+  const paint=()=>{insideScreen('inside','u_inside','in_do','',a.map((h,i)=>tnBar(i,h,' role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(h*100)+'" aria-label="'+t('in_bar',{n:i+1})+'"')).join(''),'');
+    if(strokes>=2)$id('tnPad').closest('.lgStage').classList.add('tnOver');};
+  const put=(i,h)=>{a[i]=h<.04?0:h;const b=ov.querySelector('.tnBar[data-i="'+i+'"]');if(b){b.style.setProperty('--h',a[i].toFixed(3));b.setAttribute('aria-valuenow',Math.round(a[i]*100));}};
+  const enough=()=>{if(++strokes===2){seen('inside');const s=ov.querySelector('.lgStage');if(s)s.classList.add('tnOver');}};
+  const off=insidePad('inside','in_name',S1,([x,y],first)=>{
+    // a quick finger skips bars between two reports: the ones it flew over get the line it drew
+    const i=Math.min(TN-1,(x*TN)|0),h=1-y;if(first||!last)last=[i,h];const [j,g]=last,n=Math.abs(i-j);
+    for(let k=n?1:0;k<=n;k++)put(j+Math.sign(i-j)*k,n?g+(h-g)*k/n:h);
+    last=[i,h];S1.set(a,1);},()=>{enough();if(a.some(x=>x))S1.tune();else S1.off();});
+  const key=e=>{const b=e.target.closest&&e.target.closest('.tnBar'),d={ArrowUp:.1,ArrowRight:.1,ArrowDown:-.1,ArrowLeft:-.1}[e.key];if(!b||!d)return;
+    e.preventDefault();e.stopPropagation();const i=+b.dataset.i;put(i,Math.max(0,Math.min(1,a[i]+d)));S1.set(a,1);enough();S1.tune();};
+  ov.addEventListener('keydown',key,true);
+  _render=paint;paint();S1.set(a,1);window._lab_tones=()=>({a:a.slice(),f0:S1.f0});
+  _cleanup=()=>{ov.removeEventListener('keydown',key,true);off();};
+}
+function whistleUnit(){
+  const S1=insideStart(),got6=new Set();let c=2.5,y=0,since=0,a=[];
+  const wide=()=>4*Math.pow(.07,y);                                               // the light's half width, in bars: 4 (all six) to 0.28 (one)
+  const calc=()=>{a=Array.from({length:TN},(_,i)=>Math.exp(-((i-c)**2)/(2*wide()**2)));};
+  const show=()=>{calc();const p=$id('tnPad');if(!p)return;const w=Math.min(TN,2.6*wide()),lo=Math.max(-.5,c-w/2),hi=Math.min(TN-.5,c+w/2);
+    p.style.setProperty('--lo',((lo+.5)/TN*100).toFixed(2)+'%');p.style.setProperty('--w',((hi-lo)/TN*100).toFixed(2)+'%');
+    p.querySelectorAll('.tnBar').forEach((b,i)=>{b.style.setProperty('--h',a[i].toFixed(3));b.classList.toggle('got',got6.has(i));});};
+  const paint=()=>{insideScreen('whistle','u_whistle','wh_do',' role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="6" aria-valuenow="'+Math.round(c+1)+'" aria-label="'+t('wh_pad')+'"',a.map((h,i)=>tnBar(i,h)).join('')+'<b class="tnLight"></b>',t('wh_tally',{n:got6.size}));
+    if(got6.size>=3)ov.querySelector('.lgStage').classList.add('tnOver');show();};
+  // alone: everything else at least 20 dB under it, and held for a moment, so that a fast sweep catches nothing
+  const look=()=>{const s=a.slice().sort((p,q)=>q-p),i=a.indexOf(s[0]),now=performance.now();
+    if(s[1]>s[0]*.1){since=0;return;}
+    if(!since||since.i!==i){since={i,at:now};later(look,260);return;}
+    if(now-since.at<240||got6.has(i))return;
+    got6.add(i);hostSays(true);show();const n=ov.querySelector('.lgCount');if(n)n.textContent=t('wh_tally',{n:got6.size});
+    if(got6.size===3){seen('whistle');ov.querySelector('.lgStage').classList.add('tnOver');}};
+  const go=()=>{show();S1.set(a,.35);look();};
+  const off=insidePad('whistle','wh_name',S1,([x,yy])=>{c=x*TN-.5;y=yy;go();},()=>{S1.off();since=0;});
+  let quiet=0;
+  const key=e=>{const m={ArrowLeft:[-.5,0],ArrowRight:[.5,0],ArrowDown:[0,.2],ArrowUp:[0,-.2]}[e.key];if(!m||!e.target||e.target.id!=='tnPad')return;
+    e.preventDefault();e.stopPropagation();c=Math.max(0,Math.min(TN-1,c+m[0]));y=Math.max(0,Math.min(1,y+m[1]));go();e.target.setAttribute('aria-valuenow',Math.round(c+1));S1.on();clearTimeout(quiet);quiet=later(()=>S1.off(),900);};
+  ov.addEventListener('keydown',key,true);
+  calc();_render=paint;paint();S1.set(a,.35);window._lab_tones=()=>({a:a.slice(),f0:S1.f0,got:got6.size});
+  _cleanup=()=>{ov.removeEventListener('keydown',key,true);off();};
+}
 function jamUnit(cfg){
   cfg=cfg||{};
   stageOff();
@@ -2659,7 +2759,7 @@ function echoGame(){
 //  ART: a picture for a stone or the mascot is used when its file is listed in MAP_ART (Flah draws them;
 //  see _docs/ART-BRIEF.md). Until then the stone shows its number and the mascot is slimelogo.png.
 // ================================================================================================
-const FREE_PLAY=new Set(['make','rjam','jam','anyjam','compose']);
+const FREE_PLAY=new Set(['make','rjam','jam','inside','anyjam','compose']);
 const GAME_AT={echo:'notes',review:'pulse'};   // updown and findhome are part 2 of high and home now (merged, Flah 2026-11-05)   // which lesson each game / review hangs off
 const MAP_ART=new Set([]);   // ids with a drawn picture in art/ (e.g. 'l_pulse', 'map_stone', 'map_walk')
 const artSrc=id=>MAP_ART.has(id)?'art/'+id+'.png':null;
