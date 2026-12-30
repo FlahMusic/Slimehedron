@@ -40,6 +40,8 @@ until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-id
      (its branch, idea-4-kid-demos, only holds the damaged-save fix and dev-badsave)
   5. a low/high range on every effect, plugin
      done but for its window test (idea-5-effect-ranges): run dev-vstrings and dev-vstlook when Flah is done gaming, look at the mix page
+  mix pass (for every project, how-to on the team board): two changes wait for Flah's ears, branches mix-1-less-mud and mix-2-band-up, clips in
+     Music\mix pass\Slimehedron. Merge only what Flah picks, then BLESS the fingerprints. The site's turn comes after the gaming hold
   6. sines side by side, odd left and even right, plugin and FM-1
      (noizyboi already built the sine stack for the FM-1: src/dsp/nz_tones.c in its folder. Use that one, don't build a second)
   7. a simple face and a full face on one patch, plugin: ask Flah before the look changes
