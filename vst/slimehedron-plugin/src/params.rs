@@ -4,7 +4,7 @@
 use slimehedron_core::band::{self, tables::KIT_NAME};
 use slimehedron_core::music::scales::SCALES;
 use slimehedron_core::studio::seq::{Dir, Rows};
-use slimehedron_core::studio::{meter, midiout, touched, Settings, BASS, CHORDS, DRUMS, MEL};
+use slimehedron_core::studio::{meter, midiout, ring, touched, Settings, BASS, CHORDS, DRUMS, MEL};
 use slimehedron_core::web::BqType;
 
 #[derive(Clone, Copy)]
@@ -170,11 +170,16 @@ pub fn table() -> &'static [P] {
             // ---- MIDI out
             p!(ID_MIDI_TUNE, "MIDI tuning", "midi", 0.0, 2.0, 0.0, Kind::Enum(&midiout::MODES), 0, |s| s.midi_tune as f64, |s, v| s.midi_tune = v.round() as u8),
             p!(83, "MPE bend range", "midi", 1.0, 96.0, 48.0, Kind::Int, 0, |s| s.mpe_range as f64, |s, v| s.mpe_range = v.round() as u8),
+            // ---- the rings
+            p!(87, "wobble speed", "rings", 0.0, (ring::WOBBLES.len() - 1) as f64, 2.0, Kind::Enum(&ring::WOBBLES), 0, |s| s.wobble as f64, |s, v| s.wobble = v.round() as u8),
             // ---- the outputs
             p!(86, "outputs", "outputs", 0.0, 1.0, 0.0, Kind::Enum(OUTS), 0, |s| f(s.split), |s, v| s.split = b(v)),
         ]
     })
 }
+
+/// the knobs a ring can sit on (`ring::Knob`'s order), by their parameter's id
+pub const RING_KNOBS: [u32; ring::NKNOB] = [21, 22, 23, 24, 25, 28, 29, 30, 50, 51, 52];
 
 pub fn by_id(id: u32) -> Option<(usize, &'static P)> {
     table().iter().enumerate().find(|(_, p)| p.id == id)

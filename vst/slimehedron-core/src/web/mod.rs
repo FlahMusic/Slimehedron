@@ -349,6 +349,8 @@ pub struct Biq {
     pub freq: Param,
     pub q: f64,
     pub gain: f64,
+    /// what the frequency is multiplied by (a knob moving while a note rings)
+    pub shift: f64,
     sr: f64,
     b0: f64,
     b1: f64,
@@ -370,6 +372,7 @@ impl Biq {
             freq: Param::new(hz),
             q,
             gain: 0.0,
+            shift: 1.0,
             sr,
             b0: 1.0,
             b1: 0.0,
@@ -527,7 +530,7 @@ impl Biq {
     pub fn tick(&mut self, x: f64, now: f64) -> f64 {
         // an automated frequency is re-read every 8 samples (Chromium re-reads it every render quantum of 128)
         if self.every == 0 {
-            let f = self.freq.at(now);
+            let f = self.freq.at(now) * self.shift;
             if (f - self.last_f).abs() > 1e-9 {
                 self.coef(f);
             }

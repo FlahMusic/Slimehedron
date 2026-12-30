@@ -44,6 +44,7 @@ impl HasWindowHandle for Parent {
 static PAGE: &str = include_str!("../ui/index.html");
 static FILES: &[(&str, &str, &[u8])] = &[
     ("/doodle.js", "text/javascript", include_bytes!("../../../doodle.js")),
+    ("/rings.js", "text/javascript", include_bytes!("../ui/rings.js")),
     ("/draw.js", "text/javascript", include_bytes!("../ui/draw.js")),
     ("/goo.js", "text/javascript", include_bytes!("../ui/goo.js")),
     ("/bg.webp", "image/webp", include_bytes!("../../../bg-desktop.webp")),
@@ -131,6 +132,7 @@ fn write_params(o: &mut String, sh: &Shared) {
 fn write_view(o: &mut String, sh: &Shared) {
     let _ = write!(o, "\"mts\":{},\"mtsc\":{}", crate::mts::STATUS.load(Ordering::Relaxed), crate::mts::clients_now());
     if let Ok(v) = sh.view.lock() {
+        let _ = write!(o, ",\"src\":[{:.3},{:.3},{:.3},{:.3}]", v.src[0], v.src[1], v.src[2], v.src[3]);
         let f = |x: f32| (x * 10.0).round() / 10.0;
         o.push_str(",\"walls\":[");
         for (i, w) in v.walls.iter().enumerate() {
@@ -240,7 +242,18 @@ fn write_extra(o: &mut String, sh: &Shared) {
             }
         }
     }
-    o.push_str("]},\"pat\":[");
+    o.push_str("]},\"rings\":[");
+    let mut first = true;
+    for (k, id) in crate::params::RING_KNOBS.iter().enumerate() {
+        for q in 0..slimehedron_core::studio::ring::NSRC {
+            let d = e.rings.get(k, q);
+            if d != 0.0 {
+                let _ = write!(o, "{}[{},{},{:.4}]", if first { "" } else { "," }, id, q, d);
+                first = false;
+            }
+        }
+    }
+    o.push_str("],\"pat\":[");
     for (l, b) in e.pat.iter().enumerate() {
         if l > 0 {
             o.push(',');
@@ -367,6 +380,11 @@ pub fn command(sh: &Shared, line: &str) {
                 (Some(f), _) => crate::drag::show(&f),
                 _ => {}
             }
+        }
+        ["ring", id, q, v] => {
+            if let Ok(mut e) = sh.extra.lock() { crate::shared::ring_line(&mut e.rings, id, q, v); }
+            sh.extra_gen.fetch_add(1, Ordering::Release);
+            sh.gen.fetch_add(1, Ordering::Release);
         }
         ["seq", row, k, on, deg, vel, dr] => {
             if let (Ok(k), Ok(on), Ok(deg), Ok(vel), Ok(dr)) = (k.parse::<usize>(), on.parse::<u8>(), deg.parse::<i32>(), vel.parse::<f64>(), dr.parse::<u8>()) {

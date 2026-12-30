@@ -78,6 +78,10 @@ pub struct Lead {
     detune: f64,
     att_end: f64,
     rl: f64,
+    /// the cutoff knob as this note started, and how far a ring has moved its filter since (a ratio; 1 none)
+    cut0: f64,
+    ride_to: f64,
+    ride: f64,
 }
 
 /// how long a key can be held (a host that loses the note-off does not leave a note on for ever)
@@ -91,7 +95,8 @@ impl Lead {
         Lead { on: false, t: 0.0, tr: 0.0, end: 0.0, tick: false, nz_pos: 0, nz_end: 0.0, nz_bp: Biq::new(sr, BqType::Bandpass, 1000.0, 1.1),
             nz_g: Param::new(0.0), o: Osc::new(sr, Wave::Triangle, 440.0), sub: None, sub_g: 0.0,
             f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, skin: None, skin_at: 0.0, skin_by: 0.0,
-            key: -1, pedal: false, bend: 0.0, bend_now: 0.0, detune: 0.0, att_end: 0.0, rl: 0.1 }
+            key: -1, pedal: false, bend: 0.0, bend_now: 0.0, detune: 0.0, att_end: 0.0, rl: 0.1,
+            cut0: 0.0, ride_to: 1.0, ride: 1.0 }
     }
     /// playSynth(freq, vel, imp, hold, firm, at, pan). `ff`: the slime's fill (modLevel), `busy`: voices sounding.
     pub fn start(&mut self, sr: f64, s: &LeadSound, freq: f64, vel: f64, imp: f64, hold: Option<f64>, firm: bool, at: f64, pan: f64,
@@ -147,6 +152,7 @@ impl Lead {
             self.f.freq.lin(base, tr + a + d);
         }
         self.filt_on = s.filt_on;
+        (self.cut0, self.ride_to, self.ride) = (s.cut, 1.0, 1.0);
         let peak = v * 0.42 * if dud { 0.16 } else { 1.0 } * (1.0 - imp * 0.18) * (1.0 - 0.5 * ff);
         self.g = Param::new(1.0);
         self.g.cos_curve(peak, tr, a).lin(peak * su, tr + a + d);
@@ -167,6 +173,12 @@ impl Lead {
         self.rl = rl;
         self.end = rel_start + rl + 0.03;
         self.on = true;
+    }
+    /// A ring moved a knob while this note rings: the cutoff, the resonance, the note under it (None: no ring there).
+    pub fn ride(&mut self, cut: Option<f64>, res: Option<f64>, sub: Option<f64>) {
+        if let Some(c) = cut { self.ride_to = cut_hz(c) / cut_hz(self.cut0); }
+        if let Some(q) = res { self.f.set_q((q * 12.0).min(12.0)); }
+        if let Some(v) = sub { self.sub_g = v * 1.3; }
     }
     /// This note is a held key's: `let_go` ends it.
     pub fn hold_key(&mut self, key: u8, bend: f64) {
@@ -232,6 +244,11 @@ impl Lead {
             };
             if let Some(s) = self.sub.as_mut() {
                 m += s.tick(now) * self.sub_g;
+            }
+            if self.ride != self.ride_to {
+                self.ride += (self.ride_to - self.ride) * 0.01;
+                if (self.ride / self.ride_to - 1.0).abs() < 1e-4 { self.ride = self.ride_to; }
+                self.f.shift = self.ride;
             }
             let y = if self.filt_on { self.f.tick(m, now) } else { m };
             ring = y * self.g.at(now);

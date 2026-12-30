@@ -41,6 +41,8 @@ use slimehedron_core::studio::{InEv, OutEv, Settings, Studio, Transport, View, M
 
 // ---- who we are -------------------------------------------------------------------------------
 
+/// samples between two moves of a ringed knob (1.3 ms)
+const RING_BLOCK: usize = 64;
 const ID: &CStr = c"com.flahmusic.slimehedron";
 
 struct Features([*const c_char; 4]);
@@ -352,8 +354,10 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
     let mut done = 0;
     let mut chunk_ev = std::mem::take(&mut i.chunk);
     let mut silent = true;
+    let mut no_parts = true;
     while done < n {
-        let m = (n - done).min(MAXBLOCK);
+        // (a ring moves its knob once a piece: short pieces, so a long buffer never steps)
+        let m = (n - done).min(if i.settings.rings.any() { RING_BLOCK } else { MAXBLOCK });
         let mut t = tr;
         t.beat += done as f64 / i.sr * tr.bpm / 60.0;
         chunk_ev.clear();
@@ -368,6 +372,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
             e.at += done;
         }
         silent &= st.asleep();
+        no_parts &= i.settings.split || st.stems.iter().flatten().all(|s| s[..m].iter().all(|v| *v == 0.0));
         // the parts' own outputs, when the host gave us room for them (silence while "outputs" is on one mix)
         for (k, part) in st.stems.iter().enumerate() {
             if k + 1 >= pr.audio_outputs_count as usize { break; }
@@ -397,7 +402,7 @@ unsafe extern "C" fn process(p: *const clap_plugin, pr: *const clap_process) -> 
         }
     }
     // asleep (stopped, nothing ringing): tell the host the block is silence, so it can skip what comes after us
-    let quiet_parts = silent || !i.settings.split && st.stems.iter().flatten().all(|s| s[..n.min(MAXBLOCK)].iter().all(|v| *v == 0.0));
+    let quiet_parts = silent || !i.settings.split && no_parts;
     for k in 0..pr.audio_outputs_count as usize {
         (*pr.audio_outputs.add(k)).constant_mask = if if k == 0 { silent } else { quiet_parts } { u64::MAX } else { 0 };
     }

@@ -30,7 +30,19 @@ STANDING DECISIONS (do not ask again)
   - Sell-ready: nothing borrowed under GPL in the site or plugin, and the FM-1 is being rebuilt so it has none either.
   - The crayon art stays. New controls must replace or fold an old one.
 
-WHERE IT STANDS (2026-12-29)
+WHERE IT STANDS (2026-12-30)
+IN PROGRESS: seven ideas from Flah, one at a time, a branch each (idea-N-name, each on top of the one before). main is the safe copy
+until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-ideas/spec.md
+  1. sound fingerprint, plugin and FM-1        done  (idea-1-fingerprint)
+  2. a slime dragged onto a knob, with a ring  done  (idea-2-mod-ring), plugin
+  3. reese bass set by beat speed in Hz        next
+  4. kid demos in learn: tones as bars, a narrowing filter
+  5. a low/high range on every effect, plugin
+  6. sines side by side, odd left and even right, plugin and FM-1
+  7. a simple face and a full face on one patch, plugin: ask Flah before the look changes
+Waiting on Flah, not part of the seven: fix the site's thin bass, and add what the plugin lacks (KNOWN PROBLEMS)?
+
+BEFORE THAT (2026-12-29)
 Making it safe to sell, and hard to copy: BUILT, waiting on Flah's ears and a real FM-1. Nothing of it is pushed yet.
   1. Licence and borrowed parts: done. All rights reserved; five drum beats and the swing table are our own now; the borrowed
      pattern folder is out. The plugin zip is rebuilt with the new licence.
@@ -62,6 +74,7 @@ KNOWN PROBLEMS
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG
+  2026-12-30  on branches: sound fingerprints (plugin, FM-1); knobs with rings in the plugin's window
   2026-12-30  plugin installer is one window with the site's art: it shows the VST3 folder (you can change it) and what else goes in
   2026-12-30  plugin: a double-click installer, Slimehedron-Setup.exe, next to the zip; tested in a temp folder, not signed
   2026-12-29  FM-1 rebuild finished in the emulator: NEW and NEW WILD in downloads/FM-1 and the LAB; plugin zip rebuilt

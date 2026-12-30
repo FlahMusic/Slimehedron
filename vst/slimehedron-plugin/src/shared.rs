@@ -4,6 +4,7 @@
 
 use crate::params::{table, P};
 use slimehedron_core::band::{Grid, NGRID};
+use slimehedron_core::studio::ring::{Rings, NSRC};
 use slimehedron_core::studio::seq::Step;
 use slimehedron_core::studio::{Settings, View};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -20,10 +21,12 @@ pub struct Extra {
     pub grid: Grid,
     /// what a person drew (ADR 0023)
     pub drawing: Option<Arc<Drawing>>,
+    /// the sources dragged onto knobs
+    pub rings: Rings,
 }
 impl Extra {
     pub fn from(s: &Settings) -> Extra {
-        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat, grid: s.grid.clone(), drawing: s.drawing.clone() }
+        Extra { a: s.seq.a, b: s.seq.b, pat: s.pat, grid: s.grid.clone(), drawing: s.drawing.clone(), rings: s.rings }
     }
     pub fn apply_to(&self, s: &mut Settings) {
         s.seq.a = self.a;
@@ -33,6 +36,7 @@ impl Extra {
         s.grid = self.grid.clone();
         s.grid.on = on;
         s.drawing = self.drawing.clone();
+        s.rings = self.rings;
     }
 }
 
@@ -146,6 +150,11 @@ impl Shared {
                 }
             }
         }
+        for (k, id) in crate::params::RING_KNOBS.iter().enumerate() {
+            for q in 0..NSRC {
+                if e.rings.get(k, q) != 0.0 { o.push_str(&format!("ring {} {} {}\n", id, q, e.rings.get(k, q))); }
+            }
+        }
         if let Some(d) = &e.drawing {
             o.push_str(&format!("draw {}\n", d.text));
         }
@@ -158,6 +167,7 @@ impl Shared {
         }
         let mut e = self.extra.lock().map(|e| e.clone()).unwrap_or_else(|e| e.into_inner().clone());
         e.drawing = None;
+        e.rings = Rings::default();
         // every parameter back to its default first: a song saved before a parameter existed opens as it sounded
         for (i, p) in table().iter().enumerate() {
             self.set(i, p.def);
@@ -196,6 +206,7 @@ impl Shared {
                         e.drawing = Some(d);
                     }
                 }
+                ["ring", id, q, v] => { ring_line(&mut e.rings, id, q, v); }
                 [kind @ ("grid" | "gridvel" | "gridprob" | "gridbars"), rest @ ..] => {
                     let line = format!("{} {}", kind, rest.join(" "));
                     grid_line(&mut e.grid, &line);
@@ -211,6 +222,15 @@ impl Shared {
         self.gen.fetch_add(1, Ordering::Release);
         true
     }
+}
+
+/// one ring: `ring <parameter id> <source 0..3> <depth -1..1>` (0 takes it off). True if it was one.
+pub fn ring_line(r: &mut Rings, id: &str, q: &str, v: &str) -> bool {
+    let (Ok(id), Ok(q), Ok(v)) = (id.parse::<u32>(), q.parse::<usize>(), v.parse::<f32>()) else { return false };
+    let Some(k) = crate::params::RING_KNOBS.iter().position(|x| *x == id) else { return false };
+    if q >= NSRC || !v.is_finite() { return false; }
+    r.set(k, q, v);
+    true
 }
 
 /// one grid edit (the song file's lines and the window's commands share them): `grid <row> <64-bit steps>`,
@@ -286,6 +306,27 @@ mod tests {
         // what nothing holds any more is freed when the next one comes
         for k in 0..6 { crate::gui::command(&sh, &format!("draw {}", golden(k % 2))); }
         assert!(sh.drawings.lock().unwrap().len() <= 2, "{} kept", sh.drawings.lock().unwrap().len());
+    }
+
+    #[test]
+    fn the_rings_are_kept_with_the_song() {
+        let sh = Shared::new();
+        for l in ["ring 28 0 0.4", "ring 51 3 -0.25", "ring 28 9 1", "ring 2 0 1", "ring 28 1 nan", "ring 25 1 7"] { crate::gui::command(&sh, l); }
+        crate::gui::command(&sh, "p 87 4");
+        let song = sh.save();
+        assert_eq!(song.lines().filter(|l| l.starts_with("ring ")).collect::<Vec<_>>(), ["ring 25 1 1", "ring 28 0 0.4", "ring 51 3 -0.25"]);
+        assert!(crate::gui::params_json(&sh).contains("\"rings\":[[25,1,1.0000],[28,0,0.4000],[51,3,-0.2500]]"));
+        let two = Shared::new();
+        assert!(two.load(&song));
+        assert_eq!(two.save(), song);
+        // each knob's id is the parameter the engine's knob is
+        let names: Vec<&str> = crate::params::RING_KNOBS.iter().map(|id| crate::params::by_id(*id).unwrap().1.name).collect();
+        assert_eq!(names, ["sub bass", "attack", "decay", "sustain", "release", "cutoff", "resonance", "env to cutoff", "volume", "echo", "warmth"]);
+        // an old song has none and takes these off; a ring dragged to nothing is gone
+        let old: String = song.lines().filter(|l| !l.starts_with("ring ")).map(|l| format!("{l}\n")).collect();
+        assert!(two.load(&old) && !two.save().contains("\nring "));
+        crate::gui::command(&sh, "ring 28 0 0");
+        assert!(!sh.save().contains("ring 28"));
     }
 
     /// The whole engine: the drawing is the tank, sounds unlike the plain wave, keeps its own notes, and stays through a burst.

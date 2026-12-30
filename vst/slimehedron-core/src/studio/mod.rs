@@ -18,6 +18,7 @@
 
 pub mod meter;
 pub mod midiout;
+pub mod ring;
 pub mod seq;
 pub mod voices;
 
@@ -148,6 +149,9 @@ pub struct Settings {
     pub draw_own: bool,
     /// separate outs: each part leaves on an output of its own (`Studio::stems`), the main output keeps the echo and the room
     pub split: bool,
+    /// the sources dragged onto knobs, and the wobble's length (`ring::WOBBLES`)
+    pub rings: ring::Rings,
+    pub wobble: u8,
 }
 
 impl Settings {
@@ -219,6 +223,8 @@ impl Default for Settings {
             draw_on: false,
             draw_own: false,
             split: false,
+            rings: ring::Rings::default(),
+            wobble: 2,
         }
     }
 }
@@ -359,6 +365,8 @@ pub struct View {
     /// the keys sounding now (a bit a MIDI key), and whether the tank is playing by itself with the DAW stopped
     pub keys: [u64; 2],
     pub free: bool,
+    /// where the rings' sources stand, 0..1
+    pub src: [f32; ring::NSRC],
 }
 
 struct Stereo {
@@ -380,10 +388,17 @@ impl Stereo {
 struct Glide {
     v: f64,
     k: f64,
+    /// its own speed, and the one it takes while a ring moves what it follows (10 ms, or the ring's reach would be ironed out)
+    own: f64,
+    fast: f64,
 }
 impl Glide {
     fn new(v: f64, tau: f64, sr: f64) -> Glide {
-        Glide { v, k: 1.0 - (-1.0 / (tau * sr)).exp() }
+        let k = 1.0 - (-1.0 / (tau * sr)).exp();
+        Glide { v, k, own: k, fast: 1.0 - (-1.0 / (0.01 * sr)).exp() }
+    }
+    fn ringed(&mut self, on: bool) {
+        self.k = if on { self.fast } else { self.own };
     }
     #[inline]
     fn to(&mut self, t: f64) -> f64 {
@@ -500,6 +515,9 @@ pub struct Studio {
     mo: midiout::MidiOut,
     mods_t: f64,
     lead_eff: LeadSound,
+    /// what the rings are doing now, and the melody's sound with them on it
+    src: ring::Sources,
+    lead_now: LeadSound,
     chaos_eff: f64,
     swing_eff: f64,
     // the mix
@@ -655,6 +673,8 @@ impl Studio {
             mo: midiout::MidiOut::default(),
             mods_t: 0.0,
             lead_eff: s.lead,
+            src: ring::Sources::new(seed),
+            lead_now: s.lead,
             chaos_eff: s.chaos,
             swing_eff: s.swing,
             duck: crate::web::Param::new(1.0),
@@ -940,7 +960,8 @@ impl Studio {
         let f = self.freq(cents);
         let ff = self.mod_level();
         let nl = self.noise1.d.len();
-        let sound = self.lead_eff;
+        let sound = self.lead_now;
+        self.src.hit(vel);
         // a drawn tank rings with its own sound, whoever plays it: the wall that was struck, or its longest
         let skin = self.tank.drawn().map(|d| (d.clone(), wall.unwrap_or(d.belly)));
         self.leads[i].start(self.sr, &sound, f, vel, imp, hold, firm, at, pan, ff, busy, &mut self.rng, nl, skin);
@@ -1197,7 +1218,11 @@ impl Studio {
         if self.s.slime {
             let t = self.mods_t;
             let tg = |i: usize, rate: f64, c: f64, d: f64| c + (t * rate * std::f64::consts::TAU + i as f64 * 1.7).sin() * d;
-            let tc = self.s.touched;
+            // a knob with a ring on it is a hand's: the slime leaves it to the ring
+            let on = |k: ring::Knob, bit: u32| if self.s.rings.on(k) { bit } else { 0 };
+            use ring::Knob::*;
+            let tc = self.s.touched | on(Sub, touched::SUB) | on(Cutoff, touched::CUT) | on(Fenv, touched::FENV) | on(Attack, touched::ATK)
+                | on(Decay, touched::DEC) | on(Sustain, touched::SUS) | on(Release, touched::REL);
             let pick = |bit: u32, own: f64, target: f64, map: f64| if tc & bit != 0 { own } else { target * map };
             l.sub = pick(touched::SUB, base.sub, tg(0, 0.025, 35.0, 22.0), 0.01);
             l.cut = pick(touched::CUT, base.cut, tg(1, 0.035, 62.0, 20.0), 0.01);
@@ -1217,6 +1242,23 @@ impl Studio {
             sus: g(e.sus, l.sus), rel: g(e.rel, l.rel), ..l };
         self.chaos_eff = g(self.chaos_eff, chaos);
         self.swing_eff = g(self.swing_eff, swing);
+        self.lead_now = self.lead_eff;
+        if !self.s.rings.any() { return; }
+        let (q, src, e) = (self.s.rings, self.src.now, &mut self.lead_now);
+        let turn = |k, v: f64, range: f64| if q.on(k) { q.at(k, v / range, &src) * range } else { v };
+        use ring::Knob::*;
+        e.sub = if q.on(Sub) { turn(Sub, e.sub, 1.0).max(1e-4) } else { e.sub }; // (never quite 0: the note needs one to move)
+        e.atk = turn(Attack, e.atk, 1.5);
+        e.dec = turn(Decay, e.dec, 1.5);
+        e.sus = turn(Sustain, e.sus, 1.0);
+        e.rel = turn(Release, e.rel, 2.0);
+        e.cut = turn(Cutoff, e.cut, 1.0);
+        e.res = turn(Resonance, e.res, 1.0);
+        e.fenv = turn(Fenv, e.fenv, 1.0);
+        // the notes already ringing move too
+        for v in self.leads.iter_mut().filter(|v| v.on) {
+            v.ride(q.on(Cutoff).then_some(e.cut), q.on(Resonance).then_some(e.res), q.on(Sub).then_some(e.sub));
+        }
     }
 
     fn start_burst(&mut self, t: f64) {
@@ -1331,6 +1373,8 @@ impl Studio {
             self.tank.set_drawing(self.s.drawing.clone());
             self.tank.set_goo_deferred(true);
             self.lead_eff = self.s.lead;
+            self.lead_now = self.s.lead;
+            self.src = ring::Sources::new(self.seed);
             self.chaos_eff = self.s.chaos;
             self.swing_eff = self.s.swing;
             self.root_now = self.s.root;
@@ -1411,6 +1455,10 @@ impl Studio {
             }
         }
         self.mods_t = t0;
+        if self.s.rings.any() {
+            let beat = if self.playing { tr.beat } else { t0 * bpm / 60.0 };
+            self.src.step(beat, n as f64 / sr, self.s.wobble as usize, self.slime_ear);
+        }
         self.mods();
         // MIDI in: a hand's notes sound now (never quantized) and steer the chords
         for ev in input {
@@ -1424,7 +1472,8 @@ impl Studio {
                     let ff = self.mod_level();
                     let nl = self.noise1.d.len();
                     let busy = self.leads.iter().filter(|v| v.sounding(t0)).count();
-                    let sound = self.lead_eff;
+                    let sound = self.lead_now;
+                    self.src.hit(v);
                     let skin = self.tank.drawn().map(|d| (d.clone(), d.belly));
                     self.leads[i].start(sr, &sound, f, v, 0.5, Some(voices::KEY_MAX_S), true, t, 0.0, ff, busy, &mut self.rng, nl, skin);
                     let bend = self.bend_cents();
@@ -1575,8 +1624,10 @@ impl Studio {
         let tg_pad = self.track_gain(CHORDS);
         let tg_drum = 0.88 * c3(self.s.w_d) * self.track_gain(DRUMS);
         let tg_trim = db_gain(KIT_DB[self.s.kit % NKITS]);
-        let tg_out = self.s.vol / VOL_REF * db_gain(MASTER_LIFT_DB - LIM_MAKEUP_DB);
-        let w = self.s.warm;
+        let (rg, src) = (self.s.rings, self.src.now);
+        let vol = if rg.on(ring::Knob::Volume) { rg.at(ring::Knob::Volume, self.s.vol / 0.85, &src) * 0.85 } else { self.s.vol };
+        let tg_out = vol / VOL_REF * db_gain(MASTER_LIFT_DB - LIM_MAKEUP_DB);
+        let w = rg.at(ring::Knob::Warmth, self.s.warm, &src);
         let (tg_tdry, tg_twet, tg_tdrive) = (1.0 - w * 0.55, 0.12 + w * 0.9, 1.0 + w * 1.7);
         let tone = 18000.0 - w * 13000.0;
         self.tape_tone.l.freq.value(tone);
@@ -1588,7 +1639,11 @@ impl Studio {
         // pours out, they open again. Never under what the person set; an echo turned off stays off.
         let (m, wash) = (self.slime_ear, self.slime_ear * self.slime_ear);
         let fb = self.s.dly_fb.max((self.s.dly_fb + wash * 0.12).min(0.26));
-        let wet = if self.s.dly > 0.0 { self.s.dly.max((self.s.dly + wash * 0.18).min(0.42)) } else { 0.0 };
+        let dly = if rg.on(ring::Knob::Echo) { rg.at(ring::Knob::Echo, (self.s.dly / 0.5).sqrt(), &src).powi(2) * 0.5 } else { self.s.dly };
+        let wet = if dly > 0.0 { dly.max((dly + wash * 0.18).min(0.42)) } else { 0.0 };
+        self.g_out.ringed(rg.on(ring::Knob::Volume));
+        self.g_dly.ringed(rg.on(ring::Knob::Echo));
+        for g in [&mut self.g_tdry, &mut self.g_twet, &mut self.g_tdrive] { g.ringed(rg.on(ring::Knob::Warmth)); }
         let tg_room = 0.17 + wash * 0.09;
         let lp = 14000.0 * 0.1f64.powf(m.powf(1.5));
         self.wash_lp += (lp - self.wash_lp) * (1.0 - (-(n as f64) / (0.15 * sr)).exp());
@@ -1886,6 +1941,7 @@ impl Studio {
         v.asleep = self.asleep;
         v.keys = self.keys_now;
         v.free = self.free_was;
+        v.src = self.src.now.map(|x| x as f32);
     }
 
     /// A hand strums across the walls: each wall it crosses rings now, firm (a hand's note), from its side of the stage.
