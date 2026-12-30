@@ -156,6 +156,8 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
   that knob by itself; the ring round it is how far. Saved with the song. Not **MODS** (the slime's own slow wandering).
 - **Reese** (plugin): the bass as two saws, the first in tune and its partner a fixed number of Hz above; the **beat speed** is that number,
   so it throbs as fast on a low note as on a high one.
+- **Eight tones** (plugin, `tones.rs`): the melody as eight sines instead of a wave: the odd ones left, the even ones right, the note itself on
+  both, each getting louder and softer at its own speed (**shimmer**: how far).
 - **Range** (plugin, `range.rs`): the low and the high end between which the echo, the room or the warmth works. What is outside passes untouched.
   Not the tank's octaves. On screen: "where each effect works".
 - **Band slimes** (plugin window, `.pal`): four, one a part, beside the tank. A tap hushes the part, a drag takes its MIDI. Not the minis.

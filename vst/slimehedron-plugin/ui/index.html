@@ -957,14 +957,17 @@ async function build(){
   const show=mod=>{for(const m in pageOf){pageOf[m].classList.toggle('on',m===mod);btnOf[m].classList.toggle('on',m===mod);}if(mod==='sound'||mod==='mix')pageOf[mod].prepend(document.getElementById('tray')||'');fitSegs();try{localStorage.setItem('slime-tab',mod);}catch(e){}};
   TABS.forEach(([mod,label,wideOnly])=>{const b=document.createElement('button');b.textContent=label;if(wideOnly)b.className='wideOnly';tabs.appendChild(b);
     const pg=document.createElement('div');pg.className='page';pages.appendChild(pg);pageOf[mod]=pg;btnOf[mod]=b;if(mod==='tank')pg.id='tankPage';b.onclick=()=>show(mod);});
-  const order={song:[1,2,5,4,3,7],tank:[80,9,10,8,11,12,13,14,15,16,17,18,19],sound:[20,28,29,30,21,22,23,24,25,26,27,31,88,89],
+  const rowOf={};
+  const order={song:[1,2,5,4,3,7],tank:[80,9,10,8,11,12,13,14,15,16,17,18,19],sound:[96,20,97,98,28,29,30,21,22,23,24,25,26,27,31,88,89],
     band:[81,46,39,45],mix:[50,51,52],sequencer:[70,71,72,73,74,75,76,77,78,79],grid:[44]};
   // the two sections that live on the left when there is room
   const sec={};
   for(const mod of ['song','band']){const s=document.createElement('div');s.className='sec';s.innerHTML='<h2>'+mod+'</h2>';sec[mod]=s;}
-  for(const mod in order){const host=sec[mod]||pageOf[mod];for(const id of order[mod]){const p=BYID[id];if(!p||SKIP.has(id))continue;const c=control(p);
+  for(const mod in order){const host=sec[mod]||pageOf[mod];for(const id of order[mod]){const p=BYID[id];if(!p||SKIP.has(id))continue;const c=rowOf[id]=control(p);
     if(KNOBS.has(id)){let g=host.lastElementChild;if(!g||g.className!=='knobs'){g=document.createElement('div');g.className='knobs';host.appendChild(g);}g.appendChild(c);}else host.appendChild(c);}}
   pageOf.sound.prepend(trayWidget());
+  // one wave, or eight tones: only the controls of the one that plays
+  {const row=id=>rowOf[id];extraPainters.push(()=>{const many=ST.p[96]>=.5;for(const [id,on] of [[20,!many],[97,many],[98,many]]){const v=on?'':'none',e=row(id);if(e.style.display!==v)e.style.display=v;}});}
   // the bass: its own heading, and the beat's knob only with the reese
   const bass=[...pageOf.sound.children].slice(-2),bh=document.createElement('h3');bh.textContent='the bass';pageOf.sound.insertBefore(bh,bass[0]);bass[1].firstChild.title='how fast its two waves beat, the same on every note: drag up or down';
   extraPainters.push(()=>{const v=ST.p[88]>=.5?'':'none';if(bass[1].style.display!==v)bass[1].style.display=v;});

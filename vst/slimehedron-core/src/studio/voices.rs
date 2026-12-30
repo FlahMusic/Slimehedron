@@ -4,6 +4,7 @@
 
 use crate::rng::Rng;
 use crate::tank::drawn::{Drawing, BASE, RING_SR};
+use super::tones::Tones;
 use std::sync::Arc;
 use crate::web::{pan_gains, BqType, Biq, NoiseBuf, Osc, Param, Wave};
 
@@ -27,13 +28,17 @@ pub struct LeadSound {
     pub vel_max: f64,
     pub vel_fix: f64,
     pub fx_on: bool,
+    /// eight tones instead of the wave (`tones.rs`): how many of them are heard, and how far each wobbles
+    pub tones: bool,
+    pub shine: f64,
+    pub shimmer: f64,
 }
 
 impl Default for LeadSound {
     /// the site's defaults (S in index.html)
     fn default() -> Self {
         LeadSound { wave: 1, sub: 0.0, filt: BqType::Lowpass, filt_on: true, res: 0.0, cut: 0.78, fenv: 0.0, atk: 0.005, dec: 0.25,
-            sus: 0.0, rel: 0.6, vel_rand: true, vel_min: 12.0, vel_max: 94.0, vel_fix: 100.0, fx_on: true }
+            sus: 0.0, rel: 0.6, vel_rand: true, vel_min: 12.0, vel_max: 94.0, vel_fix: 100.0, fx_on: true, tones: false, shine: 0.5, shimmer: 0.5 }
     }
 }
 
@@ -64,6 +69,10 @@ pub struct Lead {
     g: Param,
     pan: Option<(f64, f64)>,
     fx: bool,
+    /// eight tones, and the right side's own filter (the left's is `f`)
+    many: Option<Tones>,
+    f2: Biq,
+    sr: f64,
     /// a drawn tank's own ring instead of the oscillator: the drawing, the wall, where it is and how fast it reads
     skin: Option<(Arc<Drawing>, usize)>,
     skin_at: f64,
@@ -94,7 +103,7 @@ impl Lead {
     pub fn idle(sr: f64) -> Lead {
         Lead { on: false, t: 0.0, tr: 0.0, end: 0.0, tick: false, nz_pos: 0, nz_end: 0.0, nz_bp: Biq::new(sr, BqType::Bandpass, 1000.0, 1.1),
             nz_g: Param::new(0.0), o: Osc::new(sr, Wave::Triangle, 440.0), sub: None, sub_g: 0.0,
-            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, skin: None, skin_at: 0.0, skin_by: 0.0,
+            f: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), filt_on: true, g: Param::new(0.0), pan: None, fx: false, many: None, f2: Biq::new(sr, BqType::Lowpass, 1000.0, 0.0), sr, skin: None, skin_at: 0.0, skin_by: 0.0,
             key: -1, pedal: false, bend: 0.0, bend_now: 0.0, detune: 0.0, att_end: 0.0, rl: 0.1,
             cut0: 0.0, ride_to: 1.0, ride: 1.0 }
     }
@@ -152,6 +161,13 @@ impl Lead {
             self.f.freq.lin(base, tr + a + d);
         }
         self.filt_on = s.filt_on;
+        self.many = if s.tones && self.skin.is_none() {
+            let mut t = Tones::default();
+            t.start(s.shine, s.shimmer);
+            self.f2 = self.f.clone();
+            Some(t)
+        } else { None };
+        self.sr = sr;
         (self.cut0, self.ride_to, self.ride) = (s.cut, 1.0, 1.0);
         let peak = v * 0.42 * if dud { 0.16 } else { 1.0 } * (1.0 - imp * 0.18) * (1.0 - 0.5 * ff);
         self.g = Param::new(1.0);
@@ -177,7 +193,7 @@ impl Lead {
     /// A ring moved a knob while this note rings: the cutoff, the resonance, the note under it (None: no ring there).
     pub fn ride(&mut self, cut: Option<f64>, res: Option<f64>, sub: Option<f64>) {
         if let Some(c) = cut { self.ride_to = cut_hz(c) / cut_hz(self.cut0); }
-        if let Some(q) = res { self.f.set_q((q * 12.0).min(12.0)); }
+        if let Some(q) = res { self.f.set_q((q * 12.0).min(12.0)); self.f2.set_q((q * 12.0).min(12.0)); }
         if let Some(v) = sub { self.sub_g = v * 1.3; }
     }
     /// This note is a held key's: `let_go` ends it.
@@ -225,7 +241,7 @@ impl Lead {
             self.nz_pos += 1;
             tick = self.nz_bp.tick(x, now) * self.nz_g.at(now);
         }
-        let mut ring = 0.0;
+        let (mut ring, mut side) = (0.0, 0.0);
         if self.bend != self.bend_now {
             self.bend_now += (self.bend - self.bend_now) * 0.002;
             if (self.bend - self.bend_now).abs() < 0.01 { self.bend_now = self.bend; }
@@ -233,14 +249,21 @@ impl Lead {
             if let Some(s) = self.sub.as_mut() { s.detune = self.bend_now; }
         }
         if now >= self.tr {
-            let mut m = match &self.skin {
-                Some((d, i)) => {
+            // (eight tones: their middle goes where the wave goes, how far left and right differ through a filter of its own)
+            let mut apart = 0.0;
+            let mut m = match (&self.skin, self.many.as_mut()) {
+                (_, Some(t)) => {
+                    let (l, r) = t.tick(self.o.hz(now) / self.sr, now, self.sr);
+                    apart = (l - r) / 2.0;
+                    (l + r) / 2.0
+                }
+                (Some((d, i)), _) => {
                     let (b, k) = (&d.rings[*i], self.skin_at as usize);
                     let f = self.skin_at - k as f64;
                     self.skin_at += if self.bend_now == 0.0 { self.skin_by } else { self.skin_by * (self.bend_now / 1200.0).exp2() };
                     if k + 1 < b.len() { b[k] as f64 * (1.0 - f) + b[k + 1] as f64 * f } else { 0.0 }
                 }
-                None => self.o.tick(now),
+                _ => self.o.tick(now),
             };
             if let Some(s) = self.sub.as_mut() {
                 m += s.tick(now) * self.sub_g;
@@ -249,13 +272,16 @@ impl Lead {
                 self.ride += (self.ride_to - self.ride) * 0.01;
                 if (self.ride / self.ride_to - 1.0).abs() < 1e-4 { self.ride = self.ride_to; }
                 self.f.shift = self.ride;
+                self.f2.shift = self.ride;
             }
             let y = if self.filt_on { self.f.tick(m, now) } else { m };
-            ring = y * self.g.at(now);
+            let g = self.g.at(now);
+            ring = y * g;
+            if self.many.is_some() { side = if self.filt_on { self.f2.tick(apart, now) } else { apart } * g; }
         }
         let (l, r) = match self.pan {
-            Some((pl, pr)) => (ring * pl, ring * pr),
-            None => (ring, ring),
+            Some((pl, pr)) => ((ring + side) * pl, (ring - side) * pr),
+            None => (ring + side, ring - side),
         };
         (l + tick, r + tick, if self.fx { ring } else { 0.0 })
     }

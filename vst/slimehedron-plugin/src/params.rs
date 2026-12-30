@@ -37,6 +37,7 @@ pub const OUTS: &[&str] = &["one mix", "separate parts"];
 pub const ID_BEAT: u32 = 89;
 /// the ends of the effects' ranges (`range::hz`): shown and typed in Hz
 pub const RANGE_IDS: std::ops::RangeInclusive<u32> = 90..=95;
+pub const MADE: &[&str] = &["one wave", "eight tones"];
 pub const BASSES: &[&str] = &["round", "reese"];
 pub const WAVES: &[&str] = &["sine", "triangle", "sawtooth", "square", "random"];
 pub const FILTS: &[&str] = &["lowpass", "highpass", "bandpass", "notch"];
@@ -180,6 +181,10 @@ pub fn table() -> &'static [P] {
             // ---- the bass
             p!(88, "bass sound", "sound", 0.0, 1.0, 0.0, Kind::Enum(BASSES), 0, |s| f(s.reese), |s, v| s.reese = b(v)),
             p!(ID_BEAT, "beat speed", "sound", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.beat, |s, v| s.beat = v),
+            // ---- the melody as eight tones
+            p!(96, "melody made of", "sound", 0.0, 1.0, 0.0, Kind::Enum(MADE), 0, |s| f(s.lead.tones), |s, v| s.lead.tones = b(v)),
+            p!(97, "how many tones", "sound", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.lead.shine, |s, v| s.lead.shine = v),
+            p!(98, "shimmer", "sound", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.lead.shimmer, |s, v| s.lead.shimmer = v),
             // ---- where each effect works: its low and its high end
             p!(90, "echo from", "effect ranges", 0.0, 1.0, 0.0, Kind::Float, 0, |s| s.fx_lo[0], |s, v| s.fx_lo[0] = v),
             p!(91, "echo up to", "effect ranges", 0.0, 1.0, 1.0, Kind::Float, 0, |s| s.fx_hi[0], |s, v| s.fx_hi[0] = v),

@@ -272,9 +272,12 @@ impl Osc {
         let s: f64 = PAD_AMPS.iter().sum();
         Osc { wave, freq: Param::new(hz), detune: 0.0, add: 0.0, ph: 0.0, sr, pad_norm: 1.0 / s }
     }
+    /// its pitch now, with the detune and the Hz on top
+    #[inline]
+    pub fn hz(&self, now: f64) -> f64 { self.freq.at(now) * if self.detune != 0.0 { (self.detune / 1200.0).exp2() } else { 1.0 } + self.add }
     #[inline]
     pub fn tick(&mut self, now: f64) -> f64 {
-        let f = self.freq.at(now) * if self.detune != 0.0 { (self.detune / 1200.0).exp2() } else { 1.0 } + self.add;
+        let f = self.hz(now);
         let dt = (f / self.sr).clamp(0.0, 0.5);
         let t = self.ph;
         let y = match self.wave {

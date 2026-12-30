@@ -9,6 +9,7 @@
 //    5. keys: arrows on a ring, Delete takes it off
 //    6. every knob's words are whole, knobs are at least 44 px, no page errors
 //    7. the bass's beat knob shows with the reese only, in Hz
+//    9. the melody as eight tones: only its own controls show
 //    8. the range of an effect: each handle, the bar between, back to everything
 //  What the sound does with a ring: cargo test -p slimehedron-core --test ring. Needs cargo and Playwright; ~20 s.
 //  VSTRINGS_JS=<file> checks a sabotaged rings.js. Run from the project root: node _dev/dev-vstrings.js
@@ -69,6 +70,10 @@ const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.head
   await pull(0,.4);const lo=S().p[90];await pull(1,.8);const hi=S().p[91];await pull(.6,.7);const both=[S().p[90],S().p[91]],s1=await say();await p.screenshot({path:path.join(os.tmpdir(),`vstrange-${w}.png`)});
   await row.locator('.bar').dblclick();await settle();const s2=await say();
   ok(s0==='everything'&&Math.abs(lo-.4)<.03&&Math.abs(hi-.8)<.03&&Math.abs(both[0]-.5)<.04&&Math.abs(both[1]-.9)<.04&&/ to /.test(s1)&&s2==='everything',tag+`8. an effect's range: ${s0}, ${s1}, ${s2} (${[lo,hi,...both].map(x=>x.toFixed(2))})`);
+  // 9. eight tones: its two sliders in, the wave's row out, and back (not run yet when it was written)
+  await p.evaluate(()=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent==='sound').click());await settle();const press=async t=>{await p.evaluate(t=>[...document.querySelectorAll('#pages .seg button')].find(b=>b.title===t).click(),t);await settle();return p.evaluate(()=>[...document.querySelectorAll('#pages .page.on .row>label')].filter(e=>e.checkVisibility()).map(e=>e.textContent));};
+  const many=await press('eight tones'),had=S().p[96];await p.screenshot({path:path.join(os.tmpdir(),`vsttones-${w}.png`)});const one=await press('one wave');
+  ok(had===1&&many.includes('shimmer')&&many.includes('how many tones')&&!many.includes('wave')&&one.includes('wave')&&!one.includes('shimmer'),tag+'9. eight tones: their sliders come and go with them');
   // each page with knobs: whole words, big enough, and the tray came along
   for(const t of ['sound','mix']){await p.evaluate(t=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent===t).click(),t);await p.waitForTimeout(80);
    const q=await p.evaluate(()=>{const v=[...document.querySelectorAll('.kb')].filter(e=>e.checkVisibility());return {n:v.length,small:v.filter(e=>e.firstChild.getBoundingClientRect().width<60).length,cut:v.filter(e=>[...e.querySelectorAll('b,span')].some(s=>s.getBoundingClientRect().width>e.getBoundingClientRect().width+.5)).map(e=>e.textContent),tray:document.getElementById('tray').checkVisibility(),side:document.getElementById('pages').scrollWidth-document.getElementById('pages').clientWidth};});

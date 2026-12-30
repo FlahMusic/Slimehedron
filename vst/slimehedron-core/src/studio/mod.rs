@@ -21,6 +21,7 @@ pub mod midiout;
 pub mod range;
 pub mod ring;
 pub mod seq;
+pub mod tones;
 pub mod voices;
 
 use crate::band::{self, tables::NKITS, Band, BandBar};
