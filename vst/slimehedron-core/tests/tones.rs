@@ -56,13 +56,14 @@ fn each_tone_wobbles_at_its_own_speed() {
 }
 #[test]
 fn it_is_as_loud_as_the_wave_it_stands_in_for_and_never_clips() {
-    let loud = |x: &[Vec<f32>; 2]| (rms(&x[0]).powi(2) + rms(&x[1]).powi(2)).sqrt();
-    for key in [48, 60, 72] {
-        let tri = loud(&held(4.0, key, &|s| s.lead.tones = false));
+    // straight from the oscillator (the melody's eq after it treats a bright sound and a round one differently, as it should)
+    for hz in [130.8, 261.6, 523.3] {
         for shine in [0.0, 0.5, 1.0] {
-            let d = db(loud(&held(4.0, key, &|s| s.lead.shine = shine)) / tri);
-            println!("key {key}, {shine}: {d:+.1} dB");
-            assert!(d.abs() < 1.5);
+            let mut t = Tones::default();
+            t.start(shine, 0.0);
+            let p = (0..96000).map(|i| { let (l, r) = t.tick(hz / SR, i as f64 / SR, SR); (l * l + r * r) / 2.0 }).sum::<f64>() / 96000.0;
+            // the triangle's: a third
+            assert!((10.0 * (p * 3.0).log10()).abs() < 0.2, "{hz} Hz, {shine}: {:+.2} dB", 10.0 * (p * 3.0).log10());
         }
     }
     let mut t = Tones::default();

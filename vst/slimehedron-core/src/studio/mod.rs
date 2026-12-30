@@ -395,6 +395,31 @@ impl Stereo {
     }
 }
 
+/// EACH PART IN ITS OWN SPACE (mix pass, Flah 2026-12-30): the melody was nearly the whole mix, all of it at 200 to 500 Hz. It gives up its
+/// bottom and some of its body, and gets its brightness back; the bass, the drums and the chords come up to it, each clear of the others.
+/// The November rule holds: drums 6 LU or more under the melody (bossa and jazz 9), bass 3 to 10 under (the chip kit's a hair more).
+/// Measured on seven moods against 93 of Flah's own tracks (examples/clips.rs, tests/balance.rs).
+struct PartEq { m: [Stereo; 3], mg: f64, b: Biq, bg: f64, c: [Biq; 2], cg: f64, d: [Stereo; 2], dg: f64 }
+impl PartEq {
+    fn new(sr: f64) -> PartEq {
+        PartEq {
+            m: [Stereo::new(sr, BqType::Highpass, 90.0, -3.0, 0.0), Stereo::new(sr, BqType::Peaking, 320.0, 0.7, -4.5), Stereo::new(sr, BqType::Highshelf, 2500.0, 0.0, 2.0)],
+            mg: db_gain(-1.0),
+            b: Biq::new(sr, BqType::Peaking, 350.0, 0.7).with_gain(-4.0), bg: db_gain(2.5),
+            c: [Biq::new(sr, BqType::Highpass, 220.0, -3.0), Biq::new(sr, BqType::Peaking, 2200.0, 0.7).with_gain(3.0)], cg: db_gain(2.5),
+            d: [Stereo::new(sr, BqType::Peaking, 62.0, 0.9, 2.0), Stereo::new(sr, BqType::Peaking, 3800.0, 0.8, 4.0)], dg: db_gain(0.5),
+        }
+    }
+    #[inline]
+    fn melody(&mut self, l: f64, r: f64, now: f64) -> (f64, f64) { let (mut l, mut r) = (l * self.mg, r * self.mg); for f in self.m.iter_mut() { (l, r) = f.tick(l, r, now); } (l, r) }
+    #[inline]
+    fn bass(&mut self, x: f64, now: f64) -> f64 { self.b.tick(x * self.bg, now) }
+    #[inline]
+    fn chords(&mut self, x: f64, now: f64) -> f64 { let y = self.c[0].tick(x * self.cg, now); self.c[1].tick(y, now) }
+    #[inline]
+    fn drums(&mut self, l: f64, r: f64, now: f64) -> (f64, f64) { let (l, r) = self.d[0].tick(l * self.dg, r * self.dg, now); self.d[1].tick(l, r, now) }
+}
+
 /// a one-pole glide toward a target (setTargetAtTime with a fixed time constant)
 #[derive(Clone, Copy)]
 struct Glide {
@@ -531,6 +556,7 @@ pub struct Studio {
     src: ring::Sources,
     lead_now: LeadSound,
     beat_now: f64,
+    eq: PartEq,
     fx: [range::Range; range::NFX],
     /// the warmth's bracket: what is outside it goes round the tape, through the tape at rest (and each part's own copy, separate outs)
     tape_by: [[Shaper; 2]; 2],
@@ -696,6 +722,7 @@ impl Studio {
             src: ring::Sources::new(seed),
             lead_now: s.lead,
             beat_now: s.beat,
+            eq: PartEq::new(sr),
             fx: std::array::from_fn(|_| range::Range::new(sr)),
             tape_by: std::array::from_fn(|_| std::array::from_fn(|_| Shaper::new(Shaper::tanh_curve(2.2)))),
             tape_by_dry: std::array::from_fn(|_| DelayLine::new(sr, 0.01)),
@@ -1753,16 +1780,17 @@ impl Studio {
             // the buses
             let gm = self.g_mel.to(tg_mel);
 
-            let (ml, mr) = (ml * gm, mr * gm);
+            let (ml, mr) = self.eq.melody(ml * gm, mr * gm, now);
             let echo = echo * self.g_echo.to(tg_echo);
             let b = self.band_eq.tick(bass * self.duck.at(now), now) * self.g_bass.to(tg_bass);
-            let p = pad * self.g_pad.to(tg_pad);
+            let b = self.eq.bass(b, now);
+            let p = self.eq.chords(pad * self.g_pad.to(tg_pad), now);
             let gd = self.g_drum.to(tg_drum);
             let (cl, cr) = self.drum_comp.tick((dl * gd) as f32, (dr * gd) as f32);
             let (el, er) = self.drum_eq.tick(cl as f64, cr as f64, now);
             let (pl, pr) = self.drum_pres.tick(el, er, now);
             let trim = self.g_trim.to(tg_trim);
-            let (dl, dr) = (pl * trim, pr * trim);
+            let (dl, dr) = self.eq.drums(pl * trim, pr * trim, now);
             peaks[MEL] = peaks[MEL].max(ml.abs().max(mr.abs()) as f32);
             peaks[DRUMS] = peaks[DRUMS].max(dl.abs().max(dr.abs()) as f32);
             peaks[BASS] = peaks[BASS].max(b.abs() as f32);
