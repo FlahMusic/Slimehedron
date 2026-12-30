@@ -2197,6 +2197,17 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     the repo (git has them): eight old LAB builds, fonts/quicksand-latin-ext.woff2 (fonts/quicksand-latin.woff2 STAYS: the plugin builds
     it in, gui.rs), _dev/proto/tall-tank.html. The FM-1 checks tidy up after themselves (fm1/firmware/tidy.sh, KEEP_REC=1 to keep).
     No app code changed, so sw stays v196.
+  - 2026-12-29 (fourth): OURS (ADR 0026; Flah: "start working on rebuilding so we can potentially sell it in the future or at least
+    protect ourselves from being robbed"). All rights reserved (LICENSE.txt). Five borrowed beats and the swing table written again,
+    _patterns/ out, dev-ours guards it. sw v197. The plugin zip rebuilt with the new licence; its test host opens off screen.
+    FM-1: fm1/app is a new firmware on fm1-base (MPL-2.0, read from "../FM1 LYRA/vendor/fm1-base", never edited): our own sound
+    engine (sound.c, slime_drums.c), maths.c, slime_hw.c, the conductor and screen ported. sound_trim.h levels every sound
+    (tests/trim.py). What a block runs is SY_HOT, in RAM: from the flash its cache refetched it, 97% of the audio's deadline in
+    stress.sh, 85% after; byte for byte the same sound. 64-bit RNG multiply out of line (music.h sh_rng_mul): the chip can
+    corrupt a register otherwise. The first screen begins 0.45 s later than on SLOOP, boot-check.sh measures from it.
+    Shipped beside the old ones: slimehedron-fm1-NEW(.WILD).fwsc, INSTALL-NEW*.bat (install-page.py, port 8767), in the LAB too.
+    The SLOOP builds and fm1/firmware are frozen until Flah has tried NEW on a real FM-1; then: NEW takes the plain names, the
+    LAB default moves, fm1/firmware, host/gen-kits.js and LICENSE.txt section 4's second half go (floatify.py moves to fm1/app).
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

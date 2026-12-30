@@ -15,10 +15,10 @@ Copyright (c) 2026 FlahMusic (Flah). All rights reserved.
    versions of it, or use its name or artwork for something else. Being able to
    read the source does not give permission to reuse it.
 
-4. The FM-1 firmware. The rebuilt firmware (fm1/app, and the builds named NEW in
-   downloads/FM-1) is Slimehedron like the rest, and stands on fm1-base and
-   felucca-bsp, which stay under the Mozilla Public License 2.0. The older
-   builds in downloads/FM-1 and fm1-lab/firmwares, and the files in
+4. The FM-1 firmware. The rebuilt firmware (fm1/app, and the builds named NEW
+   in downloads/FM-1 and fm1-lab/firmwares) is Slimehedron like the rest, and
+   stands on fm1-base and felucca-bsp, which stay under the Mozilla Public
+   License 2.0. The other builds in those two folders, and the files in
    fm1/firmware they are built from, stand on SLOOP (GPL-3.0-only,
    https://github.com/isod89/sloop-fm1). They, and the fm1/core files as
    compiled into those older builds, are offered under the GNU General Public

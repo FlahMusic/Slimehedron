@@ -117,6 +117,6 @@ for(const [tag,w,h,mob] of [['1440',1440,900],['1280',1280,720],['1024',1024,768
  const want=MOODS.map(m=>[m.n,m.scale,m.kit,m.wave,m.space||''].join(' ')).join('\n');
  const pl=fs.readFileSync('vst/slimehedron-plugin/ui/index.html','utf8'),pb=pl.indexOf('const MOODS=[');
  if(pb<0)ok(false,'8. the plugin has moods');else{const P=eval(pl.slice(pl.indexOf('[',pb),pl.indexOf('];',pb)+1));ok(P.map(m=>[m.n,m.scale,m.kit,m.wave,m.space||''].join(' ')).join('\n')===want,'8. the plugin has the same moods: scale, rhythm, wave, space');}
- const fm=fs.readFileSync('fm1/firmware/slime_ui.c','utf8'),F=[...fm.matchAll(/\{"(\w+)", "(\w+)", "(\w+)", (\d+),/g)].map(m=>[m[1],m[2],m[3],m[4]].join(' ')).join('\n');
+ const fm=fs.readFileSync('fm1/app/slime_ui.c','utf8'),F=[...fm.matchAll(/\{"(\w+)", "(\w+)", "(\w+)", (\d+),/g)].map(m=>[m[1],m[2],m[3],m[4]].join(' ')).join('\n');
  ok(F===MOODS.map(m=>[m.n,m.scale,m.kit,m.bpm].join(' ')).join('\n'),'8. the FM-1 has the same moods: scale, rhythm, tempo');
  console.log(FAIL.length?'\n'+FAIL.length+' FAILED':'\nALL PASS');process.exit(FAIL.length?1:0);})();

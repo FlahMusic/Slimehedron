@@ -13,7 +13,7 @@
 #   13.4 (it fails). Audio comes first, the screen gets the rest.
 #   2026-12-15: the layout suspicion confirmed (FM1_TPROF: the flash cache's misses by line): the sound's code and
 #   tables refetched every block. With the voices and tables in RAM: 51.9 fps at worst, audio 82%.
-#   2026-12-29, our own engine (sound.c): 97% from the flash, so it went to RAM too (SY_HOT).
+#   2026-12-29, our own engine (sound.c): 97% from the flash, so it went to RAM too (SY_HOT): 85%, 51 fps at worst.
 set -eu
 HERE0="$(cd "$(dirname "$0")" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"

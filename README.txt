@@ -31,33 +31,30 @@ STANDING DECISIONS (do not ask again)
   - The crayon art stays. New controls must replace or fold an old one.
 
 WHERE IT STANDS (2026-12-29)
-In progress: making it safe to sell, and hard to copy.
-  1. Licence and borrowed parts: DONE, not pushed. All rights reserved; the five borrowed drum beats and the swing table
-     replaced with our own; the borrowed pattern folder is out of the repo. The plugin's 150 core tests pass.
-     Still to do: rebuild the plugin zip, run the site's wider test sweep.
-  2. FM-1 rebuild in fm1/app/: IN PROGRESS. New base: fm1-base (MPL-2.0, may be sold), read from
-     "C:\flah plugins\FM1 LYRA\vendor\fm1-base" and never edited there. Ours: the sound engine (sound.c), drums
-     (slime_drums.c), maths (maths.c), conductor (slime.c), screen (slime_ui.c), panel helpers (slime_hw.c).
-     Done: the sound bench (tests/bench.c), every sound levelled (tests/trim.py), tuning checked, the full mix within about
-     1 dB of the old version's.
-     Next: finish the first device build (fm1/app/build.sh, in WSL), run it in the pc simulator and in fm1-emu, look at
-     screenshots, check every label fits, check the audio never misses its deadline, build WILD, then put both in
-     downloads/FM-1 and the FM-1 LAB.
-     The old firmware (fm1/firmware/, GPL base) stays the working one until the new one passes. Paste nothing from it that
-     came from SLOOP.
-  3. After that: drop the GPL parts, update LICENSE.txt section 4, fm1/README.md and the LAB pages.
+Making it safe to sell, and hard to copy: BUILT, waiting on Flah's ears and a real FM-1. Nothing of it is pushed yet.
+  1. Licence and borrowed parts: done. All rights reserved; five drum beats and the swing table are our own now; the borrowed
+     pattern folder is out. The plugin zip is rebuilt with the new licence.
+  2. FM-1 rebuilt: done, called NEW. fm1/app/ stands on fm1-base (MPL-2.0, may be sold), read from
+     "C:\flah plugins\FM1 LYRA\vendor\fm1-base" and never edited there. Same pages, moods, lessons and tank; our own sounds, drums,
+     maths, screen and panel code. In downloads/FM-1 (normal and WILD, each with its own INSTALL .bat) and in the FM-1 LAB
+     (fm1-lab/), where it plays in a browser. Checked only in the pc emulator.
+  3. Next, once Flah says NEW is good on the real FM-1: it takes over the plain file names, the LAB opens with it, and the
+     old GPL firmware goes (fm1/firmware, and the second half of LICENSE.txt section 4). fm1/firmware is frozen until then;
+     paste nothing from it that came from SLOOP.
+  4. Later, for selling: a public install page for the FM-1 (it runs from a .bat on Flah's pc now), and a signed plugin.
 
 NEEDS A HUMAN
-  - Listen to the five new beats (pop, rock, disco, bossa, jazz) and, later, the new FM-1 sounds.
-  - Try the new firmware on a real FM-1 once it is ready.
+  - Listen: the five new beats (pop, rock, disco, bossa, jazz) and the FM-1's new sounds. Which ones got worse?
+  - Put NEW on the real FM-1 (downloads/FM-1/INSTALL-NEW-ON-FM1.bat). It has never run on one.
   - Pick: normal or WILD.   - Try the plugin in a real music program.
   - The repo is public, so anyone can read the code. Making it private may need a paid GitHub plan to keep the site up.
 
 KNOWN PROBLEMS
   - _dev/dev-mix.js: pop's "bass under the melody" line wobbles from run to run, on old and new code alike.
-  - The FM-1 rebuild has never run on a real FM-1.
+  - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG
+  2026-12-29  FM-1 rebuild finished in the emulator: NEW and NEW WILD in downloads/FM-1 and the LAB; plugin zip rebuilt
   2026-12-29  own licence, own beats, own swing; the plugin's separate parts can no longer clip; FM-1 rebuild started
   2026-12-29  folders tidied; the FM-1 checks delete their own recordings; WILD versions of the site and the FM-1
   2026-12-28  plugin: a track for each part, MIDI in and out, slime on the graphics card

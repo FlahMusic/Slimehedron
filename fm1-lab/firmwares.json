@@ -4,6 +4,48 @@
   "default": "slimehedron-2026-12-28",
   "firmwares": [
     {
+      "id": "slimehedron-new-wild-2026-12-29",
+      "family": "slimehedron-new-wild",
+      "name": "Slimehedron NEW WILD",
+      "version": "1.0",
+      "date": "2026-12-29",
+      "file": "firmwares/slimehedron-new-wild-2026-12-29.fwsc",
+      "sha256": "10ee9a0e6f701e812a1b7a80e45051dc199b110b5bf11c7fa4a834ac4a276bec",
+      "bytes": 616816,
+      "base": "fm1-base",
+      "flash": "UC25HQ80 and P25Q80",
+      "author": "FlahMusic",
+      "license": "All rights reserved",
+      "status": "test",
+      "summary": "The rebuilt WILD: jelly slime with waves, sparks, shapes you bend.",
+      "changes": [
+        "Every sound written again, five new beats",
+        "Everything WILD had"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
+    {
+      "id": "slimehedron-new-2026-12-29",
+      "family": "slimehedron-new",
+      "name": "Slimehedron NEW",
+      "version": "1.0",
+      "date": "2026-12-29",
+      "file": "firmwares/slimehedron-new-2026-12-29.fwsc",
+      "sha256": "ec848a200a1207a72dc82650354e0598b2e1b4748050709df2e439febb00a869",
+      "bytes": 616816,
+      "base": "fm1-base",
+      "flash": "UC25HQ80 and P25Q80",
+      "author": "FlahMusic",
+      "license": "All rights reserved",
+      "status": "test",
+      "summary": "The same instrument, rebuilt on our own code, with new sounds and beats.",
+      "changes": [
+        "Every sound written again, five new beats",
+        "A smoother screen"
+      ],
+      "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
+    },
+    {
       "id": "slimehedron-wild-2026-12-29",
       "family": "slimehedron-wild",
       "name": "Slimehedron WILD",

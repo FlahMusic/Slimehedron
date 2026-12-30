@@ -43,16 +43,16 @@ page also fits the frame's height to the device and re-tints its orange Start bu
 
 ## Add a firmware (the common job)
 
-1. Build it. For Slimehedron: `sh fm1/firmware/build-device.sh` in WSL makes `downloads/FM-1/slimehedron-fm1.fwsc`; run
-   its checks (`fm1/README.md` lists them) and write its `downloads/FM-1/VERSIONS.txt` entry.
+1. Build it. For Slimehedron: `sh fm1/app/build.sh ship` in WSL makes `downloads/FM-1/slimehedron-fm1-NEW.fwsc`; run
+   its checks (`sh fm1/app/tests/all.sh`) and write its `downloads/FM-1/VERSIONS.txt` entry.
 2. Register it (one id per build: `<family>-<YYYY-MM-DD>`, a letter after the date for a second build that day):
    ```sh
-   node fm1-lab/tools/fm1lab.mjs add downloads/FM-1/slimehedron-fm1.fwsc \
+   node fm1-lab/tools/fm1lab.mjs add downloads/FM-1/slimehedron-fm1-NEW.fwsc \
      --id slimehedron-2026-12-02 --name Slimehedron --version "round 4" \
      --summary "One line a person understands" \
      --change "What is new, in plain words" --change "Another thing" \
-     --base "SLOOP 2.8.5" --flash "UC25HQ80 and P25Q80" --author FlahMusic \
-     --license GPL-3.0-only --source https://github.com/FlahMusic/Slimehedron/tree/main/fm1 --default
+     --base "fm1-base" --flash "UC25HQ80 and P25Q80" --author FlahMusic \
+     --license "All rights reserved" --source https://github.com/FlahMusic/Slimehedron/tree/main/fm1 --default
    ```
    It copies the file into `firmwares/`, hashes it, puts the entry first, and writes `emu/firmwares.json`.
 3. Check: `node fm1-lab/tools/fm1lab.mjs check`, then serve and open `/fm1-lab/?fw=<id>`: POWER, Start, play a little.
@@ -130,6 +130,8 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-29** Added `slimehedron-new-2026-12-29` and `slimehedron-new-wild-2026-12-29`: the firmware rebuilt on fm1-base, all our
+  own code (ADR 0026). The default stays the 2026-12-28 build until NEW has been tried on a real FM-1. The page's words follow.
 - **2026-12-29** Tidied: the registry keeps the newest builds (wild, 2026-12-28, 2026-12-24c). The eight older ones are in git
   history (`git show 45a5626:fm1-lab/firmwares/<file>`). A new build pushes the oldest out. An old `?fw=` link opens the default.
 - **2026-12-28** Added `slimehedron-2026-12-28` (round 10, now the default): the bounces make a tune (ADR 0022).

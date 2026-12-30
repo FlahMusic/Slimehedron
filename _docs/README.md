@@ -1,6 +1,6 @@
 # Slimehedron: where things live
 
-**Just want the builds?** `downloads/`: `Slimehedron-VST3.zip` (the plugin) and `FM-1/` (the firmware, normal and WILD,
+**Just want the builds?** `downloads/`: `Slimehedron-VST3.zip` (the plugin) and `FM-1/` (the firmware, normal and WILD, each also rebuilt as NEW,
 each with a double-click installer).
 
 | Folder | What is in it |

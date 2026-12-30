@@ -289,14 +289,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
     <div class="steps">
       <div class="step glass rise"><h3>Get ready</h3><p>Chrome or Edge on a computer, a data USB cable (not a charge-only one) straight into the computer,
         the FM-1 charged. Close other apps that use MIDI.</p></div>
-      <div class="step glass rise"><h3>Install with SLOOP's installer</h3><p>These builds sit on SLOOP 2.8.5 and install through SLOOP's own web
-        installer, which backs up first. For now its page runs on the developer's computer (the repository's
-        <code>downloads/FM-1/INSTALL-ON-FM1.bat</code>); a public install page is not up yet.</p></div>
-      <div class="step glass rise"><h3>If it will not start</h3><p>Hold OCT− while switching the FM-1 on: SLOOP's USB rescue. Two failed boots in a row
-        drop into it too. Back to the official firmware with M-VAVE's M-UPGRADE.</p></div>
+      <div class="step glass rise"><h3>Install</h3><p>For now the install page runs on the developer's computer (the .bat files in the repository's
+        <code>downloads/FM-1</code>, one for each build); a public install page is not up yet. Back up first.</p></div>
+      <div class="step glass rise"><h3>If it will not start</h3><p>Two failed starts in a row bring up a safe screen you can install from again (on the builds
+        not named NEW, holding OCT− while switching on does too). Back to the official firmware with M-VAVE's M-UPGRADE.</p></div>
     </div>
     <div class="warn rise"><b>Test builds.</b> These have run in the emulator, never yet on a real FM-1. Back up first, and only install what you
-      are happy to rescue. No warranty (GPL-3.0).</div>
+      are happy to rescue. No warranty.</div>
   </section>
 
   <section id="build" class="wrap">
@@ -309,7 +308,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
 node fm1-lab/tools/fm1lab.mjs add path/to/build.fwsc \
   --id myfw-2026-12-02 --name "My firmware" --version 0.1 \
   --summary "What it is, in one line" \
-  --change "What is new" --license GPL-3.0-only --default
+  --change "What is new" --license "your licence" --default
 
 node fm1-lab/tools/fm1lab.mjs check   <span class="c"># files and hashes</span>
 python -m http.server 8765            <span class="c"># then /fm1-lab/</span></pre>
@@ -324,9 +323,10 @@ python -m http.server 8765            <span class="c"># then /fm1-lab/</span></p
 
 <footer>
   <div class="wrap">
-    <span>FM-1 LAB · Slimehedron by FlahMusic · GPL-3.0</span>
-    <span>Emulator: <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson (MIT) · Built on
-      <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> (GPL-3.0, after Felucca by Hügelton Instruments) · M-VAVE and FM-1 are trademarks of their owners</span>
+    <span>FM-1 LAB · Slimehedron by FlahMusic · all rights reserved</span>
+    <span>Emulator: <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson (MIT) · NEW builds stand on
+      <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> and <a href="https://github.com/hugelton/felucca-bsp">felucca-bsp</a> (MPL-2.0), the older ones on
+      <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> (GPL-3.0) · M-VAVE and FM-1 are trademarks of their owners</span>
   </div>
 </footer>
 
