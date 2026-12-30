@@ -9,6 +9,17 @@ TWO VERSIONS, TO COMPARE
 - B, WILD:   slimehedron-fm1-WILD.fwsc, with INSTALL-WILD-ON-FM1.bat. It says SLIME WILD when it starts.
 The FM-1 holds one at a time: install the other one over it to switch. What is different: VERSIONS.txt, at the bottom.
 
+THE REBUILT VERSION (2026-12-29)
+- NEW:       slimehedron-fm1-NEW.fwsc, with INSTALL-NEW-ON-FM1.bat
+- NEW WILD:  slimehedron-fm1-NEW-WILD.fwsc, with INSTALL-NEW-WILD-ON-FM1.bat
+The same instrument on our own code, on another base (fm1-base). It takes over once it has been tried on a real FM-1;
+until then the two above stay the safe ones. Everything under PLAYING IT is the same. What differs:
+- its install page opens at http://localhost:8767/install/ and says Slimehedron
+- the page can also install m-bootloader (a recovery menu: hold PLAY while switching on). That is your choice
+- the OCT- rescue below is the old version's. NEW shows SAFE MODE after two failed starts: install again from there
+- its own limiter stops every peak at -1.3 dBFS (the old one: -5.2); the music is as loud as before
+- back up what matters first: projects saved on the old version do not come along
+
 BEFORE YOU INSTALL
 - Use a data USB cable (not a charge-only one), plugged straight into the pc (no hub). Chrome or Edge.
 - Close other apps that use MIDI. Keep the FM-1 charged; don't let the pc sleep; don't unplug while it writes.

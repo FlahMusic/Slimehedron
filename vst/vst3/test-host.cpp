@@ -377,8 +377,10 @@ int main(int argc, char** argv)
           wc.hInstance = GetModuleHandleA(nullptr);
           wc.lpszClassName = "SlimeVst3Test";
           RegisterClassA(&wc);
-          HWND hw = CreateWindowA("SlimeVst3Test", "Slimehedron VST3 test", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, 60, 60,
+          /* off every screen, never focused, not in the taskbar: Flah works on this pc while it runs */
+          HWND hw = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "SlimeVst3Test", "Slimehedron VST3 test", WS_POPUP | WS_CLIPCHILDREN, -20000, -20000,
                                   r.getWidth() + 16, r.getHeight() + 39, nullptr, nullptr, wc.hInstance, nullptr);
+          ShowWindow(hw, SW_SHOWNOACTIVATE);
           okattach = view->attached((void*)hw, kPlatformTypeHWND) == kResultOk;
           DWORD t0 = GetTickCount();
           MSG msg;

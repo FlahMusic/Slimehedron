@@ -166,6 +166,15 @@ int main(int argc, char **argv)
         if (getenv("SL_HUMAN")) sl_band.human = env_i("SL_HUMAN", 1);
         if (getenv("SL_ARP")) { int a[4] = {2, 1, 2, 60}; sscanf(getenv("SL_ARP"), "%d:%d:%d:%d", &a[0], &a[1], &a[2], &a[3]);
             sl_arp_on = 1; sl_arp_pat = (uint8_t)a[0]; sl_arp_rate = (uint8_t)a[1]; sl_arp_oct = (uint8_t)a[2]; sl_arp_gate = (uint8_t)a[3]; }
+        if (getenv("SL_RAND")) {            /* randomize on: SHAPES:HANDS:DRUMS:CHORDS, 0..100 */
+            int r[4] = {0, 0, 0, 0}; sscanf(getenv("SL_RAND"), "%d:%d:%d:%d", &r[0], &r[1], &r[2], &r[3]);
+            for (k = 0; k < 4; k++) sl_rnd[k] = (uint8_t)(r[k] < 0 ? 0 : r[k] > 100 ? 100 : r[k]);
+            sl_rand_on = 1;
+        }
+        if (getenv("SL_ARPKEYS")) {         /* keys held for the arp: a mask (bit k = F3 + k) */
+            sl_arp_keys_tick((uint32_t)strtoul(getenv("SL_ARPKEYS"), 0, 0));
+            if (getenv("SL_ARPHOLD")) { sl_arp_hold_key(); sl_arp_keys_tick(0); }
+        }
         if (getenv("SL_JOURNEY")) sl_band.journey = sl_journey_bars((double)bpm);
         if (getenv("SL_HLOG")) sl_hlog = fopen(getenv("SL_HLOG"), "w");
         slime_levels();
@@ -182,8 +191,9 @@ int main(int argc, char **argv)
             slime_schedule(SL_AHEAD_BLOCKS);
             if (i % (CTL * 32u) == 0u) {
                 sl_slime_morph(1, getenv("SL_FILL") ? atof(getenv("SL_FILL")) : 0.0, i ? CTL * 32u * 1000u / FS : 0u);
-                sl_swing_tick(0, bench_ms);
+                if (!getenv("SL_SWING")) sl_swing_tick(getenv("SL_RAND") ? sl_ramt(SL_R_DRUMS) : 0, bench_ms);
             }
+            if (getenv("SL_SWING")) sl_swing_want = (float)atof(getenv("SL_SWING"));
             slime_play_block();
             sy_block(bl, br);
             for (k = 0; k < CTL; k++) {

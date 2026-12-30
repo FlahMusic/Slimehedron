@@ -69,6 +69,13 @@ from anywhere else.
 
 ## The FM-1 firmware and the FM-1 LAB
 
+The rebuilt firmware (the builds named NEW) stands on **fm1-base** (Charles Vestal) and **felucca-bsp** (Leo Kuroshita,
+Hügelton Instruments, and contributors), **MPL-2.0** · https://github.com/charlesvestal/fm1-base ·
+https://github.com/hugelton/felucca-bsp · used unchanged, their source is at those addresses · license text:
+https://www.mozilla.org/MPL/2.0/. Its system screens use the **Barlow** typeface (SIL Open Font License 1.1).
+
+The older builds:
+
 The firmware builds in `downloads/FM-1` and `fm1-lab/firmwares` stand on **SLOOP** (isod89, after Felucca by Hügelton
 Instruments), **GPL-3.0-only** · https://github.com/isod89/sloop-fm1 · full text in `fm1/firmware/COPYING`. The LAB's
 emulator is **fm1-emu**, MIT.

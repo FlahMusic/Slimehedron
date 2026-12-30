@@ -41,14 +41,14 @@ static sd_voice sd_v[SD_NV];
 #define SD_MPN 12u
 static struct { uint8_t used, np; float y1[SD_MPN], y2[SD_MPN], c2[SD_MPN]; } sd_mp[SD_NMP];   /* each harmonic a recursive sine:
                                                      * y = 2 cos(w) y1 - y2, two operations a sample (its pitch never moves) */
-static void sd_voice_free(sd_voice *v) { uint32_t i; for (i = 0; i < SD_NL; i++) if (v->L[i].type == SD_METAL && v->L[i].mp >= 0) sd_mp[v->L[i].mp].used = 0; v->on = 0; }
+static SY_HOT void sd_voice_free(sd_voice *v) { uint32_t i; for (i = 0; i < SD_NL; i++) if (v->L[i].type == SD_METAL && v->L[i].mp >= 0) sd_mp[v->L[i].mp].used = 0; v->on = 0; }
 static uint32_t sd_rng = 0x2545F491u;
-static float sd_noise(void) { sd_rng = sd_rng * 1664525u + 1013904223u; return (float)(int32_t)sd_rng * (1.0f / 2147483648.0f); }
+SY_IN float sd_noise(void) { sd_rng = sd_rng * 1664525u + 1013904223u; return (float)(int32_t)sd_rng * (1.0f / 2147483648.0f); }
 
 /* the site's kits (KITTONE): st 0 909, 1 acoustic, 2 brush, 3 808, 4 chip, 5 stick; kick start / end Hz, decay, level,
  * click; snare noise Hz, decay, body Hz, noise mix; hat Hz, decay, metal; crash and tom tuning */
 typedef struct { uint8_t st; float kf, ke, kd, kv, kc, sf, sd, sb, sn, hf, hd, hm, cy, tm; } sd_kit;
-static const sd_kit SD_KIT[11] = {   /* pop rock disco bossa jazz samba conga march chip beep industrial (band_tables.h's order) */
+static sd_kit SD_KIT[11] = {   /* pop rock disco bossa jazz samba conga march chip beep industrial (band_tables.h's order) */
     {0, 150, 48, 0.34f, 1.00f, 0.9f, 1900, 0.12f, 185, 0.70f, 8000, 0.030f, 0.50f, 1.00f, 1.00f},
     {1, 120, 44, 0.50f, 1.05f, 0.7f, 1500, 0.19f, 170, 0.85f, 6500, 0.050f, 0.35f, 0.96f, 0.90f},
     {0, 125, 42, 0.30f, 1.08f, 1.0f, 2100, 0.09f, 195, 0.60f, 9200, 0.070f, 0.70f, 1.05f, 1.05f},
@@ -63,13 +63,13 @@ static const sd_kit SD_KIT[11] = {   /* pop rock disco bossa jazz samba conga ma
 };
 /* PIECE_DB (dB a piece; 0 where the site has none), in the pieces' order below, and KIT_DB (the kit after its glue) */
 enum { SDP_K, SDP_S, SDP_H, SDP_O, SDP_R, SDP_CL, SDP_LC, SDP_HC, SDP_Y, SDP_X, SDP_LT, SDP_HT, SDP_N };
-static const int8_t SD_PIECE_DB[11][SDP_N] = {   /* x2: half dB */
+static int8_t SD_PIECE_DB[11][SDP_N] = {   /* x2: half dB */
     {-27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -13}, {-26, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -8}, {-29, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -15},
     {-21, 0, 0, 0, 0, -10, 0, 0, 0, 0, 0, 0}, {-31, -2, 0, -12, 0, 0, 0, 0, 0, 0, 0, 0}, {-26, 0, 0, 0, 0, 0, -26, -22, 0, 0, 0, 0},
     {-28, 0, 0, 0, 0, 0, -28, -19, 0, 0, 0, 0}, {-31, -10, 0, 0, 0, 0, 0, 0, 0, 0, -22, -24}, {-37, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {-30, 0, 0, 0, 0, 0, 0, -13, 0, 0, 0, 0}, {-26, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 };
-static const float SD_KIT_DB[11] = {-15.0f, -20.0f, -16.6f, -16.2f, -6.6f, -13.1f, -12.9f, -10.4f, -9.1f, -12.4f, -21.3f};
+static float SD_KIT_DB[11] = {-15.0f, -20.0f, -16.6f, -16.2f, -6.6f, -13.1f, -12.9f, -10.4f, -9.1f, -12.4f, -21.3f};
 /* the DRUMS page's own controls over the kit: its tone (one of the 11), tune (semitones), decay (x 0.5 .. 2) */
 volatile uint8_t sd_tone = 0xFF;      /* 0xFF: the rhythm's own kit */
 volatile int8_t sd_tune;              /* SD_TUNE_MIN..12 */
@@ -82,19 +82,19 @@ volatile uint8_t sd_decay = 8;        /* 4..16: x decay / 8 */
  * raised to the 10,000th power over a hit: sl_exp2's cubic (0.6%) made every hit die in 15 ms (check-drums.sh, the
  * first run). ln a from sl_log2 (0.005 out in log2, a 0.3% error in the decay TIME), then e^y by its series, exact
  * for the tiny y a per-sample step has */
-static float sd_pow(float a, float b)
+static SY_HOT float sd_pow(float a, float b)
 {
     float y = b * sl_log2(a) * 0.69314718f;
     if (y > -0.05f && y < 0.05f) return 1.0f + y * (1.0f + y * (0.5f + y * (1.0f / 6.0f)));
     return sl_exp2(y * 1.44269504f);
 }
-static float sd_poly(float ph)   /* a sine from the triangle: sin(pi x / 2) by its 5th-order polynomial (within 1e-4; the cubic before: 3%, a 2.5 kHz clave rang its 3rd harmonic) */
+SY_IN float sd_poly(float ph)   /* a sine from the triangle: sin(pi x / 2) by its 5th-order polynomial (within 1e-4; the cubic before: 3%, a 2.5 kHz clave rang its 3rd harmonic) */
 {
     float x = ph < 0.5f ? ph * 4.0f - 1.0f : 3.0f - ph * 4.0f, x2 = x * x;
     return x * (1.5707963f + x2 * (-0.6459640f + x2 * 0.0796926f));
 }
-static float sd_sin(float turns) { turns += 0.25f; turns -= (float)(int32_t)turns; return sd_poly(turns); }   /* sin(2 pi turns), 0 <= turns */
-static void sd_bq_set(sd_bq *q, int type, float f0, float Q)   /* RBJ: 0 low-pass, 1 high-pass, 2 band-pass (0 dB peak) */
+SY_IN float sd_sin(float turns) { turns += 0.25f; turns -= (float)(int32_t)turns; return sd_poly(turns); }   /* sin(2 pi turns), 0 <= turns */
+static SY_HOT void sd_bq_set(sd_bq *q, int type, float f0, float Q)   /* RBJ: 0 low-pass, 1 high-pass, 2 band-pass (0 dB peak) */
 {
     float tw = (f0 < SD_FS * 0.45f ? f0 : SD_FS * 0.45f) / SD_FS, c = sd_sin(tw + 0.25f), al = sd_sin(tw) / (2.0f * Q), a0 = 1.0f + al;
     if (type == 0) { q->b0 = (1.0f - c) / 2.0f / a0; q->b1 = (1.0f - c) / a0; q->b2 = q->b0; }
@@ -102,17 +102,17 @@ static void sd_bq_set(sd_bq *q, int type, float f0, float Q)   /* RBJ: 0 low-pas
     else { q->b0 = al / a0; q->b1 = 0.0f; q->b2 = -al / a0; }
     q->a1 = -2.0f * c / a0; q->a2 = (1.0f - al) / a0; q->z1 = q->z2 = 0.0f;
 }
-static float sd_bq_run(sd_bq *q, float x) { float y = q->b0 * x + q->z1; q->z1 = q->b1 * x - q->a1 * y + q->z2; q->z2 = q->b2 * x - q->a2 * y; return y; }
+SY_IN float sd_bq_run(sd_bq *q, float x) { float y = q->b0 * x + q->z1; q->z1 = q->b1 * x - q->a1 * y + q->z2; q->z2 = q->b2 * x - q->a2 * y; return y; }
 #define SD_Q_DEF 1.1220185f                 /* WebAudio's low / high-pass Q is in dB: its default 1 dB is 10^(1/20) */
 
-static sd_voice *sd_new(float pan)
+static SY_HOT sd_voice *sd_new(float pan)
 {
     uint32_t i, best = 0, bt = 0;
     sd_voice *v;
     for (i = 0; i < SD_NV; i++) { if (!sd_v[i].on) { best = i; break; } if (sd_v[i].t > bt) { bt = sd_v[i].t; best = i; } }   /* (full: the oldest) */
     v = &sd_v[best];
     if (v->on) sd_voice_free(v);
-    memset(v, 0, sizeof *v);
+    sy_zero(v, sizeof *v);
     v->on = 1; v->choke = 1.0f;
     pan = pan < -1.0f ? -1.0f : pan > 1.0f ? 1.0f : pan;
     v->pl = sd_sin((pan + 1.0f) * 0.125f + 0.25f); v->pr = sd_sin((pan + 1.0f) * 0.125f);   /* StereoPannerNode, mono in: equal power */
@@ -120,7 +120,7 @@ static sd_voice *sd_new(float pan)
 }
 /* a layer: type, start Hz (0 for noise), end Hz and the seconds to get there (exponentialRamp), level, the seconds to
  * fall to 0.001 (exponentialRamp; a negative decay: setTargetAtTime's tau) */
-static sd_layer *sd_layer_add(sd_voice *v, int type, float f0, float f1, float fdur, float lvl, float dec)
+static SY_HOT sd_layer *sd_layer_add(sd_voice *v, int type, float f0, float f1, float fdur, float lvl, float dec)
 {
     sd_layer *L = 0;
     uint32_t i, life;
@@ -139,11 +139,11 @@ static sd_layer *sd_layer_add(sd_voice *v, int type, float f0, float f1, float f
     if (life > v->life) v->life = life;
     return L;
 }
-static void sd_attack(sd_layer *L, float sec)  /* a linear ramp up to the layer's level first (the ride, the clave) */
+static SY_HOT void sd_attack(sd_layer *L, float sec)  /* a linear ramp up to the layer's level first (the ride, the clave) */
 {
     L->tgt = L->g; L->att = sec * SD_FS; L->atk = L->g / (L->att > 1.0f ? L->att : 1.0f); L->g = 0.0001f;
 }
-static void sd_metal(sd_layer *L, float f0)   /* the 808's six squares at inharmonic ratios */
+static SY_HOT void sd_metal(sd_layer *L, float f0)   /* the 808's six squares at inharmonic ratios */
 {
     static const float R[6] = {1.0f, 1.34f, 1.61f, 1.87f, 2.03f, 2.45f};
     uint32_t i, j, np = 0, m;
@@ -166,12 +166,12 @@ static void sd_metal(sd_layer *L, float f0)   /* the 808's six squares at inharm
             sd_mp[m].y2[k] = amp * sd_sin(ph + 1.0f - w);
         }
 }
-static void sd_floor(sd_layer *L, float lvl, float fl, float dec) { if (L) L->gm = sd_pow(fl / lvl, 1.0f / (dec * SD_FS)); }   /* metal / hiss fall to 0.0006 */
-static void sd_filter(sd_layer *L, int type, float f0, float Q) { if (L && L->nf < 2) sd_bq_set(&L->f[L->nf++], type, f0, Q); }
-static float sd_jit(float x) { return x * sd_noise(); }   /* +-x, uniformly (the site's Math.random()*2x - x) */
+static SY_HOT void sd_floor(sd_layer *L, float lvl, float fl, float dec) { if (L) L->gm = sd_pow(fl / lvl, 1.0f / (dec * SD_FS)); }   /* metal / hiss fall to 0.0006 */
+static SY_HOT void sd_filter(sd_layer *L, int type, float f0, float Q) { if (L && L->nf < 2) sd_bq_set(&L->f[L->nf++], type, f0, Q); }
+static SY_HOT float sd_jit(float x) { return x * sd_noise(); }   /* +-x, uniformly (the site's Math.random()*2x - x) */
 
 /* the hi-hat's choke group (hatChoke): a new hat stops the open one ringing, time constant 12 ms */
-static void sd_choke(void)
+static SY_HOT void sd_choke(void)
 {
     uint32_t i;
     float y = -1.0f / (0.012f * SD_FS), k = 1.0f + y * (1.0f + y * (0.5f + y * (1.0f / 6.0f)));   /* e^y */
@@ -179,7 +179,7 @@ static void sd_choke(void)
 }
 
 /* one hit: a General MIDI note (the site's DRUMN), its accent a (the site's a: vel / 96, up to 1.9) */
-static void sd_hit(uint32_t note, float a, uint32_t kit, int key_pc)
+static SY_HOT void sd_hit(uint32_t note, float a, uint32_t kit, int key_pc)
 {
     const sd_kit *T = &SD_KIT[(sd_tone != 0xFF ? sd_tone : kit) % 11u];
     float tn = sd_pow(2.0f, (float)sd_tune / 12.0f), dk = (float)sd_decay / 8.0f, pdb = 0.0f;
@@ -266,7 +266,7 @@ static void sd_hit(uint32_t note, float a, uint32_t kit, int key_pc)
 /* render: every voice into dl / dr, float, the site's own scale (1.0 = full) */
 /* one layer, a block: its source, its filters, its level (a block at a time, each step in a loop of its own) */
 static float sd_tmp[CTL];
-static void sd_layer_block(sd_layer *L, float *acc, uint32_t n)
+static SY_HOT void sd_layer_block(sd_layer *L, float *acc, uint32_t n)
 {
     uint32_t i, k, m = n < L->sn ? n : L->sn;
     float g = L->g;
@@ -325,7 +325,7 @@ static void sd_layer_block(sd_layer *L, float *acc, uint32_t n)
     }
 }
 static float sd_vacc[CTL];
-static void sd_render(float *dl, float *dr, uint32_t n)
+static SY_HOT void sd_render(float *dl, float *dr, uint32_t n)
 {
     uint32_t vi, i, li, live;
     for (vi = 0; vi < SD_NV; vi++) {
@@ -354,7 +354,7 @@ static struct { uint8_t note; float a; } sd_q[SD_Q];
 static void sd_queue_hit(uint32_t note, uint32_t vel) { if (sd_qn < SD_Q) { sd_q[sd_qn].note = (uint8_t)note; sd_q[sd_qn].a = (float)vel / 96.0f; sd_qn++; } }
 /* the drums, a block, at their level with the kit's trim (the site's KIT_DB). The site trims after its glue; here the
  * glue's threshold is measured on the trimmed kit (sound.c BUS_THR), which a compressor cannot tell apart. 1 = sounding */
-static int sd_block(float *l, float *r)
+static SY_HOT int sd_block(float *l, float *r)
 {
     uint32_t i, q = sd_qn, live = 0;
     float g = (float)sy_g.drums * 0.0193f * sl_exp2((SD_KIT_DB[sy_g.kit % 11u] - SD_KIT_DB[0]) * 0.16609640f);

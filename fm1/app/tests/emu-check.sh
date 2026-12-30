@@ -8,7 +8,7 @@
 set -eu
 MS="${1:-8000}"
 KEYS="${2:-}"
-FW="${FW:-$HOME/fm1w/slimehedron/normal/app/build/slimehedron.fwsc}"
+FW="${FW:-$HOME/fm1w/slimehedron/fw/normal.fwsc}"
 EMU="${EMU:-$HOME/fm1w/fm1-emu}"
 OUT="${OUT:-$HOME/fm1w/slimehedron/out}"; mkdir -p "$OUT"
 TC="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"

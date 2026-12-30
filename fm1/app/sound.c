@@ -17,18 +17,27 @@
 #define SY_BIG
 #endif
 sy_part_t sy_p[SY_NPART];
-sy_glob_t sy_g = {100, 6, 48, 44, 70, 30, 74, 0, 60, 1};
+sy_glob_t sy_g = {90, 6, 48, 44, 70, 30, 74, 0, 60, 1};
 float sy_limit_worst = 1.0f;
 
+/* what a block runs is SY_HOT: in RAM on the FM-1 (device_mem.h). It may call only SY_HOT or SY_IN code, never memset or
+ * memcpy (they live in the flash), so its tables are plain data and its loops keep the compiler from making those calls */
+#ifndef SY_HOT
+#define SY_HOT
+#endif
+#define SY_IN static inline __attribute__((always_inline))
+SY_IN void sy_zero(void *p, uint32_t bytes) { uint32_t *w = (uint32_t *)p, n = bytes >> 2; while (n--) { *w++ = 0; __asm__ volatile("" ::: "memory"); } }   /* whole words */
+SY_IN void sy_same(float *d, const float *s) { uint32_t i; for (i = 0; i < CTL; i++) { d[i] = s[i]; __asm__ volatile("" ::: "memory"); } }
+
 /* ---- small maths ---- */
-float sy_log2(float x)                      /* within 0.005 */
+SY_IN float log2_(float x)                  /* within 0.005 */
 {
     union { float f; uint32_t u; } a;
     float m; int e;
     a.f = x; e = (int)((a.u >> 23) & 255u) - 128; a.u = (a.u & 0x7FFFFFu) | 0x3F800000u; m = a.f;
     return (float)e + (-0.34484843f * m + 2.02466578f) * m - 0.67487759f;
 }
-float sy_exp2(float x)                      /* a quintic on the fraction: within 3e-6 of the ratio (pitches come from it) */
+SY_IN float exp2_(float x)                  /* a quintic on the fraction: within 3e-6 of the ratio (pitches come from it) */
 {
     union { float f; uint32_t u; } a;
     int i = (int)(x < 0.0f ? x - 1.0f : x);
@@ -37,13 +46,15 @@ float sy_exp2(float x)                      /* a quintic on the fraction: within
     a.u = (uint32_t)(i + 127) << 23;
     return a.f * (1.0f + f * (0.69314718f + f * (0.24022651f + f * (0.05550411f + f * (0.00961813f + f * 0.00133336f)))));
 }
-#define DB(x) sy_exp2((x) * 0.16609640f)
-static float sy_fall(float seconds)         /* what is left after one block of falling with this time constant: e^-(block / t) */
+float sy_log2(float x) { return log2_(x); }
+float sy_exp2(float x) { return exp2_(x); }
+#define DB(x) exp2_((x) * 0.16609640f)
+SY_IN float sy_fall(float seconds)         /* what is left after one block of falling with this time constant: e^-(block / t) */
 {
-    return seconds <= 0.0001f ? 0.0f : sy_exp2(-1.44269504f * (float)CTL / ((float)FS * seconds));
+    return seconds <= 0.0001f ? 0.0f : exp2_(-1.44269504f * (float)CTL / ((float)FS * seconds));
 }
-static float sy_abs(float x) { return x < 0.0f ? -x : x; }
-static float sy_soft(float x)               /* a rounded ceiling at +-1: straight to a third, then bending */
+SY_IN float sy_abs(float x) { return x < 0.0f ? -x : x; }
+SY_IN float sy_soft(float x)               /* a rounded ceiling at +-1: straight to a third, then bending */
 {
     float a = sy_abs(x);
     if (a <= 0.3333333f) return x;
@@ -53,18 +64,18 @@ static float sy_soft(float x)               /* a rounded ceiling at +-1: straigh
 }
 #define SINE_N 1024u
 static float sine_t[SINE_N + 1u];
-static inline float sine(uint32_t ph)       /* a turn is 2^32 */
+SY_IN float sine(uint32_t ph)       /* a turn is 2^32 */
 {
     uint32_t i = ph >> 22;
     float f = (float)(int32_t)((ph >> 6) & 0xFFFFu) * (1.0f / 65536.0f), a = sine_t[i];
     return a + (sine_t[i + 1u] - a) * f;
 }
-static float sin_turn(float t) { t -= (float)(int32_t)t; if (t < 0.0f) t += 1.0f; return sine((uint32_t)(int32_t)(t * 1073741824.0f) << 2); }
+SY_IN float sin_turn(float t) { t -= (float)(int32_t)t; if (t < 0.0f) t += 1.0f; return sine((uint32_t)(int32_t)(t * 1073741824.0f) << 2); }
 
 /* a filter with a low, a band and a high output that stays put while its pitch moves (the trapezoid state filter) */
 typedef struct { float a, b; } sy_sv;
 typedef struct { float a1, a2, a3, k; } sy_svc;
-static void svc(sy_svc *c, float hz, float k)
+SY_IN void svc(sy_svc *c, float hz, float k)
 {
     float w = (hz > 17000.0f ? 17000.0f : hz < 20.0f ? 20.0f : hz) / (float)(2 * FS), g = sin_turn(w) / sin_turn(w + 0.25f);
     c->a1 = 1.0f / (1.0f + g * (g + k)); c->a2 = g * c->a1; c->a3 = g * c->a2; c->k = k;
@@ -86,7 +97,7 @@ typedef struct {
 } sy_snd;
 #define SUB(n, a, d, s, r, g, dr, ec, sp, w1, l1, w2, l2, st, ct, sub, tick, hz, res, oct, fd, pw) \
     {n, M_SUB, {a, d, s, r, g}, dr, ec, sp, w1, l1, w2, l2, st, ct, sub, tick, hz, res, oct, fd, pw}
-static const sy_snd MEL[] = {
+static sy_snd MEL[] = {
     /*                 a   d  s   r  g   dr ec  sp   lv1   c1    m1     i1    s1    d1     lv2   c2    m2     i2   d2     f2    det */
     {"kalimba",  M_FM, {0, 100, 0,  92, 0}, 0, 24, 36, 0.92f, 1.0f, 5.40f, 1.10f, 0.0f, 0.035f, 0.16f, 5.40f, 1.0f,  0.0f, 0.05f, 0.09f, 0.0f},
     {"marimba",  M_FM, {0,  92, 0,  86, 0}, 0, 20, 34, 0.95f, 1.0f, 3.99f, 0.75f, 0.0f, 0.030f, 0.20f, 3.99f, 9.1f,  0.7f, 0.03f, 0.05f, 0.0f},
@@ -102,7 +113,7 @@ static const sy_snd MEL[] = {
     {"bell",     M_FM, {0, 113, 0, 108, 0}, 0, 22, 50, 0.75f, 1.0f, 3.50f, 1.20f, 0.2f, 0.500f, 0.35f, 2.76f, 1.41f, 0.6f, 0.30f, 0.50f, 3.0f},
     {"glass harp", M_FM, {30, 110, 50, 104, 0}, 0, 20, 52, 0.80f, 1.0f, 2.00f, 0.28f, 0.8f, 0.600f, 0.28f, 3.00f, 1.0f, 0.15f, 0.40f, 0.0f, 5.0f},
 };
-static const sy_snd BASS[] = {
+static sy_snd BASS[] = {
     SUB("round bass", 0, 94, 45, 58, 0, 8, 0, 6, W_SAW, 0.55f, W_SQR, 0.35f, 0, 6, 0.75f, 0.05f, 420, 0.18f, 2.2f, 0.10f, 0.5f),
     {"e bass",   M_FM, {0,  98, 40, 58, 0}, 0, 0, 6, 1.0f, 1.0f, 1.00f, 1.60f, 0.35f, 0.120f, 0.25f, 1.00f, 3.0f,  1.0f, 0.04f, 0.09f, 0.0f},
     SUB("mono bass", 0, 96, 70, 56, 0, 0, 0, 4, W_SQR, 0.60f, W_SAW, 0.25f, 0, 8, 0.65f, 0.00f, 520, 0.12f, 1.6f, 0.16f, 0.5f),
@@ -115,7 +126,7 @@ static const sy_snd BASS[] = {
     SUB("game bass", 0, 90, 80, 48, 0, 0, 0, 0, W_TRI, 0.95f, W_SQR, 0.12f, 0, 0, 0.0f, 0.00f, 3000, 0.0f, 0.4f, 0.05f, 0.5f),
     SUB("deep bass", 2, 100, 75, 62, 24, 24, 0, 6, W_SAW, 0.50f, W_SAW, 0.45f, -12, 9, 0.60f, 0.00f, 300, 0.35f, 2.0f, 0.30f, 0.5f),
 };
-static const sy_snd CHORD[] = {
+static sy_snd CHORD[] = {
     {"soft ep",  M_FM, {2, 108, 30, 84, 0}, 0, 14, 40, 0.90f, 1.0f, 1.00f, 0.55f, 0.35f, 0.700f, 0.16f, 1.00f, 14.0f, 0.5f, 0.04f, 0.16f, 5.0f},
     {"e piano",  M_FM, {0, 106, 25, 80, 0}, 6, 14, 36, 0.90f, 1.0f, 1.00f, 1.00f, 0.3f, 0.400f, 0.20f, 1.00f, 7.0f,  0.6f, 0.05f, 0.20f, 4.0f},
     {"bright ep", M_FM, {0, 106, 25, 80, 0}, 0, 16, 38, 0.80f, 1.0f, 1.00f, 0.70f, 0.4f, 0.600f, 0.34f, 1.00f, 14.0f, 1.0f, 0.10f, 0.40f, 7.0f},
@@ -129,7 +140,7 @@ static const sy_snd CHORD[] = {
 };
 #define N(a) ((uint8_t)(sizeof a / sizeof a[0]))
 const uint8_t SY_NSOUND[3] = {N(MEL), N(BASS), N(CHORD)};
-static const sy_snd *snd(uint32_t part, uint32_t i) { return part == SY_MEL ? &MEL[i % N(MEL)] : part == SY_BASS ? &BASS[i % N(BASS)] : &CHORD[i % N(CHORD)]; }
+SY_IN const sy_snd *snd(uint32_t part, uint32_t i) { return part == SY_MEL ? &MEL[i % N(MEL)] : part == SY_BASS ? &BASS[i % N(BASS)] : &CHORD[i % N(CHORD)]; }
 #include "sound_trim.h"          /* sy_sound_db: each sound's level, measured so that a part is as loud on any of them */
 const char *sy_sound_name(uint32_t part, uint32_t i) { return snd(part, i)->name; }
 
@@ -152,7 +163,7 @@ static sy_voice sv[NVOICE];
 static uint32_t sy_age;
 static float sy_last_semi[3], sy_bend[3];
 static uint32_t sy_rng = 0x9E3779B9u;
-static float noise1(void) { sy_rng ^= sy_rng << 13; sy_rng ^= sy_rng >> 17; sy_rng ^= sy_rng << 5; return (float)(int32_t)sy_rng * (1.0f / 2147483648.0f); }
+SY_IN float noise1(void) { sy_rng ^= sy_rng << 13; sy_rng ^= sy_rng >> 17; sy_rng ^= sy_rng << 5; return (float)(int32_t)sy_rng * (1.0f / 2147483648.0f); }
 
 void sy_on(uint32_t part, uint32_t note, float cents, uint32_t vel)
 {
@@ -195,10 +206,10 @@ uint32_t sy_keys_ringing(uint32_t lowest, uint32_t n)
     for (i = V0[0]; i < V0[1]; i++) if (sv[i].on && sv[i].held && sv[i].note >= lowest && sv[i].note < lowest + n) m |= 1u << (sv[i].note - lowest);
     return m;
 }
-static float env_s(uint32_t v) { return 0.002f * sy_exp2((float)v * (1.0f / 12.0f)); }   /* 0..127: 2 ms .. 3 s */
+SY_IN float env_s(uint32_t v) { return 0.002f * exp2_((float)v * (1.0f / 12.0f)); }   /* 0..127: 2 ms .. 3 s */
 
 /* one voice, a block, added to o. All its levels glide across the block, so nothing steps */
-static void voice_block(sy_voice *v, float *o)
+static SY_HOT void voice_block(sy_voice *v, float *o)
 {
     const sy_snd *s = v->s;
     const sy_part_t *p = &sy_p[v->part];
@@ -220,15 +231,15 @@ static void voice_block(sy_voice *v, float *o)
         v->semi0 = v->semi + (v->semi0 - v->semi) * sy_fall(env_s(p->env[SY_GLIDE]) * 0.4f);
         if (sy_abs(v->semi0 - v->semi) < 0.005f) v->semi0 = v->semi;
     }
-    hz = 440.0f * sy_exp2((v->semi0 + sy_bend[v->part] - 69.0f) * (1.0f / 12.0f));
+    hz = 440.0f * exp2_((v->semi0 + sy_bend[v->part] - 69.0f) * (1.0f / 12.0f));
     step = hz * (1.0f / (float)FS);
     v->tail = 0.0f;
     if (s->model == M_FM) {
         const float T = 268435456.0f / PI2;   /* radians to 2^28ths of a turn (shifted to 2^32 after) */
-        float track = sy_exp2((60.0f - v->semi) * (1.0f / 30.0f)), bite = 0.35f + 0.65f * v->vel;   /* high notes and soft ones: rounder */
+        float track = exp2_((60.0f - v->semi) * (1.0f / 30.0f)), bite = 0.35f + 0.65f * v->vel;   /* high notes and soft ones: rounder */
         float k1, k2, x1, x2, dx1, dx2, b, db, l1 = s->lv1, l2;
         uint32_t c1 = v->ph[0], m1 = v->ph[1], c2 = v->ph[2], m2 = v->ph[3], sc1, sm1, sc2, sm2;
-        float t2 = s->det != 0.0f ? sy_exp2(s->det * (1.0f / 1200.0f)) : 1.0f, turn = step * 4294967296.0f;
+        float t2 = s->det != 0.0f ? exp2_(s->det * (1.0f / 1200.0f)) : 1.0f, turn = step * 4294967296.0f;
 #define STEP(r) ((r) * step < 0.49f ? (uint32_t)((r) * turn) : 0u)
         if (track > 1.4f) track = 1.4f;
         sc1 = STEP(s->c1); sm1 = STEP(s->c1 * s->m1); sc2 = STEP(s->c2 * t2); sm2 = STEP(s->c2 * s->m2);
@@ -250,14 +261,14 @@ static void voice_block(sy_voice *v, float *o)
     } else {
         /* the fields under their second names: see sy_snd */
         uint32_t w1 = (uint32_t)s->lv1, w2 = (uint32_t)s->m1;
-        float l1 = s->c1, l2 = s->i1, sub = s->lv2, st2 = step * sy_exp2(s->s1 * (1.0f / 12.0f) + s->d1 * (1.0f / 1200.0f));
+        float l1 = s->c1, l2 = s->i1, sub = s->lv2, st2 = step * exp2_(s->s1 * (1.0f / 12.0f) + s->d1 * (1.0f / 1200.0f));
         float cut, pw = s->det, i1 = 1.0f / step, i2, p1 = v->p1, p2 = v->p2, za = v->f.a, zb = v->f.b, tick = v->tick, tk = 0.0f;
         uint32_t ps = v->ph[0], ds = (uint32_t)(step * 0.5f * 4294967296.0f);
         sy_svc c;
         if (v->part != SY_BASS) ds <<= 1;    /* the bass's sub is an octave under it; a melody's is at the note */
         i2 = 1.0f / st2;
         if (v->fen > 0.0005f) v->fen *= sy_fall(s->f2);
-        cut = s->m2 * sy_exp2((v->semi - 60.0f) * (v->part == SY_BASS ? 0.0f : 1.0f / 24.0f) + s->d2 * v->fen * (0.4f + 0.6f * v->vel));
+        cut = s->m2 * exp2_((v->semi - 60.0f) * (v->part == SY_BASS ? 0.0f : 1.0f / 24.0f) + s->d2 * v->fen * (0.4f + 0.6f * v->vel));
         svc(&c, cut, 2.0f - 1.8f * s->i2);
         (void)tick;
         for (i = 0; i < CTL; i++) {
@@ -296,8 +307,8 @@ static void voice_block(sy_voice *v, float *o)
 }
 
 /* ---- the drums ---- */
-#define sl_exp2 sy_exp2
-#define sl_log2 sy_log2
+#define sl_exp2 exp2_
+#define sl_log2 log2_
 #include "slime_drums.c"
 
 /* THE DRUM BUS, the site's (index.html initDrums): a light glue compressor (3.2:1, an 8 dB knee, 4 ms, 120 ms), a touch of
@@ -310,18 +321,18 @@ float sy_glue_peak, sy_glue_worst, sy_glue_scale = 1.0f, sy_pres_db = -8.5f;
 static const float BUS_THR[11] = {0.5873f, 0.2051f, 0.3706f, 0.3079f, 1.1012f, 0.5234f, 0.4096f, 0.4419f, 0.7671f, 0.6814f, 0.1632f};   /* at drums 100 */
 static void peq(sy_biq *q, float f0, float db, float Q)
 {
-    float A = sy_exp2(db * 0.08304820f), w = f0 / (float)FS, al = sin_turn(w) / (2.0f * Q), c = sin_turn(w + 0.25f), a0 = 1.0f + al / A;
+    float A = exp2_(db * 0.08304820f), w = f0 / (float)FS, al = sin_turn(w) / (2.0f * Q), c = sin_turn(w + 0.25f), a0 = 1.0f + al / A;
     q->b0 = (1.0f + al * A) / a0; q->b1 = -2.0f * c / a0; q->b2 = (1.0f - al * A) / a0; q->a1 = q->b1; q->a2 = (1.0f - al / A) / a0;
     q->z1[0] = q->z1[1] = q->z2[0] = q->z2[1] = 0.0f;
 }
-static void biq(sy_biq *q, uint32_t ch, float *x)
+static SY_HOT void biq(sy_biq *q, uint32_t ch, float *x)
 {
     float z1 = q->z1[ch], z2 = q->z2[ch];
     uint32_t i;
     for (i = 0; i < CTL; i++) { float in = x[i], y = q->b0 * in + z1; z1 = q->b1 * in - q->a1 * y + z2; z2 = q->b2 * in - q->a2 * y; x[i] = y; }
     q->z1[ch] = z1; q->z2[ch] = z2;
 }
-static void drum_bus(float *l, float *r)
+static SY_HOT void drum_bus(float *l, float *r)
 {
     static const float GK = 8.0f, GS = 1.0f / 3.2f - 1.0f;
     static float up, down;
@@ -330,7 +341,7 @@ static void drum_bus(float *l, float *r)
     if (up == 0.0f) { up = 1.0f - sy_fall(0.004f); down = 1.0f - sy_fall(0.120f); }
     for (i = 0; i < CTL; i++) { float a = sy_abs(l[i]), b = sy_abs(r[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
     if (pk > sy_glue_peak) sy_glue_peak = pk;
-    over = pk > 0.00003f && thr > 0.00003f ? 6.02059991f * sy_log2(pk / thr) : -99.0f;
+    over = pk > 0.00003f && thr > 0.00003f ? 6.02059991f * log2_(pk / thr) : -99.0f;
     want = 2.0f * over < -GK ? 0.0f : 2.0f * over > GK ? GS * over : GS * (over + GK * 0.5f) * (over + GK * 0.5f) / (2.0f * GK);
     g0 = DB(bus_gr);
     bus_gr += (want - bus_gr) * (want < bus_gr ? up : down);
@@ -352,22 +363,22 @@ typedef struct {
 } sy_strip;
 static sy_strip st[SY_NPART];
 static int16_t fx_line[SY_NPART][FX_N] SY_BIG;
-static float tri(float t) { t -= (float)(int32_t)t; return t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t; }
+SY_IN float tri(float t) { t -= (float)(int32_t)t; return t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t; }
 #define REF 5.0f                            /* a part sits near -14 dBFS: what the shapers call full */
 
-static void part_drive(float *x, uint32_t d)
+static SY_HOT void part_drive(float *x, uint32_t d)
 {
     float k = (float)d * (1.0f / 127.0f), g = REF * (0.6f + 11.0f * k * k), mk = 1.0f / (REF * (0.6f + 2.2f * k)), wet = k < 0.12f ? k * (1.0f / 0.12f) : 1.0f;
     uint32_t i;
     for (i = 0; i < CTL; i++) x[i] += (sy_soft(x[i] * g) * mk - x[i]) * wet;
 }
-static void part_filter(sy_strip *s, uint32_t ch, float *x, float f)
+static SY_HOT void part_filter(sy_strip *s, uint32_t ch, float *x, float f)
 {
     sy_svc c;
     float za = s->f[ch].a, zb = s->f[ch].b;
     uint32_t i;
     int hp = f > 0.0f;
-    svc(&c, hp ? 25.0f * sy_exp2(f * (1.0f / 63.0f) * 7.6f) : 17000.0f * sy_exp2(f * (1.0f / 64.0f) * 7.0f), 1.15f);
+    svc(&c, hp ? 25.0f * exp2_(f * (1.0f / 63.0f) * 7.6f) : 17000.0f * exp2_(f * (1.0f / 64.0f) * 7.0f), 1.15f);
     for (i = 0; i < CTL; i++) {
         float in = x[i], v3 = in - zb, v1 = c.a1 * za + c.a2 * v3, v2 = zb + c.a2 * za + c.a3 * v3;
         za = 2.0f * v1 - za; zb = 2.0f * v2 - zb;
@@ -376,13 +387,13 @@ static void part_filter(sy_strip *s, uint32_t ch, float *x, float f)
     s->f[ch].a = za; s->f[ch].b = zb;
 }
 /* the effect: l and r both hold the part (the same signal, unless it is the drums) */
-static void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32_t amount)
+static SY_HOT void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32_t amount)
 {
     sy_strip *s = &st[part];
     int16_t *ln = fx_line[part];
     float a = (float)amount * (1.0f / 127.0f);
     uint32_t i, k;
-    if (s->kind != kind) { s->kind = (uint8_t)kind; memset(ln, 0, FX_N * sizeof *ln); memset(s->ap, 0, sizeof s->ap); s->fb = 0.0f; s->cnt = 0.0f; }
+    if (s->kind != kind) { s->kind = (uint8_t)kind; sy_zero(ln, FX_N * sizeof *ln); sy_zero(s->ap, sizeof s->ap); s->fb = 0.0f; s->cnt = 0.0f; }
     if (kind == SY_FX_CHORUS || kind == SY_FX_FLANGER) {
         int ch = kind == SY_FX_CHORUS;
         float base = ch ? 420.0f : 60.0f, dep = ch ? 60.0f + 220.0f * a : 50.0f * a, rate = (ch ? 0.55f : 0.18f) * (float)CTL / (float)FS, wet = ch ? 0.25f + 0.45f * a : 0.5f + 0.2f * a, fb = ch ? 0.0f : 0.72f * a;
@@ -400,7 +411,7 @@ static void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32
         }
     } else if (kind == SY_FX_PHASER) {       /* four all-passes a side, swept in opposite directions */
         for (k = 0; k < 2u; k++) {
-            float *x = k ? r : l, *z = s->ap[k], hz = 300.0f * sy_exp2((tri(s->lfo + (k ? 0.5f : 0.0f)) + 1.0f) * (0.6f + 1.2f * a)), t = PI2 * 0.5f * hz / (float)FS, c = (t - 1.0f) / (t + 1.0f), wet = 0.3f + 0.4f * a, fb = 0.5f * a;
+            float *x = k ? r : l, *z = s->ap[k], hz = 300.0f * exp2_((tri(s->lfo + (k ? 0.5f : 0.0f)) + 1.0f) * (0.6f + 1.2f * a)), t = PI2 * 0.5f * hz / (float)FS, c = (t - 1.0f) / (t + 1.0f), wet = 0.3f + 0.4f * a, fb = 0.5f * a;
             for (i = 0; i < CTL; i++) {
                 float in = x[i] + z[3] * fb * 0.5f, y = in; uint32_t q;
                 for (q = 0; q < 4u; q++) { float o = c * y + z[q]; z[q] = y - c * o; y = o; }
@@ -409,7 +420,7 @@ static void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32
         }
         s->lfo += 0.22f * (float)CTL / (float)FS; if (s->lfo >= 1.0f) s->lfo -= 1.0f;
     } else if (kind == SY_FX_CRUSH) {        /* fewer steps, held longer */
-        float n = 1.0f + 9.0f * a * a, q = 0.0008f * sy_exp2(a * 6.5f), iq = 1.0f / q;
+        float n = 1.0f + 9.0f * a * a, q = 0.0008f * exp2_(a * 6.5f), iq = 1.0f / q;
         for (i = 0; i < CTL; i++) {
             s->cnt += 1.0f;
             if (s->cnt >= n) { s->cnt -= n; s->hold[0] = q * (float)(int32_t)(l[i] * iq + (l[i] < 0.0f ? -0.5f : 0.5f)); s->hold[1] = q * (float)(int32_t)(r[i] * iq + (r[i] < 0.0f ? -0.5f : 0.5f)); }
@@ -418,7 +429,7 @@ static void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32
     } else {                                 /* warm, fuzz, fold: the part bent, its loudness held */
         float g = REF * (kind == SY_FX_FUZZ ? 1.0f + 20.0f * a * a : kind == SY_FX_FOLD ? 0.7f + 3.2f * a : 0.7f + 3.5f * a);
         float mk = 1.0f / (REF * (kind == SY_FX_FUZZ ? 1.3f + 2.6f * a : kind == SY_FX_FOLD ? 1.0f + 0.9f * a : 0.75f + 1.6f * a));
-        for (k = 0; k < 2u; k++) {
+        for (k = 0; k < (part == SY_DRUM ? 2u : 1u); k++) {
             float *x = k ? r : l;
             for (i = 0; i < CTL; i++) {
                 float y = x[i] * g;
@@ -433,6 +444,7 @@ static void part_effect(uint32_t part, float *l, float *r, uint32_t kind, uint32
                 s->ap[k][0] = z;
             }
         }
+        if (part != SY_DRUM) { sy_same(r, l); s->ap[1][0] = s->ap[0][0]; }   /* one signal on both sides: bent once */
     }
 }
 
@@ -453,7 +465,7 @@ static uint32_t rv_at[RV_L], rv_da[3], rv_pw;
 static float dn_e, dn_s, up_z[4];
 static uint32_t quiet_n;
 #define DEN 1e-9f
-static void delay_room(const float *es, const float *ss, float *l, float *r)
+static SY_HOT void delay_room(const float *es, const float *ss, float *l, float *r)
 {
     float e[HB], s[HB], ol[HB], or_[HB], pk = 0.0f;
     uint32_t i, k;
@@ -485,9 +497,9 @@ static void delay_room(const float *es, const float *ss, float *l, float *r)
         }
     }
     {   /* the room: eight lines feeding each other (a Householder mix), each losing its top on every trip */
-        float secs = 0.5f * sy_exp2((float)sy_g.size * (3.0f / 127.0f)), g[RV_L], damp = 0.20f + 0.75f * (1.0f - (float)sy_g.damp * (1.0f / 127.0f));
+        float secs = 0.5f * exp2_((float)sy_g.size * (3.0f / 127.0f)), g[RV_L], damp = 0.20f + 0.75f * (1.0f - (float)sy_g.damp * (1.0f / 127.0f));
         uint32_t base[RV_L], o = 0;
-        for (k = 0; k < RV_L; k++) { base[k] = o; o += RV_LEN[k]; g[k] = sy_exp2(-9.96578f * (float)RV_LEN[k] / ((float)(FS / 2) * secs)); }
+        for (k = 0; k < RV_L; k++) { base[k] = o; o += RV_LEN[k]; g[k] = exp2_(-9.96578f * (float)RV_LEN[k] / ((float)(FS / 2) * secs)); }
         for (i = 0; i < HB; i++) {
             float x, sum = 0.0f, y[RV_L], a, b; uint32_t dbase = 0;
             rv_pre[rv_pw & 511u] = s[i]; x = rv_pre[(rv_pw - 353u) & 511u] + DEN; rv_pw++;
@@ -549,11 +561,11 @@ void sy_init(void)
 
 /* ---- the block ---- */
 static float duck = 0.0f, lim_g = 1.0f, la_l[CTL], la_r[CTL];
-void sy_block(float *outl, float *outr)
+SY_HOT void sy_block(float *outl, float *outr)
 {
     float ml[CTL], mr[CTL], es[CTL], ss[CTL], x[CTL], y[CTL], duck0, duck1;
     uint32_t i, k, p;
-    memset(ml, 0, sizeof ml); memset(mr, 0, sizeof mr); memset(es, 0, sizeof es); memset(ss, 0, sizeof ss);
+    sy_zero(ml, sizeof ml); sy_zero(mr, sizeof mr); sy_zero(es, sizeof es); sy_zero(ss, sizeof ss);
     duck0 = duck;
     if (sd_kick) { sd_kick = 0; duck = 1.0f; } else duck *= 0.9925f;   /* ~95 ms */
     duck1 = duck;
@@ -562,9 +574,9 @@ void sy_block(float *outl, float *outr)
         sy_strip *s = &st[p];
         float g, gl, gr, ge, gs, dl0, dr0, de0, ds0, pan = (float)c->pan * (1.0f / 64.0f), dk0 = 1.0f, dks = 0.0f;
         int busy = 0;
-        memset(x, 0, sizeof x);
+        sy_zero(x, sizeof x);
         if (p == SY_DRUM) {
-            memset(y, 0, sizeof y);
+            sy_zero(y, sizeof y);
             busy = sd_block(x, y);
             g = 1.0f;
         } else {
@@ -581,7 +593,7 @@ void sy_block(float *outl, float *outr)
         if (sy_abs((float)c->filt - s->filt) < 0.05f) s->filt = (float)c->filt;
         if (sy_abs(s->filt) > 0.4f) { part_filter(s, 0, x, s->filt); if (p == SY_DRUM) part_filter(s, 1, y, s->filt); }
         else s->f[0].a = s->f[0].b = s->f[1].a = s->f[1].b = 0.0f;
-        if (p != SY_DRUM) memcpy(y, x, sizeof y);
+        if (p != SY_DRUM) sy_same(y, x);
         if (c->kind && c->amount) part_effect(p, x, y, c->kind, c->amount); else s->kind = 0;
         if (p == SY_DRUM && sy_g.drum_bus) drum_bus(x, y);
         /* its gains, glided across the block */

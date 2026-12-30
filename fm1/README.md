@@ -1,5 +1,17 @@
 # Slimehedron on the M-VAVE FM-1 (custom firmware, in progress)
 
+**Two firmwares live here.** `app/` is the rebuilt one (2026-12-29): our own sound, screen and panel code on fm1-base
+(MPL-2.0), read from `C:\flah plugins\FM1 LYRA\vendor\fm1-base`, never edited there. All new work goes there.
+`firmware/` is the older one on SLOOP (GPL-3.0-only): frozen, kept until `app/` has been tried on a real FM-1; paste
+nothing from it that came from SLOOP. Both share `core/`.
+
+- Build (WSL): `sh fm1/app/build.sh [wild] [host] [ship]`; `ship` makes the release (`app/VERSION`) and puts it in `downloads/FM-1`.
+- Check: `sh fm1/app/tests/all.sh [names]` runs the device checks side by side in fm1-emu's strict mode and prints a
+  summary (needs a build and `tests/build-bench.sh`). Loudness: `tests/levels.sh`, `tests/trim.py`.
+- Install page: `app/install-page.py` (the .bat files in `downloads/FM-1` run it).
+
+Below: the shared core, then the older firmware.
+
 Its own branch of files: nothing here edits `index.html`, `tank3d.js` or `vst/`, and nothing there edits this.
 Plan and open questions: `_docs/specs/2026-11-03-fm1-firmware/brief.md`, `_docs/specs/2026-11-06-many-walls/`.
 

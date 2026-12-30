@@ -30,6 +30,17 @@ static volatile uint16_t sl_fpsw[64];       /* the frame rate (x10) of each 5 s 
 static volatile uint32_t sl_fpsw_n;
 #define SL_MARGIN 8
 
+/* the base's text, into a band of ours: it mixes a letter's soft edge with what is under it in the panel's byte order,
+ * and our bands are in the chip's, so the pixels under it are turned over, written on, and turned back */
+static void sl_ink(int32_t x, int32_t y, const char *s, uint16_t c)
+{
+    int32_t x0 = x - 2 < 0 ? 0 : x - 2, x1 = x + text_w(&FONT_S, s) + 4, r, i, k;
+    if (x1 > 240) x1 = 240;
+    for (k = 0; k < 2; k++) {
+        for (r = 0; r < 16; r++) for (i = x0; i < x1; i++) cv_px[r * 240 + i] = swap16(cv_px[r * 240 + i]);
+        if (!k) cv_text(x, y, &FONT_S, s, c);
+    }
+}
 static uint16_t *sl_strip(uint32_t k) { return cv_px + (k & 1u) * SL_BAND_PX; }
 
 /* colour */
@@ -1017,8 +1028,8 @@ static int sl_proj_write(void)              /* the eight slots into the (erased)
     static uint8_t pg[256];
     sl_pjhead h;
     uint32_t seq, c = sl_proj_cur(&seq) == 0 ? 1u : 0u, base = SL_PJ_AT(c), len = sizeof sl_proj, off;
-    for (off = 0; off < len; off += 256u) {
-        uint32_t n = len - off > 256u ? 256u : len - off;
+    for (off = 0; off < len; off += (uint32_t)sizeof pg) {
+        uint32_t left = len - off, n = left < sizeof pg ? left : (uint32_t)sizeof pg;
         memcpy(pg, (const uint8_t *)sl_proj + off, n);
         sl_after_render();
         if (plat_data_write(base + 256u + off, pg, n)) return -1;
@@ -1458,7 +1469,7 @@ static void sl_text(int y0, int cx, int y, int maxw, const char *s, uint16_t c) 
     while (n > 1u && text_w(&FONT_S, t) > maxw) t[--n] = 0;
     if (y + 16 <= y0 || y >= y0 + 16) return;
     cv_w = 240; cv_h = 16; cv_oy = -y0;
-    cv_text(cx - text_w(&FONT_S, t) / 2, y, &FONT_S, t, swap16(c));
+    sl_ink(cx - text_w(&FONT_S, t) / 2, y, t, c);
     cv_oy = 0;
 }
 static void sl_panel_band(uint16_t *b, int y0)
@@ -2130,8 +2141,7 @@ static void slime_ui(void)
             if (k == 0u && sl_label_shown) {                   /* the font into this band */
                 cv_w = 240; cv_h = 16; cv_oy = 0;
                 SL_CUTCHK(text_w(&FONT_S, sl_label) > SL_TEXT_W, sl_label);   /* (the page's line, the key and chord) */
-                cv_text(120 - text_w(&FONT_S, sl_label) / 2, 0, &FONT_S, sl_label, swap16(RGB(90, 72, 150)));   /* (the band is
-                                                   * swapped to the panel's order below; cv_text writes swapped already) */
+                sl_ink(120 - text_w(&FONT_S, sl_label) / 2, 0, sl_label, RGB(90, 72, 150));
             }
             if (k == 0u && whole) memcpy(lab_drawn, sl_label, sizeof lab_drawn);
             sl_prof.draw += plat_ticks24() - tk; tk = plat_ticks24();

@@ -17,7 +17,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     float to = (float)master_q12 * (8388607.0f / 4096.0f), step = (to - gain) / (float)n;
     slime_hook(n);
     for (k = 0; k + SY_CB <= n; k += SY_CB) {
-        sy_block(l, r);
+        PLAT_FAR(sy_block)(l, r);
         for (i = 0; i < SY_CB; i++) {
             gain += step;                          /* MASTER glides across the block */
             *lr++ = (int32_t)(l[i] * gain);

@@ -18,3 +18,7 @@ main_stack = 12288
 irq_stack = 3072
 crash_history = true
 words = "words.tsv"
+# what a release build asks for (firmware hubs read it; no page of its own yet: .invalid never resolves)
+install = "https://slimehedron.invalid/install/"
+repo = "https://slimehedron.invalid/"
+screenshot = "screen.png"

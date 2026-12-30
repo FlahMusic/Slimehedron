@@ -231,3 +231,15 @@ WILD, the other version (slimehedron-fm1-WILD.fwsc): the 2026-12-28 build above,
   - hold a key and the note holds (as long as the sound itself rings)
   - MIDI in: held notes, the sustain pedal and the pitch wheel
   - it says SLIME WILD when it starts
+
+NEW, the rebuilt version (slimehedron-fm1-NEW.fwsc and slimehedron-fm1-NEW-WILD.fwsc): the same instrument on our own code
+2026-12-29  NEW 1.0
+  normal  sha256 ec848a200a1207a72dc82650354e0598b2e1b4748050709df2e439febb00a869
+  WILD    sha256 10ee9a0e6f701e812a1b7a80e45051dc199b110b5bf11c7fa4a834ac4a276bec
+  - same pages, knobs, moods, lessons and tank as before; what is under them is ours now, so it can be sold one day
+  - every sound was written again: they are close to the old ones, not the same. Listen and say which ones got worse
+  - five beats are new: pop, rock, disco, bossa, jazz
+  - the screen moves about twice as smoothly in the emulator (around 55 pictures a second)
+  - if it can't start twice in a row it shows SAFE MODE, and a new install works from there
+  - its songs and settings are kept in a new place: projects saved on the old version do not come along
+  - never run on a real FM-1 yet
