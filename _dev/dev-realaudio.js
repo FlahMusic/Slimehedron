@@ -119,7 +119,7 @@ for(const id of LESSONS){
     rms=await pg.evaluate(()=>window.__rms(4000));
   }
   if(rms<=SILENT){                       // a sandbox (write a tune, your turn) sounds when touched
-    await pg.evaluate(()=>{const e=document.querySelector('.lgRung,[data-ch],.stKey,.mkPad,.rjPad,.stHit,[data-sp]');
+    await pg.evaluate(()=>{const e=document.querySelector('.lgRung,[data-ch],.stKey,.mkPad,.rjPad,.stHit,[data-sp],#tnPad');
       if(e)e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));});
     rms=await pg.evaluate(()=>window.__rms(3000));
   }

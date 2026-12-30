@@ -30,23 +30,52 @@ STANDING DECISIONS (do not ask again)
   - Sell-ready: nothing borrowed under GPL in the site or plugin, and the FM-1 is being rebuilt so it has none either.
   - The crayon art stays. New controls must replace or fold an old one.
 
-WHERE IT STANDS (2026-12-30)
-IN PROGRESS: seven ideas from Flah, one at a time, a branch each (idea-N-name, each on top of the one before). main is the safe copy
-until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-ideas/spec.md
-  1. sound fingerprint, plugin and FM-1        done  (idea-1-fingerprint)
-  2. a slime dragged onto a knob, with a ring  done  (idea-2-mod-ring), plugin
-  3. reese bass set by beat speed in Hz        done  (idea-3-reese), plugin
-  4. kid demos in learn: tones as bars, a narrowing filter   not started: needs browser tests, and Flah is gaming (no GPU work until they say)
-     (its branch, idea-4-kid-demos, only holds the damaged-save fix and dev-badsave)
-  5. a low/high range on every effect, plugin
-     done but for its window test (idea-5-effect-ranges): run dev-vstrings and dev-vstlook when Flah is done gaming, look at the mix page
-  mix pass (for every project, how-to on the team board): two changes wait for Flah's ears, branches mix-1-less-mud and mix-2-band-up, clips in
-     Music\mix pass\Slimehedron. Merge only what Flah picks, then BLESS the fingerprints. The site's turn comes after the gaming hold
-  6. sines side by side, odd left and even right    plugin done but for its window test (idea-6-sines). FM-1: waits for noizyboi's nz_tones.c, still being
-     worked on in its folder. Bring that one over when it is finished, don't build a second
-  7. a simple face and a full face on one patch, plugin: ask Flah before the look changes
-     the switch is already there (vibes / advanced, ADR 0016). Left: prove that a change on one face shows on the other, then ask Flah about looks
-Waiting on Flah, not part of the seven: fix the site's thin bass, and add what the plugin lacks (KNOWN PROBLEMS)?
+WHERE I STOPPED (Claude, 2026-12-30, evening). Whoever is next, person or AI, starts here
+Branch: idea-7-two-faces. It holds EVERYTHING below, each idea on top of the one before. main is the older safe copy, 9 commits ahead of
+GitHub. Nothing is pushed. _docs/TECHSCAN.md shows as changed: another session's work, leave it out of your commits.
+
+What Flah asked for last: "keep working on bug fixes", "remove mud and accentuate each part properly", and the seven ideas
+(_docs/specs/2026-12-30-seven-ideas/spec.md has each one's numbers).
+
+  Done and tested, on the branch
+  1. sound fingerprint (plugin, FM-1)     2. a slime dragged onto a knob, with a ring     3. reese bass by beat speed
+  4. learn: "Inside a Sound" (paint six whistles, then squeeze a filter down to one)      5. low/high range on the echo, room, warmth
+  6. eight tones, odd left, even right (plugin)     7. the simple and the full face are one patch (the switch was already there)
+  mix, plugin: each part has its own eq and level (PartEq in vst/slimehedron-core/src/studio/mod.rs)
+  mix, site: the tape effect ate 11 dB of the bass at 125 Hz, fixed; the melody eq, the kick and the old 120 Hz boost follow it
+  mix, FM-1: measured, already balanced, not changed
+  fixes: a damaged save no longer breaks the site; a click in the plugin's window is no longer flipped back by a late answer
+
+  Not done
+  - idea 6 on the FM-1: noizyboi is writing it (src/dsp/nz_tones.c, its branch "tones"). Bring that over when finished, don't write a second
+  - the site's wider test sweep and a code review of the whole branch
+  - downloads/ still has the builds from main: the plugin is not rebuilt with any of this
+
+  Next three steps
+  1. finish the sweep (_dev/SUITES.md) and the review of main..idea-7-two-faces, fix what they find
+  2. rebuild the plugin (vst/make-zip.cmd), add the VERSIONS.txt entry, node _dev/dev-downloads.js green after the commit
+  3. tag main as a backup, merge the branch into main, delete the idea-* and mix-* branches (ask Flah about the mix first, below)
+
+  Waiting on Flah
+  - Mix, plugin: "gentle" (in the code now) or "big" (more bass and drums)? Clips 1 to 3 in Music\mix pass\Slimehedron; 4 and 5 are the website
+  - Idea 7: is the simple face simple enough, or should its look change?
+  - Add what the plugin lacks (KNOWN PROBLEMS)?
+
+HOW TO RUN AND TEST (Windows, Git Bash, from this folder)
+  - site server: node _dev/serve.js 8765     after every edit: node _dev/dev-syntax.js, then node _dev/dev-loadtest.js
+  - browser suites need Playwright (npm, any temp folder; 1.66.1 used), found through NODE_PATH. They run hidden. _dev/SUITES.md says which ones
+  - plugin sound: in vst/, cargo test --release -p slimehedron-core     its window: node _dev/dev-vstrings.js, dev-vstlook, dev-vstband
+  - a mix you can listen to and measure: in vst/, cargo run --release -p slimehedron-core --example clips -- <folder>
+  - FM-1: in WSL, sh fm1/app/build.sh, sh fm1/app/tests/build-bench.sh, then J=5 sh fm1/app/tests/all.sh
+
+TRAPS (each one cost an hour)
+  - Three or more browser suites at once make the timing ones fail. Run a failure alone before believing it, and on the old commit too.
+  - Git Bash turns /index.html into a Windows path: put MSYS_NO_PATHCONV=1 in front.
+  - A mix change moves the plugin's sound fingerprints on purpose: BLESS=1 cargo test ... --test fingerprint, and say so in the commit.
+  - The rule for levels is dev-mix's: drums 6 under the melody (bossa and jazz 9), bass 3 to 10 under. An ear tool liked a louder band
+    better; the rule won.
+  - A dip at 300 to 400 Hz on the site's bass takes away the only part of it a phone can play (dev-bassmix 4).
+  - Files here are CRLF or LF, mixed. Keep each file's own.
 
 BEFORE THAT (2026-12-29)
 Making it safe to sell, and hard to copy: BUILT, waiting on Flah's ears and a real FM-1. Nothing of it is pushed yet.
@@ -69,17 +98,17 @@ NEEDS A HUMAN
   - The repo is public, so anyone can read the code. Making it private may need a paid GitHub plan to keep the site up.
 
 KNOWN PROBLEMS
-  - Site: the tape effect's saturated copy comes out 192 samples (4 ms) late, so mixed with the dry sound it cuts 12 dB at
-    125, 375, 625... Hz. The plugin lines them up. Fixing it makes the site fuller and about 3 dB louder: level it again after.
   - Plugin, not in it yet (measured against the site 2026-12-30): the auto adjuster (slow moods ring 12-13 notes a bar, the
     site 6-8), star / heart / rhombus / trapezoid / parallelogram, the scales Saba, Just Major and Overtone, making your own
     chord progression, the chord jackpot, undo, the site's shaded glass tank. A little less above 12 kHz.
   - There is no Mac plugin and no Mac installer. It needs a Mac to build and sign on (ADR 0006). When there is one, its
     installer shows the folder and lets you change it, like the Windows one (Flah 2026-12-30).
+  - _dev/dev-vstband.js timed out opening its page twice on 2026-12-30, passed once in between: not chased yet.
   - _dev/dev-mix.js: pop's "bass under the melody" line wobbles from run to run, on old and new code alike.
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
-CHANGELOG
+CHANGELOG (say which AI did it)
+  2026-12-30  Claude, on branches: site and plugin mix cleared up; the tape bug fixed; lesson "Inside a Sound"; the plugin's late-answer bug
   2026-12-30  on branches: a damaged save no longer breaks the site; the reese bass; effect ranges (sound only so far)
   2026-12-30  on branches: sound fingerprints (plugin, FM-1); knobs with rings in the plugin's window
   2026-12-30  plugin installer is one window with the site's art: it shows the VST3 folder (you can change it) and what else goes in
