@@ -260,6 +260,8 @@ pub struct Osc {
     pub freq: Param,
     /// cents, constant for a note (the site never automates detune)
     pub detune: f64,
+    /// Hz on top of the pitch, the same for a low note and a high one (a partner that beats)
+    pub add: f64,
     ph: f64,
     sr: f64,
     pad_norm: f64,
@@ -268,11 +270,11 @@ pub struct Osc {
 impl Osc {
     pub fn new(sr: f64, wave: Wave, hz: f64) -> Osc {
         let s: f64 = PAD_AMPS.iter().sum();
-        Osc { wave, freq: Param::new(hz), detune: 0.0, ph: 0.0, sr, pad_norm: 1.0 / s }
+        Osc { wave, freq: Param::new(hz), detune: 0.0, add: 0.0, ph: 0.0, sr, pad_norm: 1.0 / s }
     }
     #[inline]
     pub fn tick(&mut self, now: f64) -> f64 {
-        let f = self.freq.at(now) * if self.detune != 0.0 { (self.detune / 1200.0).exp2() } else { 1.0 };
+        let f = self.freq.at(now) * if self.detune != 0.0 { (self.detune / 1200.0).exp2() } else { 1.0 } + self.add;
         let dt = (f / self.sr).clamp(0.0, 0.5);
         let t = self.ph;
         let y = match self.wave {

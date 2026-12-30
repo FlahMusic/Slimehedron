@@ -33,6 +33,9 @@ pub struct P {
 pub const ID_MIDI_TUNE: u32 = 82;
 /// one mix, or each part on an output of its own (ADR 0024)
 pub const OUTS: &[&str] = &["one mix", "separate parts"];
+/// how fast the reese beats: shown and typed in Hz
+pub const ID_BEAT: u32 = 89;
+pub const BASSES: &[&str] = &["round", "reese"];
 pub const WAVES: &[&str] = &["sine", "triangle", "sawtooth", "square", "random"];
 pub const FILTS: &[&str] = &["lowpass", "highpass", "bandpass", "notch"];
 pub const ROWS: &[&str] = &["A", "A then B", "A and B in turn"];
@@ -172,6 +175,9 @@ pub fn table() -> &'static [P] {
             p!(83, "MPE bend range", "midi", 1.0, 96.0, 48.0, Kind::Int, 0, |s| s.mpe_range as f64, |s, v| s.mpe_range = v.round() as u8),
             // ---- the rings
             p!(87, "wobble speed", "rings", 0.0, (ring::WOBBLES.len() - 1) as f64, 2.0, Kind::Enum(&ring::WOBBLES), 0, |s| s.wobble as f64, |s, v| s.wobble = v.round() as u8),
+            // ---- the bass
+            p!(88, "bass sound", "sound", 0.0, 1.0, 0.0, Kind::Enum(BASSES), 0, |s| f(s.reese), |s, v| s.reese = b(v)),
+            p!(ID_BEAT, "beat speed", "sound", 0.0, 1.0, 0.5, Kind::Float, 0, |s| s.beat, |s, v| s.beat = v),
             // ---- the outputs
             p!(86, "outputs", "outputs", 0.0, 1.0, 0.0, Kind::Enum(OUTS), 0, |s| f(s.split), |s, v| s.split = b(v)),
         ]
@@ -179,7 +185,7 @@ pub fn table() -> &'static [P] {
 }
 
 /// the knobs a ring can sit on (`ring::Knob`'s order), by their parameter's id
-pub const RING_KNOBS: [u32; ring::NKNOB] = [21, 22, 23, 24, 25, 28, 29, 30, 50, 51, 52];
+pub const RING_KNOBS: [u32; ring::NKNOB] = [21, 22, 23, 24, 25, 28, 29, 30, 50, 51, 52, ID_BEAT];
 
 pub fn by_id(id: u32) -> Option<(usize, &'static P)> {
     table().iter().enumerate().find(|(_, p)| p.id == id)
@@ -198,6 +204,7 @@ pub fn text(p: &P, v: f64) -> String {
                 format!("{}", v.round() as i64)
             }
         }
+        Kind::Float if p.id == ID_BEAT => format!("{:.2} Hz", ring::beat_hz(v)),
         Kind::Float => format!("{:.0}%", 100.0 * (v - p.min) / (p.max - p.min).max(1e-9)),
     }
 }
@@ -213,6 +220,7 @@ pub fn parse(p: &P, t: &str) -> Option<f64> {
         },
         Kind::Enum(names) => names.iter().position(|n| n.eq_ignore_ascii_case(t)).map(|i| i as f64).or_else(|| t.parse().ok()),
         Kind::Int => t.parse().ok(),
+        Kind::Float if p.id == ID_BEAT => t.to_lowercase().trim_end_matches("hz").trim().parse::<f64>().ok().filter(|h| *h > 0.0).map(|h| ((h / 0.1).log10() / 2.0).clamp(0.0, 1.0)),
         Kind::Float => t.trim_end_matches('%').trim().parse::<f64>().ok().map(|x| p.min + x / 100.0 * (p.max - p.min)),
     }
 }
@@ -220,6 +228,13 @@ pub fn parse(p: &P, t: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_beat_is_said_and_typed_in_hz() {
+        let p = by_id(ID_BEAT).unwrap().1;
+        assert_eq!((text(p, 0.0), text(p, 0.5), text(p, 1.0)), ("0.10 Hz".into(), "1.00 Hz".into(), "10.00 Hz".into()));
+        for (t, hz) in [("2.5 Hz", 2.5), ("0.4", 0.4), ("50hz", 10.0)] { assert!((ring::beat_hz(parse(p, t).unwrap()) - hz).abs() < 1e-9, "{t}"); }
+        assert!(parse(p, "-1").is_none() && parse(p, "x").is_none());
+    }
     #[test]
     fn every_param_round_trips_and_ids_are_unique() {
         let mut seen = std::collections::HashSet::new();

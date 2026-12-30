@@ -35,8 +35,8 @@ IN PROGRESS: seven ideas from Flah, one at a time, a branch each (idea-N-name, e
 until all are proven. The plan with its numbers: _docs/specs/2026-12-30-seven-ideas/spec.md
   1. sound fingerprint, plugin and FM-1        done  (idea-1-fingerprint)
   2. a slime dragged onto a knob, with a ring  done  (idea-2-mod-ring), plugin
-  3. reese bass set by beat speed in Hz        next
-  4. kid demos in learn: tones as bars, a narrowing filter
+  3. reese bass set by beat speed in Hz        done  (idea-3-reese), plugin
+  4. kid demos in learn: tones as bars, a narrowing filter   next
   5. a low/high range on every effect, plugin
   6. sines side by side, odd left and even right, plugin and FM-1
   7. a simple face and a full face on one patch, plugin: ask Flah before the look changes

@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(two.save(), song);
         // each knob's id is the parameter the engine's knob is
         let names: Vec<&str> = crate::params::RING_KNOBS.iter().map(|id| crate::params::by_id(*id).unwrap().1.name).collect();
-        assert_eq!(names, ["sub bass", "attack", "decay", "sustain", "release", "cutoff", "resonance", "env to cutoff", "volume", "echo", "warmth"]);
+        assert_eq!(names, ["sub bass", "attack", "decay", "sustain", "release", "cutoff", "resonance", "env to cutoff", "volume", "echo", "warmth", "beat speed"]);
         // an old song has none and takes these off; a ring dragged to nothing is gone
         let old: String = song.lines().filter(|l| !l.starts_with("ring ")).map(|l| format!("{l}\n")).collect();
         assert!(two.load(&old) && !two.save().contains("\nring "));

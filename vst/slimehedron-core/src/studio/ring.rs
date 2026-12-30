@@ -8,8 +8,10 @@ pub const NSRC: usize = SRCS.len();
 
 /// The knobs a ring can sit on, and how far each one turns (its range in the settings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Knob { Sub, Attack, Decay, Sustain, Release, Cutoff, Resonance, Fenv, Volume, Echo, Warmth }
-pub const NKNOB: usize = 11;
+pub enum Knob { Sub, Attack, Decay, Sustain, Release, Cutoff, Resonance, Fenv, Volume, Echo, Warmth, Beat }
+pub const NKNOB: usize = 12;
+/// the reese's beat knob: a tenth of a Hz to 10, one in the middle
+pub fn beat_hz(v: f64) -> f64 { 0.1 * 100f64.powf(v.clamp(0.0, 1.0)) }
 
 /// How far each source moves each knob: -1..1 of the knob's whole turn, 0 for no ring.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

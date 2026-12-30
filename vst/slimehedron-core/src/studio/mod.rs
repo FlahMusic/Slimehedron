@@ -152,6 +152,9 @@ pub struct Settings {
     /// the sources dragged onto knobs, and the wobble's length (`ring::WOBBLES`)
     pub rings: ring::Rings,
     pub wobble: u8,
+    /// the bass: round, or the reese and how fast its two saws beat (0..1, `ring::beat_hz`)
+    pub reese: bool,
+    pub beat: f64,
 }
 
 impl Settings {
@@ -225,6 +228,8 @@ impl Default for Settings {
             split: false,
             rings: ring::Rings::default(),
             wobble: 2,
+            reese: false,
+            beat: 0.5,
         }
     }
 }
@@ -518,6 +523,7 @@ pub struct Studio {
     /// what the rings are doing now, and the melody's sound with them on it
     src: ring::Sources,
     lead_now: LeadSound,
+    beat_now: f64,
     chaos_eff: f64,
     swing_eff: f64,
     // the mix
@@ -675,6 +681,7 @@ impl Studio {
             lead_eff: s.lead,
             src: ring::Sources::new(seed),
             lead_now: s.lead,
+            beat_now: s.beat,
             chaos_eff: s.chaos,
             swing_eff: s.swing,
             duck: crate::web::Param::new(1.0),
@@ -1005,6 +1012,7 @@ impl Studio {
         let i = Self::free(&mut self.basses, |b| b.on, |_| 0.0);
         let last = self.last_bass_f;
         self.basses[i].start(self.sr, f, v.max(1e-6), t, dur, last);
+        if self.s.reese { self.basses[i].reese(self.sr, ring::beat_hz(self.beat_now)); }
         self.last_bass_f = Some(f);
         self.midi_at(t, CH_BASS, self.bass_root_midi() + cents / 100.0, 96.0, (dur * 0.95).max(0.2));
     }
@@ -1243,6 +1251,11 @@ impl Studio {
         self.chaos_eff = g(self.chaos_eff, chaos);
         self.swing_eff = g(self.swing_eff, swing);
         self.lead_now = self.lead_eff;
+        if self.s.reese {
+            let was = self.beat_now;
+            self.beat_now = self.s.rings.at(ring::Knob::Beat, self.s.beat, &self.src.now);
+            if self.beat_now != was { for b in self.basses.iter_mut().filter(|b| b.on) { b.beat(ring::beat_hz(self.beat_now)); } }
+        }
         if !self.s.rings.any() { return; }
         let (q, src, e) = (self.s.rings, self.src.now, &mut self.lead_now);
         let turn = |k, v: f64, range: f64| if q.on(k) { q.at(k, v / range, &src) * range } else { v };

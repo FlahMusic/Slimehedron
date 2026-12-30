@@ -154,6 +154,8 @@ agent mean the same thing. (Format follows the `GLOSSARY.md` convention used by 
 - **Parts** (plugin, param 86): melody, drums, bass and chords, each on an **output** of its own when "separate parts" is on. The **mix** is the first output.
 - **Ring** (plugin, `ring.rs`, `ui/rings.js`): a **source** (one of four slimes: wobble, slime, hits, dice) dragged onto a knob moves
   that knob by itself; the ring round it is how far. Saved with the song. Not **MODS** (the slime's own slow wandering).
+- **Reese** (plugin): the bass as two saws, the first in tune and its partner a fixed number of Hz above; the **beat speed** is that number,
+  so it throbs as fast on a low note as on a high one.
 - **Band slimes** (plugin window, `.pal`): four, one a part, beside the tank. A tap hushes the part, a drag takes its MIDI. Not the minis.
 - **Take** (plugin, `take.rs`): the last eight bars as they were played, handed over as a MIDI file. Not the FM-1's **Loop**, not audio.
 - **Free play** (plugin): the tank going on by itself for 12 s after a touch while the DAW is stopped.

@@ -327,10 +327,15 @@ pub struct Bass {
     hp: Biq,
     hl: Biq,
     hg: Param,
+    /// the reese: a second saw beside the first, a fixed number of Hz apart
+    mate: Option<Osc>,
 }
 
 pub const BASS_TRIM: f64 = 0.42;
 pub const BASS_PRESENCE: f64 = 1.3;
+/// the reese's saws and the steady note under them: as loud as the round bass (tests/reese.rs)
+const REESE_SAW: f64 = 0.62;
+const REESE_LOW: f64 = 0.4;
 
 impl Bass {
     pub fn start_time(&self) -> f64 {
@@ -339,7 +344,21 @@ impl Bass {
     pub fn idle(sr: f64) -> Bass {
         Bass { on: false, t: 0.0, end: 0.0, o: Osc::new(sr, Wave::Sine, 100.0), sub: None, lp: Biq::new(sr, BqType::Lowpass, 420.0, 0.5),
             g: Param::new(0.0), har: Osc::new(sr, Wave::Sawtooth, 100.0), hp: Biq::new(sr, BqType::Highpass, 180.0, 0.6),
-            hl: Biq::new(sr, BqType::Lowpass, 900.0, 0.5), hg: Param::new(0.0) }
+            hl: Biq::new(sr, BqType::Lowpass, 900.0, 0.5), hg: Param::new(0.0), mate: None }
+    }
+    /// THE REESE: two saws, the first in tune and its partner a fixed number of Hz above, so they beat at that speed on every note (cents
+    /// would beat twice as fast an octave up; one each side of the note would beat against the steady low note at half the speed). Both start their cycle with the note: each one opens the same way. Call after `start`.
+    pub fn reese(&mut self, sr: f64, beat: f64) {
+        self.mate = Some(self.har.clone());
+        self.beat(beat);
+        self.hp = Biq::new(sr, BqType::Highpass, 30.0, 0.0);
+        self.hl = Biq::new(sr, BqType::Lowpass, 1100.0, 1.5);
+    }
+    /// the beat's speed, while the note rings: the cycles go on from where they are
+    pub fn beat(&mut self, hz: f64) {
+        if let Some(m) = self.mate.as_mut() {
+            m.add = hz;
+        }
     }
     /// bassNote's sound: f the note, v its level (0.17 * BASS_TRIM * hum * the bass/pad mix), dur seconds, `last` the
     /// previous note's frequency for the glide
@@ -378,6 +397,7 @@ impl Bass {
         self.hl = Biq::new(sr, BqType::Lowpass, 900.0, 0.5);
         self.har = Osc::new(sr, Wave::Sawtooth, f);
         glide(&mut self.har, f);
+        self.mate = None;
         self.t = t;
         self.end = t + d + 0.06;
         self.on = true;
@@ -395,8 +415,14 @@ impl Bass {
         if let Some(s) = self.sub.as_mut() {
             body += s.tick(now) * 0.28;
         }
+        let mut saw = self.har.tick(now);
+        if let Some(m) = self.mate.as_mut() {
+            // (the second a little under the first, so the beat's quiet moment is a dip and not a hole; a steady low note under both)
+            saw = (saw + m.tick(now) * 0.85) * REESE_SAW;
+            body *= REESE_LOW;
+        }
         let a = self.lp.tick(body, now) * self.g.at(now);
-        let h = self.hl.tick(self.hp.tick(self.har.tick(now), now), now) * self.hg.at(now);
+        let h = self.hl.tick(self.hp.tick(saw, now), now) * self.hg.at(now);
         a + h
     }
 }

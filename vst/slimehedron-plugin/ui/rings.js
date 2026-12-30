@@ -4,7 +4,7 @@
 'use strict';
 const RING_SRC=[['wobble','blue','#3fa9dc','a slow wave, up and down in time with the song'],['slime','pear','#7cb82f','how full the tank is'],
   ['hits','pink','#f2709c','jumps with every note, then falls'],['dice','violet','#9466dd','a new place every beat']];
-const KNOBS=new Set([21,22,23,24,25,28,29,30,50,51,52]),KB={};
+const KNOBS=new Set([21,22,23,24,25,28,29,30,50,51,52,89]),KB={};
 let ARM=-1,ringHeld=null;
 const TAU=Math.PI*2,A0=.75*Math.PI,SWEEP=1.5*Math.PI,kAng=v=>A0+SWEEP*v,kPt=(r,v)=>[55+r*Math.cos(kAng(v)),55+r*Math.sin(kAng(v))],cl01=v=>Math.max(0,Math.min(1,v));
 const kArc=(r,a,b)=>{if(b<a)[a,b]=[b,a];const p=kPt(r,a),q=kPt(r,b);return `M${p[0].toFixed(2)} ${p[1].toFixed(2)}A${r} ${r} 0 ${(b-a)*SWEEP>Math.PI?1:0} 1 ${q[0].toFixed(2)} ${q[1].toFixed(2)}`;};

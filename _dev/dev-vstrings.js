@@ -8,6 +8,7 @@
 //    4. the ring drawn ends where the depth says, and the white dot stands where the sound is
 //    5. keys: arrows on a ring, Delete takes it off
 //    6. every knob's words are whole, knobs are at least 44 px, no page errors
+//    7. the bass's beat knob shows with the reese only, in Hz
 //  What the sound does with a ring: cargo test -p slimehedron-core --test ring. Needs cargo and Playwright; ~20 s.
 //  VSTRINGS_JS=<file> checks a sabotaged rings.js. Run from the project root: node _dev/dev-vstrings.js
 // ============================================================================================
@@ -56,6 +57,11 @@ const srv=http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),id=(q.head
   await p.screenshot({path:path.join(os.tmpdir(),`vstrings-${w}.png`)});
   t=await tip(28,0);await drag(t,[t[0],t[1]+up*150+(up<0?2:-2)]);ok(up!==0&&!S().rings.some(r=>r[0]===28),tag+'3. all the way back (2 px short of it): the ring is gone');
   await p.locator(`.kb[data-id="21"] .tip`).focus();await p.keyboard.press('ArrowUp');await settle();const k1=ring(21,2);await p.keyboard.press('Delete');await settle();ok(Math.abs(Math.abs(k1)-.4)<.001&&!S().rings.length,tag+'5. keys: an arrow made it '+k1.toFixed(2)+', Delete took it off');
+  // the bass: its beat's knob is there with the reese only, and says Hz
+  const beat=()=>p.evaluate(()=>{const e=KB[89].el;return e.checkVisibility()?e.children[2].textContent:'';});const b0=await beat();
+  await p.evaluate(()=>[...document.querySelectorAll('#pages .seg button')].find(b=>b.textContent==='reese').click());await settle();await p.locator('.kb[data-id="89"]').scrollIntoViewIfNeeded();const b1=await beat();
+  await p.locator(kb(89)).focus();await p.keyboard.press('ArrowUp');await settle();const b2=await beat();
+  ok(b0===''&&b1==='1.0 Hz'&&b2==='1.3 Hz'&&S().p[88]===1,tag+`7. the reese's beat: hidden, then ${b1}, an arrow up ${b2}`);await p.screenshot({path:path.join(os.tmpdir(),`vstreese-${w}.png`)});
   // each page with knobs: whole words, big enough, and the tray came along
   for(const t of ['sound','mix']){await p.evaluate(t=>[...document.querySelectorAll('#tabs button')].find(b=>b.textContent===t).click(),t);await p.waitForTimeout(80);
    const q=await p.evaluate(()=>{const v=[...document.querySelectorAll('.kb')].filter(e=>e.checkVisibility());return {n:v.length,small:v.filter(e=>e.firstChild.getBoundingClientRect().width<60).length,cut:v.filter(e=>[...e.querySelectorAll('b,span')].some(s=>s.getBoundingClientRect().width>e.getBoundingClientRect().width+.5)).map(e=>e.textContent),tray:document.getElementById('tray').checkVisibility(),side:document.getElementById('pages').scrollWidth-document.getElementById('pages').clientWidth};});
