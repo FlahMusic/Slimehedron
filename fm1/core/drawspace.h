@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: draws the curved tank on the 240x240 RGB565 screen in 16-row bands (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: draws the curved tank on the 240x240 RGB565 screen in 16-row bands ((c) 2026 FlahMusic, all rights reserved).
  * The web's curved look (index.html: drawHorizon, echoPolys): the tank's walls are arcs of the Poincare disk, and the
  * tank is mirrored across each of its own walls (a circle inversion), so copies of it shrink toward the rim like an
  * Escher circle print; each copy wears the colour of the wall that made it. The web's lighter look leaves out the

@@ -5,7 +5,7 @@
 //  thread: every ~93ms the recording waits for whatever the page is doing, so a busy moment punches
 //  a hole in the take. It is an AudioWorklet now, which runs on the audio thread.
 //  The worklet module is handed over as a blob: URL - refused under a strict Content-Security-Policy,
-//  which this app does not set but a school self-hosting it under the GPL might - so the old path
+//  which this app does not set but a school hosting its own copy (by arrangement) might - so the old path
 //  stays as the fallback. Both are proven here, and both must produce a real WAV.
 //  Run: node _dev/dev-wavtap.js   (needs: python3 -m http.server 8765)
 // ============================================================================================

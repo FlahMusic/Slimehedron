@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: curved space (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: curved space ((c) 2026 FlahMusic, all rights reserved).
  * The web app's CURVED tank (index.html, THREE SPACES: hypCorner, curveEdges, hypSub) in C99 with no malloc: the
  * hyperbolic plane drawn as a Poincare disk. A wall is a true straight line of that space (on screen an arc that meets
  * the rim at right angles); a ball flies along the space's own straight lines and bounces by an exact Lorentz

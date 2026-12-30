@@ -3,8 +3,12 @@
 <!-- Lives at .claude/CLAUDE.md (Claude Code loads it every session; a dot folder is never published).
      _docs/CLAUDE.project.md is an identical copy: after any edit here, copy the whole file over it. -->
 
-Slimehedron is a free, GPL, 100% synthesized browser music toy and children's music-theory app (play / studio / learn),
+Slimehedron is a free-to-use (all rights reserved, ADR 0026), 100% synthesized browser music toy and children's music-theory app (play / studio / learn),
 plus a Rust audio-plugin port in `vst/`. Everything ships from this repo on GitHub Pages. Flah owns it.
+
+**Start with `README.txt` in the repo root**: where things stand, what is decided, what is next. After every change, update
+its "where it stands" and changelog (Flah 2026-12-29: a fresh session or another AI must pick up from it with no questions).
+Work through the plan without waiting; bring Flah only taste calls and hands-on tests, as one-line questions.
 
 Where the truth is (in this order):
 1. The code. 2. `_docs/SLIMEHEDRON-HANDOFF.txt` (state + history, newest pass at the bottom of section 7).

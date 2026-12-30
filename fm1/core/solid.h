@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: real solids (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: real solids ((c) 2026 FlahMusic, all rights reserved).
  * The same maths as the web app's REAL SOLIDS block (index.html) and the plugin's tank/solid.rs, in C99 with no
  * malloc: a solid is a set of face planes, the shape is everything inside all of them, every face is a note.
  * Checked against the web's numbers (_dev/solid-ref.json) by fm1/host/check.js.

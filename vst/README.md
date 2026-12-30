@@ -18,7 +18,7 @@ Then in Studio One: rescan plugins, put **Slimehedron** (FlahMusic, VST3 instrum
 `vst\make-zip.cmd`: builds `Slimehedron.vst3` (Rust, CMake, Visual Studio's C++ tools; the first run fetches
 Steinberg's VST3 SDK and clap-wrapper, both MIT), loads it like a DAW does (`slimehedron-vst3-test`: sound, pitch,
 latency, the band on the host's clock, the window), then makes `downloads\Slimehedron-VST3.zip`, laid out like
-`Common Files`: `README.txt` (from `installer\README.txt`), `VST3\Slimehedron.vst3` (the GPL inside its Resources),
+`Common Files`: `README.txt` (from `installer\README.txt`), `VST3\Slimehedron.vst3` (LICENSE.txt and THIRD-PARTY-NOTICES.txt inside its Resources; `tools/gen-notices.py` writes the second),
 `MTS-ESP\LIBMTS.dll` (from `installer\mts`). The site publishes it.
 
 The window needs Microsoft Edge WebView2, which every Windows 10/11 has. Its files live in

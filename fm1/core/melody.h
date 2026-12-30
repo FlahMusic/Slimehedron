@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the auto-notes melody (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: the auto-notes melody ((c) 2026 FlahMusic, all rights reserved).
  * The web app's singing line (index.html: nextMelodyDeg, noDrone, setDeg), number for number, the same as the plugin's
  * tank/melody.rs: a 4-bar question, a 4-bar answer, an arch over each, strong beats on chord tones, weak beats on
  * passing steps, a leap that resolves, a motif echoed in the answer, no note three times, no a-b-a-b trill.

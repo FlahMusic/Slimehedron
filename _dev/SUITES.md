@@ -8,6 +8,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 
 ## 1. Gates: always first, after every edit (about a second, no browser)
 - `dev-downloads` (1 s, no browser): `downloads/` holds the newest plugin and FM-1 builds. Run after the commit.
+- `dev-ours` (1 s, no browser): nothing GPL or borrowed in what ships, the licence and notices say so (ADR 0026).
 - `dev-syntax`: every script parses (the mid-line `//` trap).
 - `dev-loadtest`: the CSS has no swallowed rules.
 
@@ -73,7 +74,7 @@ Then rerun only what failed. A failure that passes on rerun goes on the flaky li
   `dev-crowding` "[lesson/landscape] the worm has room" are red there too. `dev-potato` "3D curved at most a third more" compares ~2 ms
   with ~1.5 ms on a busy PC. `dev-autoadjust` tetrahedron: 6.5 to 7.4 notes a bar over 8 runs, the limit is 7.2 (the control, with its
   level really read, 6.5 and 7.0, and a cube at 14.8). `dev-chordbed` "stays a BED": 28-31% calm, 65-69% twice in a sweep, green alone.
-  `dev-mix` 1 bass: -10.8 and -11.1 LU here (it was -8.4 to -10.9). Not loosened, not chased.
+  `dev-mix` 1 bass (2026-12-29: old beats -11.5 / -10.9, new -10.7 / -9.1 / -7.1): -10.8 and -11.1 LU here (it was -8.4 to -10.9). Not loosened, not chased.
 - `dev-sw` served `/root/plinktest` (the cloud box only): it now serves the project folder and passes here.
 - `dev-chordbed` "the chords stay audible at every bass/pad crossfader position": read ~0.001-0.006 at position 1 about
   1 run in 2 (2026-11-07: 2 of 4; 2026-11-24: 6 of 15, all on that pass's commits, 0 of 3 on 1490a61, though that pass

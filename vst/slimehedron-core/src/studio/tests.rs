@@ -347,8 +347,9 @@ fn solo_and_mute_follow_the_mixer() {
     st.changed();
     let mut beat = 0.0;
     let mut lv = [0f32; 4];
-    for _ in 0..6 {
-        render(&mut st, 1.0, true, 100.0, &mut beat, &[]);
+    render(&mut st, 1.0, true, 100.0, &mut beat, &[]); // (the faders glide: a bass note already ringing is let down, not cut)
+    for _ in 0..24 {
+        render(&mut st, 0.25, true, 100.0, &mut beat, &[]); // (looked at once a second, the meter was read between the hits)
         for k in 0..4 {
             lv[k] = lv[k].max(st.level[k]);
         }
@@ -982,4 +983,21 @@ fn a_note_that_ends_after_the_stop_ends_in_the_take_and_the_tank_stops_with_the_
     assert!(!st.free_was, "a tap from before play kept the tank going after stop");
     let (on, off) = (st.played.iter().filter(|p| p.on).count(), st.played.iter().filter(|p| !p.on).count());
     assert!(on > 10 && on == off, "{on} notes began, {off} ended");
+}
+
+#[test]
+fn no_part_goes_over_full_scale_whatever_the_song() {
+    for seed in [3, 6, 7] {
+        let mut st = Studio::new(SR, seed);
+        st.s.split = true;
+        st.changed();
+        let (mut l, mut r, mut out, mut beat, mut pk) = (vec![0f32; BLOCK], vec![0f32; BLOCK], vec![], 0.0, 0f32);
+        for _ in 0..(24.0 * SR) as usize / BLOCK {
+            out.clear();
+            st.process(&Transport { playing: true, bpm: 100.0, beat, ..Transport::default() }, &[], &mut l, &mut r, &mut out);
+            beat += BLOCK as f64 / SR * 100.0 / 60.0;
+            pk = st.stems.iter().flatten().flat_map(|s| s[..BLOCK].iter()).fold(pk, |m, v| m.max(v.abs()));
+        }
+        assert!(pk > 0.5 && pk < 1.0, "seed {seed}: a part peaks at {pk}");
+    }
 }

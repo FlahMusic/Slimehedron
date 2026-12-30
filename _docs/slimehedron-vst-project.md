@@ -1,3 +1,5 @@
+> 2026-12-30: this page's licence remarks are from when Slimehedron was GPL. It is all rights reserved now (ADR 0026); the plugin has no GPL part (`vst/tools/gen-notices.py` checks every one).
+
 # Slimehedron VST — port plan
 
 **Status:** milestone 1 in progress. `slimehedron-core` exists and passes 50 tests

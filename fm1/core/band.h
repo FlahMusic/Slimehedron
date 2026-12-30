@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the band (GPL-3.0-or-later). The web's drummer, bass player and keyboard player
+/* Slimehedron for the FM-1: the band ((c) 2026 FlahMusic, all rights reserved). The web's drummer, bass player and keyboard player
  * (index.html: the drum loop in drumSchedule, genFill, genBass, genComp, bandComp, advanceHarmony's auto chords),
  * as a plan made once per bar: which drum hits, bass notes and chord notes fall on which 16th of it.
  * Pure: no sound, no clock. The firmware (fm1/firmware/slime.c) plays the plan on the FM-1's engines.

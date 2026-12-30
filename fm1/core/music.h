@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: scales, the home chord, the random numbers (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: scales, the home chord, the random numbers ((c) 2026 FlahMusic, all rights reserved).
  * The same tables and maths as the plugin's core (vst/slimehedron-core/src: music/scales.rs, music/chord.rs, rng.rs),
  * which lifted them from the web app's SCALES, dyadWeight / chordDegrees and its seeded Math.random stand-in.
  * Cents are floats, as in the plugin (eight scales are microtonal: a semitone table cannot hold them). No malloc. */

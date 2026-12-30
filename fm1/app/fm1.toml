@@ -1,0 +1,20 @@
+# Slimehedron: fm1-base build settings (tools/build.py). build.sh changes the names for the WILD build.
+name = "slimehedron"
+id_prefix = "FM-1_51"
+usb_manufacturer = "Slimehedron"
+usb_product = "Slimehedron FM-1"
+include = ["core"]
+o2 = ["core/*.c", "sound.c", "maths.c"]
+device_include = ["inc"]
+ram_layout = "packed"
+ble = false
+licence = "LicenseRef-FlahMusic"
+tagline = "a slime that makes music"
+author = "Flah"
+description = "Notes bounce in a glass shape full of slime and a band plays along. Every wall is a note. 100% synthesized."
+tags = ["synth"]
+font_trim = true
+main_stack = 12288
+irq_stack = 3072
+crash_history = true
+words = "words.tsv"

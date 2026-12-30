@@ -39,5 +39,6 @@ Removing: delete C:\Program Files\Common Files\VST3\Slimehedron.vst3.
 Old test build: if C:\Program Files\Common Files\CLAP\Slimehedron.clap is there, delete it (it shows up twice).
 Had the old Setup.exe version? Remove it in Settings > Apps first (Slimehedron (VST3)), then drag this one in.
 
-Free software (GPL-3.0, LICENSE.txt inside Slimehedron.vst3\Contents\Resources).
-MTS-ESP is ODDSound's library (0BSD, LICENSE-MTS-ESP.txt). Source: https://github.com/FlahMusic/Slimehedron
+(c) 2026 FlahMusic. All rights reserved. Free to use; the music you make with it is yours.
+The full terms and the list of other people's parts are inside Slimehedron.vst3\Contents\Resources
+(LICENSE.txt, THIRD-PARTY-NOTICES.txt). MTS-ESP is ODDSound's library (LICENSE-MTS-ESP.txt).

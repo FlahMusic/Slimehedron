@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: curved space (GPL-3.0-or-later). See space.h. Every step mirrors the web's code line for
+/* Slimehedron for the FM-1: curved space ((c) 2026 FlahMusic, all rights reserved). See space.h. Every step mirrors the web's code line for
  * line (index.html: hypCorner, hP, mdot, curveEdges, hypSub), so a difference in the reference test is a real one. */
 #include <math.h>
 #include "space.h"

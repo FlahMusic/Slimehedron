@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LicenseRef-FlahMusic
 // THE SITE'S DRUM HITS, as the browser makes them: every kit's every piece rendered through the site's own dHit (index.html)
 // in an OfflineAudioContext, dry (straight out, no bus, no room), at the FM-1 bench's accent (velocity 110: a = 110 / 96),
 // the key C (the ride is tuned to it), no humanize. Written as raw float32 mono (left + right, as slimehost's "hit"

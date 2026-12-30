@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: draws a solid on the 240x240 RGB565 screen in 16-row bands (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: draws a solid on the 240x240 RGB565 screen in 16-row bands ((c) 2026 FlahMusic, all rights reserved).
  * The FM-1 has no frame buffer to spare (a full one is 115 KB of ~511 KB), so the stock app paints the screen in
  * bands through a 7.5 KB DMA buffer. This does the same: sh_view_prepare() once a frame (turn, project, shade every
  * face), then sh_draw_band() per band. A convex solid needs no depth sort: only the faces turned toward you are

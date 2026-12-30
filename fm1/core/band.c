@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the band (GPL-3.0-or-later). See band.h. Each function names the web function it ports. */
+/* Slimehedron for the FM-1: the band ((c) 2026 FlahMusic, all rights reserved). See band.h. Each function names the web function it ports. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

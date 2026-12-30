@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the pixel helpers every banded renderer shares (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: the pixel helpers every banded renderer shares ((c) 2026 FlahMusic, all rights reserved).
  * RGB565 colours, a pastel from hue/saturation/value, a blend, and two row painters: a polygon's span on one row
  * (even-odd, so a concave outline fills right) and a line's pixels on one row, about w px wide. A renderer calls
  * them row by row inside its band, so nothing needs a frame buffer. All static inline: no extra file to link. */

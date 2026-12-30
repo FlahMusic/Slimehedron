@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: THE TANK SINGS, the ear that turns bounces into a line (GPL-3.0-or-later). Included by tank.c.
+/* Slimehedron for the FM-1: THE TANK SINGS, the ear that turns bounces into a line ((c) 2026 FlahMusic, all rights reserved). Included by tank.c.
  * Mirrors vst/slimehedron-core/src/tank/sing.rs line for line (ADR 0022): every wall keeps its own note; a bounce may
  * lean a few degrees toward whichever wall in reach sings best next, rings it in the octave nearest the line, and a note
  * that fits the line is louder than one that does not. No malloc. */

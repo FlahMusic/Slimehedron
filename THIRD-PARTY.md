@@ -1,37 +1,18 @@
 # Third-party attributions — Slimehedron
 
-Slimehedron is © 2026 FlahMusic (Flah), licensed **GPL-3.0-or-later** (see `LICENSE` / `NOTICE`).
+Slimehedron is © 2026 FlahMusic (Flah), all rights reserved (see `LICENSE.txt`). The parts below belong to other
+people and keep their own licenses.
 
-This file lists only what **actually ships in this repository**. Nothing else is included.
+The plugin's parts are listed in `vst/installer/THIRD-PARTY-NOTICES.txt`, which also ships inside the plugin.
 
 ---
 
-## Rhythm pattern data
+## Drum beats and swing
 
-The five play-mode rhythms and the drum patterns in `index.html` are **step positions** —
-arrays of integers naming which 16th-notes a kick, snare or hat lands on, e.g.:
-
-```js
-disco:{K:rep([0,4,8,12],4), s:rep([4,12],4), h:rep([0,1,2,4,5,6,8,9,10,12,13,14],4)}
-```
-
-That is four-on-the-floor with a backbeat on 2 and 4 — a textbook groove. No audio, no MIDI
-files, and no sample data ship with Slimehedron; every sound is synthesized live in the
-browser with Web Audio oscillators and noise.
-
-Those step positions were derived offline, on the developer's own machine, by reading
-open-source MIDI. The MIDI itself is **not** part of this repository and is not redistributed.
-Credit to the sources that informed them:
-
-* **casio-music-data** — Nicholas Opuni · https://github.com/nicholasopuni31/casio-music-data
-  The repository has no license file; its README states *"Feel free to use some of these MIDIs
-  with and for your music, games, and other forms of entertainment. But be sure to, when using
-  these MIDIs by editing them, give credit when credit is due!"* — this entry is that credit.
-* **muted.io drum patterns** — https://muted.io/drum-patterns/ · no license stated; the patterns
-  consulted are standard textbook grooves. Credited here in good faith.
-
-Casio® is a registered trademark of Casio Computer Co., Ltd. Slimehedron is not affiliated
-with, sponsored by, or endorsed by Casio.
+Ours. Every beat and every swing setting in `index.html` was written for Slimehedron (the five that were once worked
+out from other people's MIDI were replaced on 2026-12-29). They use what a style is known for (four on the floor, a
+backbeat on 2 and 4, the bossa nova clave), which belongs to nobody. No audio, MIDI files or samples ship with
+Slimehedron: every sound is synthesized live.
 
 ---
 
@@ -81,11 +62,18 @@ browser.
 
 `vendor/three-slime.js` is a subset of **three.js r186 (0.186.1)** — © 2010-2026 three.js authors,
 **MIT License** · https://threejs.org · https://github.com/mrdoob/three.js — bundled with esbuild from
-the build recipe in `_dev/three-build/`. The full MIT notice is kept at the top of the file. MIT is
-compatible with Slimehedron's GPL-3.0-or-later. It is served from this site only; nothing is fetched
+the build recipe in `_dev/three-build/`. The full MIT notice is kept at the top of the file. It is served from this site only; nothing is fetched
 from anywhere else.
 
 ---
 
+## The FM-1 firmware and the FM-1 LAB
+
+The firmware builds in `downloads/FM-1` and `fm1-lab/firmwares` stand on **SLOOP** (isod89, after Felucca by Hügelton
+Instruments), **GPL-3.0-only** · https://github.com/isod89/sloop-fm1 · full text in `fm1/firmware/COPYING`. The LAB's
+emulator is **fm1-emu**, MIT.
+
+---
+
 *Corrections welcome. If you are a rights holder listed above and want an entry changed or
-removed, open an issue.*
+removed, email flahobino@gmail.com.*

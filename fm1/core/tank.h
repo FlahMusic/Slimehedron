@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the tank in normal space (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: the tank in normal space ((c) 2026 FlahMusic, all rights reserved).
  * The plugin's headless tank (vst/slimehedron-core/src/tank/mod.rs, itself the web's step(): the 3D prism, a polygon
  * pushed back into a box with a front and a back pane) line for line. Every wall is a note; a ball ringing a wall is a
  * hit. The auto-notes melody floats balls in toward the wall it wants, beat lock steers each ball's speed so its next

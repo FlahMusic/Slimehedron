@@ -1,4 +1,4 @@
-/* Slimehedron for the FM-1: the goo (GPL-3.0-or-later).
+/* Slimehedron for the FM-1: the goo ((c) 2026 FlahMusic, all rights reserved).
  * The plugin's goo (vst/slimehedron-core/src/tank/goo.rs, itself the web's splash / fillPhysics / gooStep3D / lavaTick /
  * gooContain3D / gooWake / relax3D / gooAt3) line for line: every wall hit splashes five drops, the ones the music
  * clock allows join the goo (a shape fills in about 64 bars), the pooled drops gather into one soft heart squeezed on

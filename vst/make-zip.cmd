@@ -16,7 +16,8 @@ mkdir %STAGE%\VST3 || goto :fail
 mkdir %STAGE%\MTS-ESP || goto :fail
 xcopy /E /I /Q /Y target\vst3\Release\Slimehedron.vst3 %STAGE%\VST3\Slimehedron.vst3 >nul || goto :fail
 if not exist %STAGE%\VST3\Slimehedron.vst3\Contents\Resources mkdir %STAGE%\VST3\Slimehedron.vst3\Contents\Resources
-copy /Y ..\LICENSE %STAGE%\VST3\Slimehedron.vst3\Contents\Resources\LICENSE.txt >nul || goto :fail
+copy /Y ..\LICENSE.txt %STAGE%\VST3\Slimehedron.vst3\Contents\Resources\LICENSE.txt >nul || goto :fail
+copy /Y installer\THIRD-PARTY-NOTICES.txt %STAGE%\VST3\Slimehedron.vst3\Contents\Resources\ >nul || goto :fail
 copy /Y installer\mts\LICENSE-MTS-ESP.txt %STAGE%\VST3\Slimehedron.vst3\Contents\Resources\ >nul || goto :fail
 copy /Y installer\mts\LIBMTS.dll %STAGE%\MTS-ESP\ >nul || goto :fail
 copy /Y installer\mts\LICENSE-MTS-ESP.txt %STAGE%\MTS-ESP\ >nul || goto :fail

@@ -1,5 +1,5 @@
 // ============================================================================================
-//  THE GOO'S SKIN, BUILT ON ANOTHER CORE  (Slimehedron, GPL-3.0-or-later)
+//  THE GOO'S SKIN, BUILT ON ANOTHER CORE  (Slimehedron, (c) 2026 FlahMusic, all rights reserved)
 //  tank3d.js decides where the goo's lumps are and what colour they are, every frame; this worker turns them into the
 //  surface (the field, then marching cubes) and sends the triangles back. On the main thread that was 3-4 ms a frame
 //  at a 40-cell grid, and the finer 60-cell grid that makes the skin smooth (2026-11-07, the slime overhaul) cost

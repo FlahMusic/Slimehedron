@@ -1,5 +1,5 @@
 /* Slimehedron for the FM-1: draws the tank in normal space, 2.5D, on the 240x240 RGB565 screen in bands
- * (GPL-3.0-or-later). The web's canvas 3D view (index.html: draw3D, P3, drawBalls3D, drawGoo3D) at 240 px: the box
+ * ((c) 2026 FlahMusic, all rights reserved). The web's canvas 3D view (index.html: draw3D, P3, drawBalls3D, drawGoo3D) at 240 px: the box
  * seen through a turning camera, its back pane in lilac glass with the balls' shadows on it, each wall a glass pane in
  * its note's colour (lit when struck), the corner rails, the goo inside, the balls back to front (a near ball is
  * bigger, a far one hazier), then the front rim in the walls' colours on top. An open wall is not drawn. In portal

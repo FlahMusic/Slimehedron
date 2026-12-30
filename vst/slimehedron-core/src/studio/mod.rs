@@ -608,6 +608,12 @@ pub struct Studio {
 /// quiet, so the chain would lift them by its whole makeup (11.5): SPLIT_FX puts them back where they sit in the mix.
 const STEM_GAIN: f64 = 3.35;
 const SPLIT_FX: f64 = 3.35 / 11.5;
+/// A part alone has no limiter after it: up to 0.8 it is left as it is, over that it bends and never reaches full scale. (Some songs'
+/// melodies peaked at 1.38 for a few samples: 8 seeds, 24 s each, 2026-12-30.)
+fn ceiling(v: f32) -> f32 {
+    let a = v.abs();
+    if a <= 0.8 { v } else { v.signum() * (0.8 + 0.19 * ((a - 0.8) / 0.19).tanh()) }
+}
 
 impl Studio {
     pub fn new(sr: f64, seed: u64) -> Studio {
@@ -1728,7 +1734,7 @@ impl Studio {
                 for j in 0..4 {
                     for c in 0..2 {
                         let v = o[2 * j + c];
-                        self.stems[j][c][i] = if v.is_finite() { v } else { 0.0 };
+                        self.stems[j][c][i] = if v.is_finite() { ceiling(v) } else { 0.0 };
                     }
                 }
             }

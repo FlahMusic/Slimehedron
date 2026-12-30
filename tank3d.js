@@ -1,5 +1,5 @@
 // ============================================================================================
-//  THE 3D TANK ON THE GRAPHICS CARD  (Slimehedron, GPL-3.0-or-later)
+//  THE 3D TANK ON THE GRAPHICS CARD  (Slimehedron, (c) 2026 FlahMusic, all rights reserved)
 //  three.js (MIT, vendored in vendor/three-slime.js) draws the same tank the physics already runs:
 //  nothing here moves a ball or plays a note. It READS the app's own state every frame -- balls,
 //  edges, particles, the box tilt _M, the spin rot -- straight from the page's globals, and draws it

@@ -14,7 +14,6 @@ each with a double-click installer).
 | `app/` | a wrapper for a phone app, parked since July 2026 |
 | `_docs/` | notes: this map, the handoff, decisions, specs, research, art rules |
 | `_dev/` | the site's tests. Start at `SUITES.md` |
-| `_patterns/` | where the band's rhythms came from |
 | `_art_in/` | drop new art here |
 
 Folders starting with `_` never show up on the live site. Big source art, ads, videos and old copies are outside the repo, in
