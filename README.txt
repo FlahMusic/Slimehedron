@@ -49,7 +49,8 @@ What Flah asked for last: "keep working on bug fixes on all apps", make passing 
   mix, FM-1: measured, already balanced, not changed
   fixes: a damaged save no longer breaks the site; a click in the plugin's window is no longer flipped back by a late answer;
     no slime stands on a word or on the worm any more
-  the whole sweep ran (every suite); each red one was run alone, on the old version too, and fixed (four of them measured the wrong thing)
+  the browser suites ran, and each red one again alone, on the old version too. Fixed: one bug (the slimes on words), three suites that
+    measured the wrong thing, two that did not know the new lesson. Five were red only while two ran at once. Two flicker, see KNOWN PROBLEMS
   downloads/ holds builds of all of this
 
   Half done: nothing.
@@ -57,6 +58,8 @@ What Flah asked for last: "keep working on bug fixes on all apps", make passing 
   Next
   1. what Flah says about the mix, the simple face and the FM-1 (below)
   2. KNOWN PROBLEMS, top down. The first one is the biggest: what the plugin lacks next to the site
+  3. small: no suite holds the little slimes to standing still (window._decorCheck in index.html once re-placed them every second at 1024x768;
+     fixed, watched for 25 s at 8 sizes by hand). dev-crowding is where that check belongs
 
   Waiting on Flah
   - Mix, plugin: "gentle" (in the code now) or "big" (more bass and drums)? Clips 1 to 3 in Music\mix pass\Slimehedron; 4 and 5 are the website
@@ -68,7 +71,8 @@ What Flah asked for last: "keep working on bug fixes on all apps", make passing 
 
 HOW TO RUN AND TEST (Windows, Git Bash, from this folder)
   - site server: node _dev/serve.js 8765     after every edit: node _dev/dev-syntax.js, then node _dev/dev-loadtest.js
-  - browser suites need Playwright (npm, any temp folder; 1.66.1 used), found through NODE_PATH. They run hidden. _dev/SUITES.md says which ones
+  - browser suites need Playwright (npm install playwright@1.66.1 in any temp folder; its browsers are on this pc already),
+    found through NODE_PATH. They run hidden. _dev/SUITES.md says which ones
   - plugin sound: in vst/, cargo test --release -p slimehedron-core     its window: node _dev/dev-vstrings.js, dev-vstlook, dev-vstband
   - a mix you can listen to and measure: in vst/, cargo run --release -p slimehedron-core --example clips -- <folder>
   - FM-1: in WSL, sh fm1/app/build.sh, sh fm1/app/tests/build-bench.sh, then J=5 sh fm1/app/tests/all.sh
@@ -108,6 +112,8 @@ KNOWN PROBLEMS
     chord progression, the chord jackpot, undo, the site's shaded glass tank. A little less above 12 kHz.
   - There is no Mac plugin and no Mac installer. It needs a Mac to build and sign on (ADR 0006). When there is one, its
     installer shows the folder and lets you change it, like the Windows one (Flah 2026-12-30).
+  - Two suites flicker, on the old version too, cause not found: dev-sing (torus: notes a bar, 4.4 to 6.2) and dev-slimeflow (1 [2d 6]: the
+    sound opens with a step after a spill, 0.45 to 0.42).
   - _dev/dev-vstband.js timed out opening its page twice on 2026-12-30, then passed 7 times in a row: not reproduced.
   - _dev/dev-mix.js: pop's "bass under the melody" line wobbles from run to run, on old and new code alike.
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the
