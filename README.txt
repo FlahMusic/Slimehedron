@@ -60,6 +60,8 @@ What Flah asked for last: "keep working on bug fixes on all apps", make passing 
 
   Waiting on Flah
   - Mix, plugin: "gentle" (in the code now) or "big" (more bass and drums)? Clips 1 to 3 in Music\mix pass\Slimehedron; 4 and 5 are the website
+    big, in PartEq's numbers: melody high-pass 110, -4.5 dB at 320, top +4, level -3; bass +6, -4 at 350; drums +6, +5 at 3800; chords +2.
+    It puts the bass over the melody, against dev-mix's rule: that rule changes with it. Branches mix-1 and mix-2 are older tries, they can go
   - Idea 7: is the simple face simple enough, or should its look change?
   - Add what the plugin lacks (KNOWN PROBLEMS)?
   - NEEDS A HUMAN, below: the real FM-1, a real music program
