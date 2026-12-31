@@ -130,6 +130,7 @@ for(const id of ids){
   ok(new RegExp("finish\\('"+id+"'").test(src)
     ||new RegExp("id:'"+id+"'[\\s\\S]{0,400}?"+CTRL+"|"+CTRL+"\\(\\{[\\s\\S]{0,160}?id:'"+id+"'").test(src)
     ||new RegExp("jamUnit\\(\\{[^}]{0,160}?id:'"+id+"'").test(src)
+    ||(/finish\(ID,/.test(bodyOf('insidePad'))&&new RegExp("insidePad\\('"+id+"'").test(src))   // the two parts of Inside a Sound
     ||viaHelper(id),
   "unit '"+id+"' reaches an ending (its own finish(), a shared controller, or a helper that uses one)");}
 

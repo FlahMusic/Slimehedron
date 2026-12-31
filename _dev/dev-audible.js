@@ -71,6 +71,10 @@ for(const id of EARS){
     onPress=await voices();
     if(onPress===0){await zero();await pressOne(PRESSABLE);await p.waitForTimeout(1300);
       onPress=await voices();}
+    // Inside a Sound holds its six sines ready and opens them under a finger: no note ends there, so it is heard at the output
+    if(onPress===0&&await p.evaluate(()=>!!window._lab_tones).catch(()=>false)){
+      await p.evaluate(()=>{window.__an=AC.createAnalyser();outClip.connect(window.__an);});await pressOne('#tnPad');await p.waitForTimeout(700);
+      onPress=await p.evaluate(()=>{const d=new Float32Array(window.__an.fftSize);window.__an.getFloatTimeDomainData(d);return Math.max(...d)>.01?1:0;});}
   }
   const good = exploring ? (onPress>0 && onAsk>0) : (onOwn>0 || onPress>0);
   if(!good){quiet.push(id); if(exploring&&!(onPress>0))deaf.push(id);}
