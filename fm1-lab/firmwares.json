@@ -4,13 +4,13 @@
   "default": "slimehedron-2026-12-28",
   "firmwares": [
     {
-      "id": "slimehedron-new-wild-2026-12-29",
+      "id": "slimehedron-new-wild-2026-12-30",
       "family": "slimehedron-new-wild",
       "name": "Slimehedron NEW WILD",
-      "version": "1.0",
-      "date": "2026-12-29",
-      "file": "firmwares/slimehedron-new-wild-2026-12-29.fwsc",
-      "sha256": "10ee9a0e6f701e812a1b7a80e45051dc199b110b5bf11c7fa4a834ac4a276bec",
+      "version": "1.1",
+      "date": "2026-12-30",
+      "file": "firmwares/slimehedron-new-wild-2026-12-30.fwsc",
+      "sha256": "ec50ca285c886aac4a602c3ca758b8428b59106a053c65076de2073389b0caac",
       "bytes": 616816,
       "base": "fm1-base",
       "flash": "UC25HQ80 and P25Q80",
@@ -19,19 +19,20 @@
       "status": "test",
       "summary": "The rebuilt WILD: jelly slime with waves, sparks, shapes you bend.",
       "changes": [
+        "a new melody sound, six tones: six pure whistles, left and right by turns, each breathing at its own speed",
         "Every sound written again, five new beats",
         "Everything WILD had"
       ],
       "source": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1"
     },
     {
-      "id": "slimehedron-new-2026-12-29",
+      "id": "slimehedron-new-2026-12-30",
       "family": "slimehedron-new",
       "name": "Slimehedron NEW",
-      "version": "1.0",
-      "date": "2026-12-29",
-      "file": "firmwares/slimehedron-new-2026-12-29.fwsc",
-      "sha256": "ec848a200a1207a72dc82650354e0598b2e1b4748050709df2e439febb00a869",
+      "version": "1.1",
+      "date": "2026-12-30",
+      "file": "firmwares/slimehedron-new-2026-12-30.fwsc",
+      "sha256": "7b7641ac030f3677eea0733e6afa1d7daf6b454259424dbf3bf08a5453d000a7",
       "bytes": 616816,
       "base": "fm1-base",
       "flash": "UC25HQ80 and P25Q80",
@@ -40,6 +41,7 @@
       "status": "test",
       "summary": "The same instrument, rebuilt on our own code, with new sounds and beats.",
       "changes": [
+        "a new melody sound, six tones: six pure whistles, left and right by turns, each breathing at its own speed",
         "Every sound written again, five new beats",
         "A smoother screen"
       ],

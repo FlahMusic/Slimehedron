@@ -130,6 +130,7 @@ This repository is **Slimehedron** (a browser music toy and kids' music app, plu
 
 Newest first. One line per change: the date, what changed, why. **Add yours in the same commit.**
 
+- **2026-12-30** NEW 1.1 (`slimehedron-new-2026-12-30` and its wild one) takes the place of NEW 1.0: one more melody sound, "six tones". (Claude)
 - **2026-12-29** Added `slimehedron-new-2026-12-29` and `slimehedron-new-wild-2026-12-29`: the firmware rebuilt on fm1-base, all our
   own code (ADR 0026). The default stays the 2026-12-28 build until NEW has been tried on a real FM-1. The page's words follow.
 - **2026-12-29** Tidied: the registry keeps the newest builds (wild, 2026-12-28, 2026-12-24c). The eight older ones are in git

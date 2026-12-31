@@ -2218,6 +2218,16 @@ intuitiveness and polish to be focused on now ... dont rush and make sure these 
     in the folder before goes. walk.ps1 clicks through it on a hidden desktop. The plugin was measured against the site (same
     tunes, 11 kits, 7 moods, both recorded): what it lacks and the site's tape bug are in README.txt, KNOWN PROBLEMS. Wave, kick,
     snare, echo and the room match within about 2 dB with the tape off; pop's snare is about 5 dB lighter at 250-400 Hz.
+  - 2026-12-30 (third): THE SEVEN IDEAS, THE MUD, AND WHO STANDS ON WHAT (Flah: "build these ideas ... all of them, one at a time"; "remove mud
+    and accentuate each part properly"; "keep working on bug fixes on all apps"). Spec: _docs/specs/2026-12-30-seven-ideas/. One branch an idea,
+    all merged into main at the end (tag before-seven-ideas is the old main). Plugin: rings, reese, ranges, eight tones, PartEq. Site: the lesson
+    Inside a Sound, the tape's two copies arrive together (dev-tape), damaged saves (dev-badsave). FM-1 NEW 1.1: six tones on noizyboi's nz_tones.
+    SLIMES ON WORDS: links were missing from hotRects, the worm's box was measured while he rested under the floor, and nothing looked again when a
+    label grew or he moved. window._decorCheck looks once a second and re-places everyone once per clash. The first version shuffled every second at
+    1024x768 (motes may stand in the header, which hotRects calls taken): measured, not guessed. 10 bad looks of 120 before, 0 after.
+    TESTS THAT MEASURED THE WRONG THING: dev-look3d found a crayon star instead of the note; dev-gl drew five frames in no time, and a glass edge
+    crossed its ball at a random tilt; dev-goolook compared the colour of cells nobody can see. All red on old code too, each still goes red when broken.
+    HANDOFFS: .claude/rules/start-here.md is the way in for any AI. `grok inspect` in this folder lists no project files until it is trusted.
 
 ================================================================
 8. GIT STATE AS OF THIS WRITING

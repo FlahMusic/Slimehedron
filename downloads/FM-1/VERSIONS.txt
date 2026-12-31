@@ -233,6 +233,14 @@ WILD, the other version (slimehedron-fm1-WILD.fwsc): the 2026-12-28 build above,
   - it says SLIME WILD when it starts
 
 NEW, the rebuilt version (slimehedron-fm1-NEW.fwsc and slimehedron-fm1-NEW-WILD.fwsc): the same instrument on our own code
+2026-12-30  NEW 1.1
+  normal  sha256 7b7641ac030f3677eea0733e6afa1d7daf6b454259424dbf3bf08a5453d000a7
+  WILD    sha256 ec50ca285c886aac4a602c3ca758b8428b59106a053c65076de2073389b0caac
+  - a new melody sound, the last one on the SELECT knob: six tones. Six pure whistles make each note, every other one on the left,
+    the rest on the right, and each gets louder and softer at its own speed. Headphones show it best
+  - every other sound is exactly as it was
+  - never run on a real FM-1 yet
+
 2026-12-29  NEW 1.0
   normal  sha256 ec848a200a1207a72dc82650354e0598b2e1b4748050709df2e439febb00a869
   WILD    sha256 10ee9a0e6f701e812a1b7a80e45051dc199b110b5bf11c7fa4a834ac4a276bec

@@ -4,24 +4,24 @@
   "hub": false,
   "firmwares": [
     {
-      "id": "slimehedron-new-wild-2026-12-29",
-      "name": "Slimehedron NEW WILD (2026-12-29)",
-      "version": "1.0",
+      "id": "slimehedron-new-wild-2026-12-30",
+      "name": "Slimehedron NEW WILD (2026-12-30)",
+      "version": "1.1",
       "author": "FlahMusic",
       "license": "All rights reserved",
-      "about": "The rebuilt WILD: jelly slime with waves, sparks, shapes you bend. • Every sound written again, five new beats • Everything WILD had",
+      "about": "The rebuilt WILD: jelly slime with waves, sparks, shapes you bend. • a new melody sound, six tones: six pure whistles, left and right by turns, each breathing at its own speed • Every sound written again, five new beats • Everything WILD had",
       "repo": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1",
-      "package": "../firmwares/slimehedron-new-wild-2026-12-29.fwsc"
+      "package": "../firmwares/slimehedron-new-wild-2026-12-30.fwsc"
     },
     {
-      "id": "slimehedron-new-2026-12-29",
-      "name": "Slimehedron NEW (2026-12-29)",
-      "version": "1.0",
+      "id": "slimehedron-new-2026-12-30",
+      "name": "Slimehedron NEW (2026-12-30)",
+      "version": "1.1",
       "author": "FlahMusic",
       "license": "All rights reserved",
-      "about": "The same instrument, rebuilt on our own code, with new sounds and beats. • Every sound written again, five new beats • A smoother screen",
+      "about": "The same instrument, rebuilt on our own code, with new sounds and beats. • a new melody sound, six tones: six pure whistles, left and right by turns, each breathing at its own speed • Every sound written again, five new beats • A smoother screen",
       "repo": "https://github.com/FlahMusic/Slimehedron/tree/main/fm1",
-      "package": "../firmwares/slimehedron-new-2026-12-29.fwsc"
+      "package": "../firmwares/slimehedron-new-2026-12-30.fwsc"
     },
     {
       "id": "slimehedron-wild-2026-12-29",
