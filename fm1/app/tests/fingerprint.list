@@ -25,3 +25,4 @@ song, beep | SL_KIT=beep | song OUT 8 major 6 100 7
 song, industrial | SL_KIT=industrial | song OUT 8 major 6 100 7
 song, full of slime | SL_FILL=0.9 | song OUT 8 major 6 100 7
 song, randomize | SL_RAND=80:80:80:80 | song OUT 8 hijaz 8 120 3
+melody, six tones | SL_ONLY=mel SL_MELI=13 | song OUT 8 major 6 100 7

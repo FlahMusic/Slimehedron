@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 B = Path.home() / "fm1w/slimehedron/bench"
-PARTS = (("mel", "MELI", 13, -22.3), ("bass", "BASSI", 11, -27.9), ("comp", "COMPI", 10, -26.5))
+PARTS = (("mel", "MELI", 14, -22.3), ("bass", "BASSI", 11, -27.9), ("comp", "COMPI", 10, -26.5))
 T = HERE.parent / "sound_trim.h"
 
 def lufs(a):

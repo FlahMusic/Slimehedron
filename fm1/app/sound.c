@@ -72,6 +72,10 @@ SY_IN float sine(uint32_t ph)       /* a turn is 2^32 */
 }
 SY_IN float sin_turn(float t) { t -= (float)(int32_t)t; if (t < 0.0f) t += 1.0f; return sine((uint32_t)(int32_t)(t * 1073741824.0f) << 2); }
 
+/* six sines in one voice, the odd ones left, the even ones right: noizyboi's (also Flah's), copied whole, its maths with it */
+#define NZ_HOT SY_HOT
+#include "nz_tones.c"
+
 /* a filter with a low, a band and a high output that stays put while its pitch moves (the trapezoid state filter) */
 typedef struct { float a, b; } sy_sv;
 typedef struct { float a1, a2, a3, k; } sy_svc;
@@ -82,7 +86,7 @@ SY_IN void svc(sy_svc *c, float hz, float k)
 }
 
 /* ---- the sounds ---- */
-enum { M_FM, M_SUB };
+enum { M_FM, M_SUB, M_TONES };
 enum { W_SINE, W_TRI, W_SAW, W_SQR };
 typedef struct {
     const char *name;
@@ -92,7 +96,8 @@ typedef struct {
      *       and how far it is out of tune (cents)
      * M_SUB: two waves (a wave, its level; the second also semitones and cents away), a sub sine, a tick of noise; the
      *       low-pass: Hz at middle C, resonance 0..1, how many octaves the note's start opens it, how fast that falls;
-     *       the pulse's width */
+     *       the pulse's width
+     * M_TONES: how many of the six are heard 0..1, how bell-like, how far each wobbles, the middle wobble's speed (Hz) */
     float lv1, c1, m1, i1, s1, d1, lv2, c2, m2, i2, d2, f2, det;
 } sy_snd;
 #define SUB(n, a, d, s, r, g, dr, ec, sp, w1, l1, w2, l2, st, ct, sub, tick, hz, res, oct, fd, pw) \
@@ -112,6 +117,7 @@ static sy_snd MEL[] = {
     {"tine",     M_FM, {0, 106, 10, 88, 0}, 0, 22, 38, 0.90f, 1.0f, 1.00f, 0.60f, 0.3f, 0.500f, 0.22f, 1.00f, 14.0f, 0.9f, 0.04f, 0.18f, 4.0f},
     {"bell",     M_FM, {0, 113, 0, 108, 0}, 0, 22, 50, 0.75f, 1.0f, 3.50f, 1.20f, 0.2f, 0.500f, 0.35f, 2.76f, 1.41f, 0.6f, 0.30f, 0.50f, 3.0f},
     {"glass harp", M_FM, {30, 110, 50, 104, 0}, 0, 20, 52, 0.80f, 1.0f, 2.00f, 0.28f, 0.8f, 0.600f, 0.28f, 3.00f, 1.0f, 0.15f, 0.40f, 0.0f, 5.0f},
+    {"six tones", M_TONES, {4, 108, 26, 100, 0}, 0, 22, 44, 0.55f, 0.0f, 0.75f, 0.9f},
 };
 static sy_snd BASS[] = {
     SUB("round bass", 0, 94, 45, 58, 0, 8, 0, 6, W_SAW, 0.55f, W_SQR, 0.35f, 0, 6, 0.75f, 0.05f, 420, 0.18f, 2.2f, 0.10f, 0.5f),
@@ -160,6 +166,8 @@ typedef struct {
     uint8_t stage;                          /* 0 rising, 1 falling, 2 let go */
 } sy_voice;
 static sy_voice sv[NVOICE];
+static tn_t sv_tn[6];                        /* the melody voices' six tones each */
+static tn_look_t tn_l = {-1.0f, 0.0f, {0}, {0}};
 static uint32_t sy_age;
 static float sy_last_semi[3], sy_bend[3];
 static uint32_t sy_rng = 0x9E3779B9u;
@@ -193,6 +201,7 @@ void sy_on(uint32_t part, uint32_t note, float cents, uint32_t vel)
     sy_last_semi[part] = v->semi;
     v->idx1 = 1.0f; v->idx2 = 1.0f; v->amp2 = 1.0f; v->fen = 1.0f; v->tick = v->s->model == M_SUB ? v->s->d1 : 0.0f;
     v->p1 = 0.0f; v->p2 = 0.37f;
+    if (v->s->model == M_TONES && best < 6u) tn_start(&sv_tn[best], v->age);
 }
 void sy_off(uint32_t part, uint32_t note)
 {
@@ -208,8 +217,8 @@ uint32_t sy_keys_ringing(uint32_t lowest, uint32_t n)
 }
 SY_IN float env_s(uint32_t v) { return 0.002f * exp2_((float)v * (1.0f / 12.0f)); }   /* 0..127: 2 ms .. 3 s */
 
-/* one voice, a block, added to o. All its levels glide across the block, so nothing steps */
-static SY_HOT void voice_block(sy_voice *v, float *o)
+/* one voice, a block, added to o (its left; side: what its right has more). All its levels glide across the block, so nothing steps */
+static SY_HOT void voice_block(sy_voice *v, float *o, float *side)
 {
     const sy_snd *s = v->s;
     const sy_part_t *p = &sy_p[v->part];
@@ -234,7 +243,20 @@ static SY_HOT void voice_block(sy_voice *v, float *o)
     hz = 440.0f * exp2_((v->semi0 + sy_bend[v->part] - 69.0f) * (1.0f / 12.0f));
     step = hz * (1.0f / (float)FS);
     v->tail = 0.0f;
-    if (s->model == M_FM) {
+    if (s->model == M_TONES) {
+        float l[TN_CHUNK], r[TN_CHUNK];
+        uint32_t k;
+        tn_look(&tn_l, s->lv1, s->c1);
+        for (k = 0; k < CTL; k += TN_CHUNK) {
+            tn_run(&sv_tn[v - sv], &tn_l, 0, step, 0, s->m1, s->i1 * (1.0f / (float)FS), 0.707f, l, r);
+            for (i = 0; i < TN_CHUNK; i++) {
+                float t = tl * (1.0f - (float)(int32_t)(k + i) * (1.0f / (float)CTL));
+                o[k + i] += v->last = l[i] * a + t;
+                side[k + i] += (r[i] - l[i]) * a;
+                a += da;
+            }
+        }
+    } else if (s->model == M_FM) {
         const float T = 268435456.0f / PI2;   /* radians to 2^28ths of a turn (shifted to 2^32 after) */
         float track = exp2_((60.0f - v->semi) * (1.0f / 30.0f)), bite = 0.35f + 0.65f * v->vel;   /* high notes and soft ones: rounder */
         float k1, k2, x1, x2, dx1, dx2, b, db, l1 = s->lv1, l2;
@@ -540,6 +562,9 @@ void sy_sends_of(uint32_t part, uint8_t *drive, uint8_t *echo, uint8_t *space)
 void sy_sound(uint32_t part, uint32_t i)
 {
     sy_part_t *p = &sy_p[part % 3u];
+#ifdef SL_SAB_SIX                            /* a test build: the melody is always the dearest sound (stress.sh) */
+    if (part % 3u == SY_MEL) i = 13;
+#endif
     p->sound = (uint8_t)(i % SY_NSOUND[part % 3u]);
     memcpy(p->env, snd(part % 3u, i)->env, sizeof p->env);
     p->filt = 0; p->kind = p->amount = 0;
@@ -563,7 +588,7 @@ void sy_init(void)
 static float duck = 0.0f, lim_g = 1.0f, la_l[CTL], la_r[CTL];
 SY_HOT void sy_block(float *outl, float *outr)
 {
-    float ml[CTL], mr[CTL], es[CTL], ss[CTL], x[CTL], y[CTL], duck0, duck1;
+    float ml[CTL], mr[CTL], es[CTL], ss[CTL], x[CTL], y[CTL], side[CTL], duck0, duck1;
     uint32_t i, k, p;
     sy_zero(ml, sizeof ml); sy_zero(mr, sizeof mr); sy_zero(es, sizeof es); sy_zero(ss, sizeof ss);
     duck0 = duck;
@@ -573,7 +598,7 @@ SY_HOT void sy_block(float *outl, float *outr)
         const sy_part_t *c = &sy_p[p];
         sy_strip *s = &st[p];
         float g, gl, gr, ge, gs, dl0, dr0, de0, ds0, pan = (float)c->pan * (1.0f / 64.0f), dk0 = 1.0f, dks = 0.0f;
-        int busy = 0;
+        int busy = 0, two = p == SY_DRUM;       /* two: its left and right differ */
         sy_zero(x, sizeof x);
         if (p == SY_DRUM) {
             sy_zero(y, sizeof y);
@@ -582,18 +607,21 @@ SY_HOT void sy_block(float *outl, float *outr)
         } else {
             float want = (float)c->bend * (2.0f / 8192.0f);
             sy_bend[p] += (want - sy_bend[p]) * 0.08f;
-            for (k = V0[p]; k < V0[p + 1u]; k++) if (sv[k].on || sv[k].tail != 0.0f) { voice_block(&sv[k], x); busy = 1; }
+            for (k = V0[p]; k < V0[p + 1u]; k++) if (sv[k].on && sv[k].s->model == M_TONES) two = 1;
+            if (two) sy_zero(side, sizeof side);
+            for (k = V0[p]; k < V0[p + 1u]; k++) if (sv[k].on || sv[k].tail != 0.0f) { voice_block(&sv[k], x, side); busy = 1; }
+            if (two) for (i = 0; i < CTL; i++) y[i] = x[i] + side[i];
             g = DB((float)(c->level - 100) * 0.5f);
         }
         if (busy) s->clean = 0; else if (s->clean < 250u) s->clean++;
         if (s->clean >= 250u) { s->gl = s->gr = s->gs = s->ge = 0.0f; s->filt = (float)c->filt; continue; }   /* long done: nothing to work on */
         if (c->mute) g = 0.0f;
-        if (p != SY_DRUM && c->drive) part_drive(x, c->drive);
+        if (p != SY_DRUM && c->drive) { part_drive(x, c->drive); if (two) part_drive(y, c->drive); }
         s->filt += ((float)c->filt - s->filt) * 0.12f;
         if (sy_abs((float)c->filt - s->filt) < 0.05f) s->filt = (float)c->filt;
-        if (sy_abs(s->filt) > 0.4f) { part_filter(s, 0, x, s->filt); if (p == SY_DRUM) part_filter(s, 1, y, s->filt); }
+        if (sy_abs(s->filt) > 0.4f) { part_filter(s, 0, x, s->filt); if (two) part_filter(s, 1, y, s->filt); else s->f[1] = s->f[0]; }
         else s->f[0].a = s->f[0].b = s->f[1].a = s->f[1].b = 0.0f;
-        if (p != SY_DRUM) sy_same(y, x);
+        if (!two) sy_same(y, x);
         if (c->kind && c->amount) part_effect(p, x, y, c->kind, c->amount); else s->kind = 0;
         if (p == SY_DRUM && sy_g.drum_bus) drum_bus(x, y);
         /* its gains, glided across the block */
