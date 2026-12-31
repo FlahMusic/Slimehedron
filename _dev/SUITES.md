@@ -61,6 +61,7 @@ Every page a suite opens presses a lesson's pulsing "listen" button the moment i
 | the plugin's installer (`vst/installer/slimehedron.iss`) | `vst/installer/test-installer.ps1` (make-zip.cmd runs it; no window, no admin, its own temp folder) |
 | the plugin's knobs and rings (`ui/rings.js`, `studio/ring.rs`) | dev-vstrings (~20 s with cargo; mouse, finger, keys), `cargo test -p slimehedron-core --test ring --test reese --test range --test tones` (the reach, the bass's beat, where an effect works, the eight tones, by ear), then dev-vstlook |
 | anything that makes sound in the plugin or the FM-1: did it change, and which sounds | plugin: `cargo test -p slimehedron-core --test fingerprint` (6 s; `tests/fingerprints.txt`). FM-1, in WSL: `sh fm1/app/tests/build-bench.sh`, `sh fm1/app/tests/fingerprint.sh` (4 s; `fingerprint.list` + `fingerprint.txt`). `BLESS=1` before either writes the new numbers, only after a change that was meant to change the sound. Same pc and compiler only |
+| the FM-1's six tones (`nz_tones.c`, `voice_block`) | in WSL: `sh fm1/app/tests/tones-check.sh` (10 s; SND=4 must go red), then fingerprint, stress |
 | the plugin's goo or audio thread | `cargo test the_goo_` in `vst/` (the old goo's fingerprint, and the goo spread over the blocks bit for bit); `cargo run --release --example full_bench` (old against new, block by block, 128-sample buffers, a full tank). |
 
 Not a check: `dev-bench` measures the live site beside others (needs the internet).

@@ -12,6 +12,8 @@ Each of the site and the FM-1 also has a WILD version, to compare with the norma
 Owner: Flah. All rights reserved (LICENSE.txt, _docs/adr/0026).
 
 WHERE THINGS ARE
+  .claude/rules/start-here.md       the way in for any AI, half a page (Claude and Grok both load .claude/ by themselves; Grok only
+                                    after its folder is trusted: say yes when it asks, or start it with --trust)
   .claude/CLAUDE.md                 the rules for working here, and how a pass runs
   _docs/README.md                   a map of every folder
   _docs/GLOSSARY.md                 one name per thing
@@ -40,14 +42,13 @@ What Flah asked for last: "keep working on bug fixes", "remove mud and accentuat
   Done and tested, on the branch
   1. sound fingerprint (plugin, FM-1)     2. a slime dragged onto a knob, with a ring     3. reese bass by beat speed
   4. learn: "Inside a Sound" (paint six whistles, then squeeze a filter down to one)      5. low/high range on the echo, room, warmth
-  6. eight tones, odd left, even right (plugin)     7. the simple and the full face are one patch (the switch was already there)
+  6. eight tones, odd left, even right (plugin); six on the FM-1     7. the simple and the full face are one patch (the switch was already there)
   mix, plugin: each part has its own eq and level (PartEq in vst/slimehedron-core/src/studio/mod.rs)
   mix, site: the tape effect ate 11 dB of the bass at 125 Hz, fixed; the melody eq, the kick and the old 120 Hz boost follow it
   mix, FM-1: measured, already balanced, not changed
   fixes: a damaged save no longer breaks the site; a click in the plugin's window is no longer flipped back by a late answer
 
   Not done
-  - idea 6 on the FM-1: noizyboi is writing it (src/dsp/nz_tones.c, its branch "tones"). Bring that over when finished, don't write a second
   - the site's wider test sweep and a code review of the whole branch
   - downloads/ still has the builds from main: the plugin is not rebuilt with any of this
 
@@ -108,6 +109,7 @@ KNOWN PROBLEMS
   - The FM-1 rebuild has never run on a real FM-1. Pushed as hard as it goes, its sound uses 85% of its time in the emulator.
 
 CHANGELOG (say which AI did it)
+  2026-12-30  Claude, on branches: FM-1 has "six tones", a melody of six sines on noizyboi's nz_tones; .claude/rules/start-here.md for any AI
   2026-12-30  Claude, on branches: site and plugin mix cleared up; the tape bug fixed; lesson "Inside a Sound"; the plugin's late-answer bug
   2026-12-30  on branches: a damaged save no longer breaks the site; the reese bass; effect ranges (sound only so far)
   2026-12-30  on branches: sound fingerprints (plugin, FM-1); knobs with rings in the plugin's window

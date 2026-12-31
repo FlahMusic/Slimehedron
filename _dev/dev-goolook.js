@@ -110,8 +110,9 @@ const PLANT=()=>{
    for(let i=0;i<RP.length;i+=4){
      const aA=RP[i+3],aB=SP[i+3];
      if(aA>8||aB>8)inked++;
-     const d=Math.max(Math.abs(RP[i]-SP[i]),Math.abs(RP[i+1]-SP[i+1]),
-                      Math.abs(RP[i+2]-SP[i+2]),Math.abs(aA-aB));
+     // as it is seen: colour times how solid it is. A cell 3 parts in 255 solid read 127 against 255 in red and failed as a changed
+     // colour, on old code and new (2026-12-30)
+     const c=k=>Math.abs(RP[i+k]*aA-SP[i+k]*aB)/255,d=Math.max(c(0),c(1),c(2),Math.abs(aA-aB));
      if(d>12){bad++;if(d>worst)worst=d;}
    }
    const pct=+(100*bad/Math.max(1,inked)).toFixed(2);

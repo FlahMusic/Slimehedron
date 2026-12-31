@@ -41,7 +41,9 @@ const ARGS=['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swifts
   // ---- 2. a ball is drawn where P3 says ----
   const shots=[];
   for(const [bx,by,bz] of [[0,0,0.2],[-140,-90,0.6],[120,110,0.9]]){
-    const pos=await p.evaluate(([bx,by,bz])=>{S.playing=false;balls.length=0;particles.length=0;
+    // (one tilt, pinned: at a random one a glass edge sometimes crossed in front of the ball and hid its red, 6/49; the ball itself was
+    // dead centre at fifteen tilts, looked at 2026-12-30; this one is clear for all three)
+    const pos=await p.evaluate(([bx,by,bz])=>{S.playing=false;_tumble.a=3.02;_tumble.b=1.86;balls.length=0;particles.length=0;
       spawn(CX+bx,CY+by);const B=balls[0];B.z=bz;B.pz=bz;B.px=B.x;B.py=B.y;B.vx=B.vy=0;B.trail.length=0;B.hue=0;   // pure red
       draw();const q=__P3(B.x,B.y,bz),r=cv.getBoundingClientRect();
       return {x:r.left+q[0]*r.width/W,y:r.top+q[1]*r.height/H,rad:BR*q[2]*r.width/W};},[bx,by,bz]);
@@ -92,9 +94,10 @@ const ARGS=['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swifts
     const a=avg(await decode(w0)),c=avg(await decode(w1));
     ok(a>=20,'a wall at rest is its own pastel colour, not white glass (colour '+a.toFixed(0)+')');
     ok(c>a+8,'a struck wall floods with its note\'s colour where it is drawn (colour '+a.toFixed(0)+' -> '+c.toFixed(0)+')');}
-  const goo=await p.evaluate(async()=>{window.__gl.api.gooSync(true);particles.length=0;   /* drawn in one go: the skin is built here (dev-goopro tests the worker) */for(let i=0;i<5;i++)draw();const none=window.__gl.api.stats().goo;
+  // (time passes between the draws: the skin eases in and out over some 90 ms, so five draws in one breath read 0 to 48 triangles, 2026-12-30)
+  const goo=await p.evaluate(async()=>{const five=async()=>{for(let i=0;i<5;i++){await new Promise(r=>setTimeout(r,60));draw();}};window.__gl.api.gooSync(true);particles.length=0;   /* the skin is built here (dev-goopro tests the worker) */await five();const none=window.__gl.api.stats().goo;
     for(let i=0;i<120;i++)particles.push({x:CX+(Math.random()-0.5)*200,y:CY+80+Math.random()*60,z:0.5,vx:0,vy:0,r:7,hue:Math.random(),pooled:true,age:80,born:0});
-    for(let i=0;i<5;i++)draw();return {none,some:window.__gl.api.stats().goo};});
+    await five();return {none,some:window.__gl.api.stats().goo};});
   ok(goo.none===0&&goo.some>200,'the goo is a real 3D surface when there is goo ('+goo.some+' triangles) and nothing when there is none ('+goo.none+')');
   // ---- 4a. the goo's skin is clipped to the glass, and barely needs to be ----
   const clip=await p.evaluate(()=>{fillState='fill';frags=null;pressure=0;const s=document.getElementById('shape');s.value='cube';s.dispatchEvent(new Event('change'));
@@ -108,7 +111,7 @@ const ARGS=['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swifts
     for(let i=0;i<SOLID.flash.length;i++)SOLID.flash[i]=0;draw();const r=cv.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,st:window.__gl.api.stats()};});
   const f0=await p.screenshot({clip:{x:sol.x-120,y:sol.y-120,width:240,height:240}});
   await p.evaluate(()=>{window.__hold=setInterval(()=>{for(let i=0;i<SOLID.flash.length;i++)SOLID.flash[i]=1;},4);for(let i=0;i<SOLID.flash.length;i++)SOLID.flash[i]=1;window.__gl.api.render();});   /* (held: see 4) */
-  const f1=await p.screenshot({clip:{x:sol.x-120,y:sol.y-120,width:240,height:240}});
+  await p.waitForTimeout(120);const f1=await p.screenshot({clip:{x:sol.x-120,y:sol.y-120,width:240,height:240}});
   await p.evaluate(()=>clearInterval(window.__hold));
   {const avg=im=>{let s=0;for(let i=0;i<im.data.length;i+=4){const r=im.data[i],g=im.data[i+1],b2=im.data[i+2];s+=Math.max(r,g,b2)-Math.min(r,g,b2);}return s/(im.data.length/4);};
     const a=avg(await decode(f0)),c=avg(await decode(f1));

@@ -30,7 +30,7 @@ sat={}
 for y in range(y0,y1):
   for x in range(x0,x1):
     R,G,B=px[x,y];h,l,s2=colorsys.rgb_to_hls(R/255,G/255,B/255)
-    if s2>0.4 and 0.3<l<0.85:sat[(x,y)]=1
+    if s2>0.4 and 0.3<l<0.85 and 0.5<h<0.68:sat[(x,y)]=1   # (the planted note is blue: a crayon star was rounder than it, 2026-12-30)
 seen=set();best=None
 for q in list(sat):
   if q in seen:continue

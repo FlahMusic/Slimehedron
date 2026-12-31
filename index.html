@@ -3289,7 +3289,7 @@ let outVol=null; // THE master volume. see initAudio
 // the whole mix into the limiter (peaks pinned at -0.9 dBFS); after it the app measured 5-11 dB quieter (studio -18.3
 // -> -23.7 LUFS, play as it opens -19.2 -> -30.1). The lift raises every part together, after the mix, so the balance
 // stays exactly what dev-mix measured and the loudness comes back. Sized by measurement (_dev note in the handoff).
-let MASTER_LIFT_DB=3.5;   // (5 until 2026-12-30: the tape's hole filled in is 1.5 to 2 dB) measured 2026-11-07: +4 left studio 1.6 dB under where it was, +6 hit the -1 dBFS ceiling again
+let MASTER_LIFT_DB=3.5;   // was 5 until 2026-12-30: with the tape no longer eating the bass, everything is 1.5 to 2 dB louder by itself
 // THE LIMITER. Its knee was never set, so it sat at the node's 30 dB default: a soft curve that let a 0 dBFS sine out
 // at -0.2 dBFS and left the hard clip to do all the ceiling work (research _docs/research/2026-11-07-audio-overhaul.md,
 // section 4, measured). knee 0 makes it a limiter. The node adds its own makeup gain, (1/curve(1))^0.6 = +4.78 dB at
@@ -3420,7 +3420,6 @@ function initAudio(){
   if(drumSend)drumSend.connect(rvbSend);
   master.connect(masterFilt);dlyWet.connect(masterFilt);rvbWet.connect(masterFilt);
   masterFilt.connect(masterHP);masterHP.connect(slimeEQ);slimeEQ.connect(slimeComp);
-  
   // THE TWO COPIES MUST ARRIVE TOGETHER. The 4x saturator hands its copy back 4 ms late (192 samples in Chrome); mixed with the dry one that cut
   // 12 dB at 125 Hz, the bass's own notes, and piled up 250. So the dry copy goes through a saturator that does nothing (a straight line, kept
   // far from its ends): the same machine, the same delay, in any browser. dev-tape measures it.
@@ -10014,10 +10013,12 @@ const chillers=[]; // full-view slimes with cursor physics
   // avoided the OTHER families, so they piled up: the nappers hang in the very band the margin slimes
   // fill, the 4-bar morph-hop could drop a slime straight onto a mote, and nothing knew about the
   // band characters at all. One list, checked by every placer, in a fixed order.
+  // the worm's box standing up: resting he is sunk below the floor, and what was put over his head then he rose into
+  function wormUp(el){const r=el.getBoundingClientRect(),t=Math.min(r.top,innerHeight-el.offsetHeight);return {left:r.left,right:r.right,top:t,bottom:r.bottom,width:r.width,height:r.bottom-t};}
   function decorRects(gap,skip){const out=[];
     document.querySelectorAll('.slime,.mote,.gdecor,#wormEl').forEach(el=>{
       if(el===skip||(skip&&skip.contains&&skip.contains(el)))return;
-      const r=el.getBoundingClientRect();
+      const r=el.id==='wormEl'?wormUp(el):el.getBoundingClientRect();
       if(r.width<=2||r.height<=2)return;
       // the rainbow girl POPS UP out of the floor, so where she is sitting now is not where she
       // will be in half a second. Reserve the whole height she travels through, or a peeker gets
@@ -10027,7 +10028,7 @@ const chillers=[]; // full-view slimes with cursor physics
     return out;}
   // the worm is a character, not scatter: he gets a wider berth than anyone, and his whole column.
   function wormRect(gap){const w=document.getElementById('wormEl');if(!w)return null;
-    const r=w.getBoundingClientRect();if(r.width<2)return null;
+    const r=wormUp(w);if(r.width<2)return null;
     return {l:r.left-gap*1.6,t:r.top-gap*1.6,r:r.right+gap*1.6,b:r.bottom+gap*2};}
   function boxFree(x,y,w,h,boxes){return !boxes.some(o=>x<o.r&&x+w>o.l&&y<o.b&&y+h>o.t);}
   // breathing room scales with the screen — a phone has less room, but a 22px gap there would eat it
@@ -10134,6 +10135,17 @@ const chillers=[]; // full-view slimes with cursor physics
     try{placeMotes();}catch(e){}
     try{guardSlimes();}catch(e){}}
   window._relayoutDecor=relayoutDecor;
+  // AND LOOKED AT AGAIN once a second (the worm's own beat, right after he has looked round): a button's word that grew after the
+  // slimes were placed ("3D · auto"), or the worm stepping up to one of them. Something covered: everyone is placed again, once for each
+  // such clash, so a page with no room left does not shuffle for ever (2026-12-30: 10 looks of 120 had a slime on a word or on the worm)
+  let _clashWas='';
+  window._decorCheck=()=>{let c='';const w=document.getElementById('wormEl'),wr=w&&w.offsetWidth>2?wormUp(w):null;
+    const hot=(_hotNow||[]).map(o=>({l:o.l+8,t:o.t+8,r:o.r-8,b:o.b-8}));   /* (measured with 6 px round it; the small ones may stand in the header's empty part) */
+    layer.querySelectorAll('.peeker,.rgirl,.mote,.mfill').forEach(el=>{const r=el.getBoundingClientRect();if(r.width<3)return;
+      if(wr&&r.left<wr.right+6&&r.right>wr.left-6&&r.top<wr.bottom+6&&r.bottom>wr.top-6)c+='w'+Math.round(wr.left);
+      else if(/peeker|rgirl/.test(el.className)&&hot.some(o=>r.left<o.r&&r.right>o.l&&r.top<o.b&&r.bottom>o.t))c+='b'+innerWidth;});
+    c=c.slice(0,12);   /* (the kind of clash, not how many or where: their places are random) */
+    if(c&&c!==_clashWas)relayoutDecor();_clashWas=c;};
   requestAnimationFrame(relayoutDecor);let _fmT;addEventListener('resize',()=>{clearTimeout(_fmT);_fmT=setTimeout(relayoutDecor,220);});
   // ANY LAYOUT CHANGE RE-PLACES THEM, not only a resize: opening the tools or the keyboard moved the buttons and every
   // decoration stayed where the old page had put it, on "3D · auto" (dev-crowding, 2026-11-21). The page's layout lives
@@ -10237,7 +10249,7 @@ const chillers=[]; // full-view slimes with cursor physics
     const busy=[];
     const push=(r,pad)=>{if(r.width>2&&r.height>2)busy.push({l:r.left-pad,t:r.top-pad,r:r.right+pad,b:r.bottom+pad});};
     document.querySelectorAll('button,select,input,label,svg,aside,.card,.psBtn,.psItem,#psWaves,#psDrums,#topRight,#cofWheel,#chordPill,#triMix,#wormEl,#modePill,canvas')
-      .forEach(el=>push(el.getBoundingClientRect(),8));
+      .forEach(el=>push(el.id==='wormEl'?wormUp(el):el.getBoundingClientRect(),8));
     document.querySelectorAll('.slime').forEach(el=>{if(!el.classList.contains('mote'))push(el.getBoundingClientRect(),6);});
     const free=(x,y,sz)=>!busy.some(o=>x+sz>o.l&&x<o.r&&y+sz>o.t&&y<o.b);
     // sweep a coarse grid of candidates and keep the ones that land in real dead space — this way the
@@ -10331,17 +10343,17 @@ const chillers=[]; // full-view slimes with cursor physics
   // Five placers x a full re-measure came to 158ms average and 406ms at worst ON THE MAIN THREAD,
   // which is long enough to delay the child's tap and the note with it. The furniture does not move
   // while we are arranging slimes around it, so it is measured once and shared for the pass.
-  let _hotCache=null;
+  let _hotCache=null,_hotNow=null;
   function hotCached(){ if(!_hotCache)_hotCache=hotRects(6); return _hotCache; }
   window._hotRects=(pad)=>(pad===6?hotCached():hotRects(pad));
-  window._hotRectsNow=(pad)=>hotRects(pad);   // measured now: the worm re-places himself once a second, between the decor's
+  window._hotRectsNow=(pad)=>_hotNow=hotRects(pad);   // measured now: the worm re-places himself once a second, between the decor's
                                               // relayouts, and the cache still held the page before a panel opened (dev-crowding)
   // WHAT IS TAKEN, for the two CHARACTERS (the worm and the rainbow girl) who live in their own
   // IIFEs and place themselves. Controls, words, and every other decoration except themselves.
   window._decorBusy=(skip,gap)=>{const g=(gap==null?decorGap():gap);
     return hotCached().concat(decorRects(g,skip));};
   function hotRects(pad){const out=[];
-    document.querySelectorAll('button,select,input,label,aside,.card,.psBtn,.psItem,#triMix,#cofWheel,#chordBtn,#chordPill,#kbMap,canvas,header')
+    document.querySelectorAll('button,select,input,label,a[href],aside,.card,.psBtn,.psItem,#triMix,#cofWheel,#chordBtn,#chordPill,#kbMap,canvas,header')
       .forEach(el=>{const r=el.getBoundingClientRect();if(r.width>2&&r.height>2)out.push({l:r.left-pad,t:r.top-pad,r:r.right+pad,b:r.bottom+pad});});
     document.querySelectorAll(TEXT_KEEPOUT)
       .forEach(el=>{const r=el.getBoundingClientRect();if(r.width>2&&r.height>2)out.push({l:r.left-pad-10,t:r.top-pad-10,r:r.right+pad+10,b:r.bottom+pad+10});});
@@ -10556,7 +10568,7 @@ const chillers=[]; // full-view slimes with cursor physics
   function tick(){
     const now=performance.now(),dt=Math.min(50,now-lastT);lastT=now;
     if(S.playing&&!drumOn)wBeat+=dt*S.bpm/60000;
-    if((++_lf%60)===0){const was=el.style.left+el.style.display;relayout();if(el.style.left+el.style.display!==was&&window._rgirlRelayout)window._rgirlRelayout();}   // (he moved: the girl on the floor steps clear of him)
+    if((++_lf%60)===0){const was=el.style.left+el.style.display;relayout();if(el.style.left+el.style.display!==was&&window._rgirlRelayout)window._rgirlRelayout();if(window._decorCheck)window._decorCheck();}   // (he moved: the girl on the floor steps clear of him)
     // catch mode/layout changes once a second (five rect reads a run; mode changes call _wormRelayout themselves)
     // ground cycle: rest ~4 bars (only the head pokes), then rise & wiggle ~8 bars, loop
     const bt=beats(), bar=Math.floor(bt/4), cyc=((bar%12)+12)%12, up=cyc>=4||now<dblUntil;   // (a tap brings a resting worm up for his dance)
