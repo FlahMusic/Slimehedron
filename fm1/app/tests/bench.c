@@ -125,6 +125,14 @@ int main(int argc, char **argv)
         fwrite(buf, sizeof buf, 1, stdout);
         return 0;
     }
+    if (argc >= 6 && !strcmp(cmd, "held")) {                /* held part sound note seconds: one dry note held, left and right (tones-check.sh) */
+        uint32_t p = (uint32_t)atoi(argv[2]), n = (uint32_t)atoi(argv[5]) * FS;
+        sl_part_sound(p, (uint32_t)atoi(argv[3])); slime_levels(); sy_p[p].echo = sy_p[p].space = 0; sy_p[p].kind = 0;
+        for (i = 0; i < 64; i++) sy_block(bl, br);
+        sy_on(p, (uint32_t)atoi(argv[4]), 0.0f, 100);
+        for (i = 0; i + CTL <= n; i += CTL) { sy_block(bl, br); for (k = 0; k < CTL; k++) { float o[2] = {bl[k], br[k]}; fwrite(o, sizeof o, 1, stdout); } }
+        return 0;
+    }
     if (argc >= 4 && !strcmp(cmd, "pitch")) {
         const sh_scale *sc = sh_scale_by_id(argv[2]); static float mono[FS]; int deg, wi = 0; double worst = 0; uint32_t p = (uint32_t)env_i("SL_PART", 0);
         if (!sc) return 2;
